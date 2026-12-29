@@ -47,6 +47,7 @@ class HandOver:
         self.last_pair = None
         self.on_vision = False
         self.finish = False   # Set True to end the hold early and return to GPS.
+        self.path = None      # Optional: seconds into the hold -> metres north, east of the hold point.
 
     def receive(self, name, fields, received_s):
         if name == "LOCAL_POSITION_NED":
@@ -137,9 +138,10 @@ class HandOver:
                         raise VisionLost("Vision was lost during the hold.")
                 else:
                     lost_at = None
-                    if last_target is None or now - last_target >= .5:
+                    if last_target is None or now - last_target >= (.1 if self.path else .5):
+                        aim = target + self.path(now - begun) if self.path else target
                         await self.link.send("SET_POSITION_TARGET_LOCAL_NED",
-                                             position_target(float(target[0]), float(target[1]), self.down))
+                                             position_target(float(aim[0]), float(aim[1]), self.down))
                         last_target = now
                 flags = (self.link.fresh("EKF_STATUS_REPORT", 3) or {}).get("flags", 0)
                 if flags & NO_POSITION:

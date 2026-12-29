@@ -198,7 +198,7 @@ def grounded(link):
     return bool(beat) and not beat["base_mode"] & 128
 
 
-async def fly(name, fault, binary, folder, hold_s, encoders=None):
+async def fly(name, fault, binary, folder, hold_s, encoders=None, laps=0, own_map=None):
     result = dict(case=name, fault={k: str(v) for k, v in fault.items()}, engine="Gazebo Iris, ArduCopter SITL",
                   phase="start", legs=[], passed=False)
     tasks, armed = [], False
@@ -214,8 +214,15 @@ async def fly(name, fault, binary, folder, hold_s, encoders=None):
         recorder = Recorder(folder / "session", clock(), dict(case=name, simulation=True))
         stack.callback(recorder.close)
         if encoders:
-            from tools.flow.fusion_bench import make_map
-            make_map(cv2.imread(str(folder / "ground.png"), cv2.IMREAD_GRAYSCALE), folder, encoders, seed=4)
+            if own_map:   # Made earlier from a recorded flight, with its index beside it.
+                shutil.copytree(own_map / "index", folder / "index")
+                shutil.copy(own_map / "map.png", folder)
+                spec = json.loads((own_map / "map.json").read_text(encoding="utf-8"))
+                (folder / "map.json").write_text(json.dumps(spec | dict(image=str(folder / "map.png"))))
+                result["map"] = str(own_map)
+            else:
+                from tools.flow.fusion_bench import make_map
+                make_map(cv2.imread(str(folder / "ground.png"), cv2.IMREAD_GRAYSCALE), folder, encoders, seed=4)
             pool = map_process(map_path=folder / "map.json", index_dir=folder / "index", encoder=encoders / "drone.onnx",
                                config=config)
             stack.callback(pool.shutdown, wait=False, cancel_futures=True)
@@ -289,6 +296,11 @@ async def fly(name, fault, binary, folder, hold_s, encoders=None):
                 recorder.add("events", dict(t=clock(), event="vision_hold"))
                 print(f"{name}: holding on vision", flush=True)
 
+            if laps:
+                lap = [(0, -3), (-4, -3), (-4, 3), (0, 3), (0, 0)]
+                path, seconds, stops = route_path([(0, 0), *lap * laps], .5, 4.)
+                hand.path = path
+                hand.settings = HoldSettings(hold_s=seconds, lost_grace_s=fault.get("grace", 0.))
             holding = asyncio.create_task(hand.hold(begin))
             tasks.append(holding)
             if "gps_jump" in fault:
@@ -340,8 +352,47 @@ async def fly(name, fault, binary, folder, hold_s, encoders=None):
                 job.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
             result.update(runtime=runtime.summary(), real_time_factor=simulator.real_time_factor(), status_text=link.status_text)
-    judge(name, fault, result, folder, hold_s)
+    if laps and "vision_started_s" in result and "hold_end_s" in result:
+        judge_route(result, folder, stops, path, result["vision_started_s"])
+        result["passed"] = bool(result.get("landed_and_disarmed") and "error" not in result
+                                and result["route"]["largest_corner_m"] <= LIMIT_M)
+    else:
+        judge(name, fault, result, folder, hold_s)
     return result
+
+
+def route_path(corners, speed, pause):
+    """Metres from the start at each second: straight legs with a pause at every corner."""
+    legs, t = [], pause
+    for a, b in zip(corners, corners[1:]):
+        a, b = np.array(a, float), np.array(b, float)
+        seconds = np.linalg.norm(b - a) / speed
+        legs.append((t, seconds, a, b))
+        t += seconds + pause
+
+    def at(now):
+        place = np.array(corners[0], float)
+        for begin, seconds, a, b in legs:
+            if now >= begin:
+                place = a + (b - a) * min(1., (now - begin) / seconds)
+        return place
+    return at, t, [begin + seconds + pause for begin, seconds, _, _ in legs]
+
+
+def judge_route(result, folder, stops, path, clock_start):
+    """How far the drone really was from each corner, and the estimate from the truth."""
+    truth = np.array([(r["t"], r["n"], r["e"]) for r in map(json.loads, (folder / "truth.jsonl").read_text().splitlines())])
+    true = lambda t: np.array([np.interp(t, truth[:, 0], truth[:, k]) for k in (1, 2)])
+    start = true(clock_start)
+    corners = [float(np.linalg.norm(true(clock_start + s) - start - path(s))) for s in stops
+               if clock_start + s <= result.get("hold_end_s", 0) + .1]
+    rows = [json.loads(line) for line in (folder / "session/flow.jsonl").read_text().splitlines()]
+    rows = [r for r in rows if clock_start <= r["seconds"] <= result.get("hold_end_s", 0) and r["quality"] >= 0]
+    seen = np.array([(r["north_m"], r["east_m"]) for r in rows])
+    real = np.array([true(r["seconds"]) for r in rows])
+    error = np.linalg.norm((seen - seen[0]) - (real - real[0]), axis=1)
+    result["route"] = dict(corners=len(stops), corner_errors_m=corners, largest_corner_m=max(corners, default=None),
+                           estimate_error_m=dict(largest=float(error.max()), typical=float(np.median(error))))
 
 
 def judge(name, fault, result, folder, hold_s):
@@ -370,8 +421,12 @@ async def main():
     parser.add_argument("cases", nargs="*", default=["clean"], help=f"Any of {', '.join(CASES)}")
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--hold-s", type=float, default=60.)
+    parser.add_argument("--laps", type=int, default=0, help="fly this many 20 m loops on vision instead of a hold")
     parser.add_argument("--map-encoders", type=Path, help="also match a map, with the networks in this folder")
+    parser.add_argument("--map", type=Path, help="folder from build_ground_map.py, used instead of a copy of the ground")
     args = parser.parse_args()
+    if args.map and not args.map_encoders:
+        parser.error("--map also needs --map-encoders")
     if sys.platform != "linux" or set(args.cases) - set(CASES):
         parser.error(f"Run in the Ubuntu VM with cases from: {', '.join(CASES)}")
     output = ROOT / "output" / f"flow_hold_{datetime.now():%Y%m%d_%H%M%S}"
@@ -386,7 +441,8 @@ async def main():
                 binary = firmware_binary(folder)
                 try:
                     result = await fly(case, CASES[case], binary, folder, args.hold_s,
-                                       args.map_encoders and args.map_encoders.resolve())
+                                       args.map_encoders and args.map_encoders.resolve(), args.laps,
+                                       args.map and args.map.resolve())
                 except Exception as error:
                     result = dict(case=case, passed=False, error=f"{type(error).__name__}: {error}")
                 (folder / "result.json").write_text(json.dumps(result, indent=2, default=str))
@@ -395,7 +451,7 @@ async def main():
             results.append(result)
             shown = result.get("true_drift") or result.get("true_drift_until_landed") or {}
             print(f"{'PASS' if result['passed'] else 'FAIL'} {label}: true drift {shown.get('max_m')} m, "
-                  f"held {result.get('held_s')} s {result.get('error', '')}", flush=True)
+                  f"held {result.get('held_s')} s, route {result.get('route')} {result.get('error', '')}", flush=True)
             (output / "summary.json").write_text(json.dumps(results, indent=2, default=str))
     print(output)
     return 0 if all(r["passed"] for r in results) else 1

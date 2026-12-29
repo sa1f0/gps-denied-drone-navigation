@@ -5,6 +5,7 @@ Run these from the main project folder, for example `python tools/flow/flow_benc
 | Folder | For | Start with |
 |---|---|---|
 | `flow/` | Navigating without a map | `flow_bench.py` replays a recording and scores it |
+| `mapping/` | Making a map from a recorded flight or video | `build_ground_map.py` |
 | `camera/` | Calibrating the camera | `make_tag_tiles.py`, then `calibrate_from_tiles.py` |
 | `station/` | The Windows apps and the programs they start on the Pi | `x500_station.py --demo` |
 | `pi/` | Recording and speed tests on the Raspberry Pi | `lab_assistant.py` |
@@ -16,4 +17,4 @@ Run these from the main project folder, for example `python tools/flow/flow_benc
 
 `station/x500_ground_station.py` is the older app. `station/x500_station.py` is the current one.
 
-Nothing in `flow/`, `camera/`, `field/`, `grid/` or `retrieval/` sends commands to a flight controller. The apps in `station/` can.
+Nothing in `flow/`, `mapping/`, `camera/`, `field/`, `grid/` or `retrieval/` sends commands to a flight controller. The apps in `station/` can.

@@ -92,7 +92,15 @@ The same code flew 60 s holds at 1.5 m in Gazebo with ArduCopter 4.7.2, using Mo
 
 In the six full-length flights about 94% of photos were matched, typically within 7 mm of the true position and never more than 2.2 cm off. Matches were about 0.4 s old on a PC.
 
-A hover barely drifts, so flow alone passes these holds too. The map should matter on longer routes, which have not been simulated yet. There was no wind, and the map again came from the same ground. None of this has run on the Pi or the drone.
+A hover barely drifts, so flow alone passes these holds too. The map matters on longer routes. Here the drone flew the same 20 m loop twice, 40 m in all at 0.5 m/s. The numbers are the largest true error at a corner:
+
+| 40 m route | Flow alone | Flow and map |
+|---|---|---|
+| No fault | 0.15 m | **0.06 m** |
+| Height reads 10% high | 0.28 m | **0.09 m** |
+| Camera turned 5° | **0.75 m, failed** | **0.12 m** |
+
+There was no wind, and the map was a degraded copy of the same ground. Results with a map [the drone made itself](mapping.md) are less accurate but also pass. None of this has run on the Pi or the drone.
 
 ## Where it is in the code
 
