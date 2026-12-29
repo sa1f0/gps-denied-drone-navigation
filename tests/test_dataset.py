@@ -191,7 +191,8 @@ class DatasetContracts(unittest.TestCase):
                 self.loop, self.queue = loop, queue
 
             def step(self, sequence, armed):
-                timestamp = time.monotonic_ns()
+                # Windows' clock ticks every 16 ms, so two steps can read the same time.
+                timestamp = time.monotonic_ns() + sequence * 1_000_000
                 link.receive('HEARTBEAT', dict(autopilot=3, type=2, base_mode=128 if armed else 0), timestamp)
                 self.queue.put_nowait(dict(sequence=sequence, host_received_monotonic_ns=timestamp,
                     host_received_unix_ns=3, sensor_timestamp_ns=timestamp, metadata={}, jpeg=bytes([sequence])))
