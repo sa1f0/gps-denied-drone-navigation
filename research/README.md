@@ -27,6 +27,7 @@ Each script measures how often the right place comes first. Use the one that mat
 | `sift_offset.py` | Finds how far the drone is from the centre of a satellite photo, using SIFT and RANSAC |
 | `sift_scale.py` | Scales the drone photo to match the satellite photo first |
 | `plot_ransac.py`, `plot_ground_scale.py` | Draw figures that explain RANSAC and ground scale |
+| `make_guide_figures.py` | Draws the pictures in the [SIFT and RANSAC guide](../docs/guides/sift_and_ransac.md) |
 | `synthetic_benchmark.py` | Measures SIFT matching on generated views with a known answer. Works without any dataset |
 
 ## Other folders

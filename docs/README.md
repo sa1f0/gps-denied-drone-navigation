@@ -1,6 +1,6 @@
 # Documentation
 
-**New here?** Read the [main page](../README.md), then [optical flow hold](optical_flow_hold.md).
+**New here?** Read the [main page](../README.md), then [how the neural network works](guides/neural_network.md) and [how SIFT and RANSAC line photos up](guides/sift_and_ransac.md).
 
 | Topic | Pages |
 |---|---|
@@ -11,8 +11,7 @@
 | Recording and flying | [Recording data](hardware/data_recording.md) · [Preflight card](hardware/preflight_card.md) · [Hardware checks](hardware/hardware_validation.md) · [Open field plan](hardware/open_field_plan.md) |
 | Simulation | [Flying on camera position](simulation/README.md) · [Data needed for a real test](simulation/data_needed.md) |
 | Results | [Matching network audit](results/architecture_audit.md) · [Grid video](results/grid_video_verification.md) · [Grid mapping methods](results/grid_mapping_method_review.md) |
+| How it works | [The neural network](guides/neural_network.md) · [SIFT and RANSAC](guides/sift_and_ransac.md) |
 | Learning | [Analyse a flight step by step](guides/field_analysis_lessons.md) |
-
-Planned guides: SIFT, RootSIFT, RANSAC and homographies, each explained with this project's code.
 
 Files named in these pages under `output/` are measurements kept outside the repository. The addresses `pi@raspberrypi.local` and `192.168.1.50` and the key name `x500_pi` are examples: use your own.

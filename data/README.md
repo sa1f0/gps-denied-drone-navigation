@@ -1,6 +1,6 @@
 # Data
 
-Only this page is in the repository. The images belong to others or were not cleared for sharing, so each folder has to be filled on your own computer.
+Only this page is in the repository, apart from three ground photos used in the [SIFT and RANSAC guide](../docs/guides/sift_and_ransac.md). The images belong to others or were not cleared for sharing, so each folder has to be filled on your own computer.
 
 | Folder | What goes there | Where to get it |
 |---|---|---|

@@ -1,44 +1,69 @@
 # GPS-denied drone navigation
 
-A quadcopter that works out where it is from its downward camera. A Raspberry Pi 5 on the drone tracks the ground, combines that with height and heading from the flight controller, and sends its position to ArduPilot.
+**Can a drone find its position from its camera alone?** GPS can be blocked, jammed or missing indoors. This project gives a quadcopter another way: look down, recognise the ground, and work out where it is.
 
-![The X500 Station app during a simulated vision hold](docs/images/station_hold.png)
+A neural network finds the right part of the map. SIFT and RANSAC then line the camera photo up with it exactly. Everything is designed to run on a Raspberry Pi 5 on the drone, which sends the position to ArduPilot.
 
-*The X500 Station app, playing its built-in demo with made-up data.*
+![From camera photo to position](docs/images/workflow.svg)
 
-This is a university capstone project and still in progress. **The drone has not yet held its position on vision in a real flight.** The results below say where each number came from.
+This is a university capstone project, still in progress. It has flown this way **in simulation**. On the real drone, we have recorded flights and studied them afterwards, but **it has not yet navigated by camera in a real flight**.
 
-## Two ways to navigate by camera
+## How it works
 
-| | Without a map | With a map |
-|---|---|---|
-| **Idea** | Follow the ground from one image to the next | Recognise the place, then line the image up with a map |
-| **Methods** | Corner tracking (Lucas-Kanade), RANSAC homography, keyframes, SIFT to recover | Neural network search (ResNet-50, FAISS), then SIFT and RANSAC |
-| **Good for** | New places. Error grows slowly with distance | Mapped places. Error does not grow |
-| **Start here** | [Optical flow hold](docs/optical_flow_hold.md) | [Simulation guide](docs/simulation/README.md) |
+### 1. A neural network recognises the place
 
-GPS never enters the optical flow estimate. It is used for takeoff, for landing, and to check the result.
+![The matching network](docs/images/network.svg)
+
+Two ResNet-50 networks turn photos into 512 numbers each: one for drone photos, one for satellite photos. Photos of the same place should give similar numbers, so finding a place becomes a quick search for the closest match.
+
+It learned from 37,854 drone photos of 701 buildings. **[How the network works, and how well →](docs/guides/neural_network.md)**
+
+### 2. SIFT and RANSAC find the exact position
+
+![Matching points between a drone frame and a phone photo](docs/images/sift_ransac/ransac_matches.jpg)
+
+*A real frame from our drone, matched to a phone photo of the same paving.*
+
+SIFT finds small, recognisable details in both photos. RANSAC finds the one alignment most of them agree on (blue) and ignores the false pairs (orange). If the evidence is weak, the drone reports no position instead of a wrong one.
+
+**[SIFT and RANSAC, step by step →](docs/guides/sift_and_ransac.md)**
+
+### 3. Optical flow fills the gaps
+
+Matching to the map takes time, so between matches the drone tracks how the ground moves from photo to photo. The same idea can also hold position in a new place with no map at all. **[Optical flow hold →](docs/optical_flow_hold.md)**
 
 ## Results so far
 
 | Test | Where | Result |
 |---|---|---|
-| Hold still on vision for 60 s, five flights | Gazebo simulation | Largest drift 0.04 to 0.16 m (limit 0.5 m) |
-| Fly a 2 m square on camera position, GPS off | Gazebo simulation | Waypoint error up to 0.38 m |
-| Live tracking speed | Real Pi 5 and camera on a desk | 20 images/s, 64 ms typical delay with live view |
-| Camera calibration from 3D-printed tiles | Rendered photos | Lens error up to 0.10% with tilted views |
-| Match drone photos to satellite photos | 24 photos of 4 places in Hong Kong | 15 of 24 correct first time (62.5%) |
-| Hold position on vision | **Real flight** | **Not tested yet** |
+| Fly a 2 m square using map matching, GPS off | Simulation | Waypoint error up to 0.38 m |
+| Hold still for 60 s using optical flow, five flights | Simulation | Largest drift 0.04 to 0.16 m |
+| Match drone frames to phone photos of the ground | Recorded real flight | 16 of 29 checked frames matched, none to the wrong place |
+| Pick the right satellite photo out of 951, new buildings | University-1652 test photos | First: 8.9%. With the drone half for both photos: **34.2%** |
+| Same, out of four places in Hong Kong | 24 photos | 15 of 24 right. With the drone half for both photos: **19 of 24** |
+| Track the ground live | Real Pi 5 on a desk | 20 photos a second |
+| Navigate by camera | **Real flight** | **Not tested yet** |
 
-![Five simulated 60 second holds seen from above](docs/images/flow_holds.png)
+The simulations had no wind and an ideal lens, and the simulated map matched the ground exactly. The matcher was developed on the same recorded flight it was tested on. More detail: [network](docs/guides/neural_network.md#how-well-it-works), [matching](docs/guides/sift_and_ransac.md#how-it-did-on-a-real-flight), [optical flow](docs/optical_flow_hold.md#results-so-far).
 
-The simulations had no wind and an ideal lens. In simulation, stopping the Pi mid-hold let the drone drift 3.7 m before it landed itself, so a pilot must be ready to take over. Four places are too few to judge how well the photo matching works in general. More detail: [optical flow results](docs/optical_flow_hold.md#results-so-far) and [matching results](docs/results/architecture_audit.md).
+## What we learned
+
+- **Test on new places.** The network finds 68% of the buildings it trained on, but only 9% of new ones. Without that second test, it would have looked finished.
+- **More varied data wins.** The satellite half saw one photo per building and seems to have memorised them. Using the drone half for both photos gave almost four times as many correct answers, with no retraining.
+- **Small changes to old methods matter.** The original SIFT settings matched none of the 29 checked flight frames. Better contrast, RootSIFT and stricter matching raised that to 16.
+- **"I don't know" is a useful answer.** A wrong position is more dangerous than none, so every match has to pass several checks.
 
 ## Hardware
 
 - X500 frame, Pixhawk 6X, ArduCopter 4.7.2
 - Raspberry Pi 5 with Camera Module 3, facing down
 - Downward rangefinder for height
+
+The project also has its own desktop app for watching the camera, telemetry and flight modes:
+
+![The X500 Station app](docs/images/station_hold.png)
+
+*Playing its built-in demo with made-up data.*
 
 ## Try it
 
@@ -56,6 +81,13 @@ python -m unittest discover -s tests
 ```bash
 pip install -e ".[app]"
 python tools/station/x500_station.py --demo
+```
+
+**Redraw the SIFT and RANSAC pictures** from our photos, or yours:
+
+```bash
+pip install -e ".[guides]"
+python research/registration/make_guide_figures.py
 ```
 
 **Make your own calibration tiles** (STL files for a 3D printer):
@@ -90,10 +122,10 @@ This code can arm motors and fly a real drone. Test with the propellers off, kee
 
 ## Next
 
-1. Calibrate the real camera with the printed tiles.
-2. Carry the drone along a measured path, then hold position in real flight.
-3. Add loop closure, the first step to full SLAM (building a map while flying).
-4. Write guides to SIFT, RootSIFT, RANSAC and how this project uses them.
+1. Train the network with one set of weights for both views and more varied satellite photos.
+2. Calibrate the real camera, then test optical flow along a measured path.
+3. Hold position by camera in a real flight.
+4. Build a map while flying (SLAM).
 
 ## Licence
 

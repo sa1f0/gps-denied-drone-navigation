@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 560" width="1200" height="560" role="img" aria-label="From a camera photo to a position: a neural network shortlists five map tiles, SIFT and RANSAC line the photo up with them, checks accept or refuse, and the position goes to ArduPilot" font-family="Segoe UI, -apple-system, Helvetica, Arial, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z" fill="#444"/></marker></defs>
+<rect x="1" y="1" width="1198" height="558" rx="14" fill="#ffffff" stroke="#d9d9d9"/>
+<text x="30" y="40" font-size="13" fill="#e0601f" font-weight="700" text-anchor="start">BEFORE THE FLIGHT, ONCE</text>
+<rect x="30" y="58" width="170" height="84" rx="9" fill="#fef1ea" stroke="#e0601f" stroke-width="1.8"/>
+<text x="115.0" y="97.0" font-size="16" fill="#191919" font-weight="600" text-anchor="middle">Map photo</text>
+<text x="115.0" y="117.0" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">of the flying area</text>
+<rect x="250" y="58" width="170" height="84" rx="9" fill="#fef1ea" stroke="#e0601f" stroke-width="1.8"/>
+<text x="335.0" y="97.0" font-size="16" fill="#191919" font-weight="600" text-anchor="middle">Cut into tiles</text>
+<text x="335.0" y="117.0" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">overlapping</text>
+<rect x="470" y="58" width="190" height="84" rx="9" fill="#fef1ea" stroke="#e0601f" stroke-width="1.8"/>
+<text x="565.0" y="97.0" font-size="16" fill="#191919" font-weight="600" text-anchor="middle">Satellite network</text>
+<text x="565.0" y="117.0" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">512 numbers per tile</text>
+<rect x="710" y="58" width="190" height="84" rx="9" fill="#fef1ea" stroke="#e0601f" stroke-width="1.8"/>
+<text x="805.0" y="97.0" font-size="16" fill="#191919" font-weight="600" text-anchor="middle">Search index</text>
+<text x="805.0" y="117.0" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">FAISS</text>
+<polyline points="200,100 247,100" fill="none" stroke="#444" stroke-width="1.8" marker-end="url(#a)"/>
+<polyline points="420,100 467,100" fill="none" stroke="#444" stroke-width="1.8" marker-end="url(#a)"/>
+<polyline points="660,100 707,100" fill="none" stroke="#444" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="30" y="212" font-size="13" fill="#257de0" font-weight="700" text-anchor="start">DURING THE FLIGHT</text>
+<rect x="30" y="230" width="170" height="96" rx="9" fill="#eaf3fe" stroke="#257de0" stroke-width="1.8"/>
+<text x="115.0" y="275.0" font-size="16" fill="#191919" font-weight="600" text-anchor="middle">Camera photo</text>
+<text x="115.0" y="295.0" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">looking straight down</text>
+<rect x="250" y="230" width="170" height="96" rx="9" fill="#eaf3fe" stroke="#257de0" stroke-width="1.8"/>
+<text x="335.0" y="275.0" font-size="16" fill="#191919" font-weight="600" text-anchor="middle">Drone network</text>
+<text x="335.0" y="295.0" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">512 numbers</text>
+<rect x="470" y="230" width="190" height="96" rx="9" fill="#eaf3fe" stroke="#257de0" stroke-width="1.8"/>
+<text x="565.0" y="266.0" font-size="16" fill="#191919" font-weight="600" text-anchor="middle">Shortlist</text>
+<text x="565.0" y="286.0" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">the 5 most similar</text>
+<text x="565.0" y="304.0" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">map tiles</text>
+<rect x="710" y="230" width="190" height="96" rx="9" fill="#e8f7ef" stroke="#0b8a4b" stroke-width="1.8"/>
+<text x="805.0" y="266.0" font-size="16" fill="#191919" font-weight="600" text-anchor="middle">Line up exactly</text>
+<text x="805.0" y="286.0" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">SIFT points, then</text>
+<text x="805.0" y="304.0" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">RANSAC</text>
+<rect x="950" y="230" width="220" height="96" rx="9" fill="#e8f7ef" stroke="#0b8a4b" stroke-width="1.8"/>
+<text x="1060.0" y="266.0" font-size="16" fill="#191919" font-weight="600" text-anchor="middle">Checks</text>
+<text x="1060.0" y="286.0" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">enough agreement?</text>
+<text x="1060.0" y="304.0" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">right size for the height?</text>
+<polyline points="200,278 247,278" fill="none" stroke="#444" stroke-width="1.8" marker-end="url(#a)"/>
+<polyline points="420,278 467,278" fill="none" stroke="#444" stroke-width="1.8" marker-end="url(#a)"/>
+<polyline points="660,278 707,278" fill="none" stroke="#444" stroke-width="1.8" marker-end="url(#a)"/>
+<polyline points="900,278 947,278" fill="none" stroke="#444" stroke-width="1.8" marker-end="url(#a)"/>
+<polyline points="805,142 805,186 565,186 565,227" fill="none" stroke="#444" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="685" y="178" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">tiles to compare with</text>
+<rect x="470" y="420" width="430" height="96" rx="9" fill="#e8f7ef" stroke="#0b8a4b" stroke-width="1.8"/>
+<text x="685.0" y="465.0" font-size="16" fill="#191919" font-weight="600" text-anchor="middle">Position</text>
+<text x="685.0" y="485.0" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">last match + movement since then</text>
+<rect x="30" y="420" width="320" height="96" rx="9" fill="#eaf3fe" stroke="#257de0" stroke-width="1.8"/>
+<text x="190.0" y="465.0" font-size="16" fill="#191919" font-weight="600" text-anchor="middle">Track the ground</text>
+<text x="190.0" y="485.0" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">movement between photos (optical flow)</text>
+<rect x="990" y="420" width="180" height="96" rx="9" fill="#f5f5f5" stroke="#8a8a8a" stroke-width="1.8"/>
+<text x="1080.0" y="465.0" font-size="16" fill="#191919" font-weight="600" text-anchor="middle">ArduPilot</text>
+<text x="1080.0" y="485.0" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">flies the drone</text>
+<polyline points="115,326 115,417" fill="none" stroke="#444" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="127" y="377" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="start">every photo</text>
+<polyline points="350,468 467,468" fill="none" stroke="#444" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="408" y="458" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">movement</text>
+<polyline points="1060,326 1060,372 805,372 805,417" fill="none" stroke="#444" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="932" y="364" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">accepted match</text>
+<polyline points="900,468 987,468" fill="none" stroke="#444" stroke-width="1.8" marker-end="url(#a)"/>
+<text x="1072" y="350" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="start">refused: ignored</text>
+</svg>
