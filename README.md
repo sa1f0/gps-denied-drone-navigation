@@ -47,14 +47,14 @@ You need Python 3.10 or newer.
 ```bash
 git clone https://github.com/sa1f0/gps-denied-drone-navigation.git
 cd gps-denied-drone-navigation
-pip install -e .
+pip install -e ".[test]"
 python -m unittest discover -s tests
 ```
 
 **See the app without a drone:**
 
 ```bash
-pip install PySide6-Essentials paramiko
+pip install -e ".[app]"
 python tools/station/x500_station.py --demo
 ```
 

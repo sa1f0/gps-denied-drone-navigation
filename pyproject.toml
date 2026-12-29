@@ -12,11 +12,13 @@ requires-python = ">=3.10"
 dependencies = ["numpy>=1.24,<3", "opencv-python-headless>=4.8,<5", "onnxruntime>=1.17,<2", "faiss-cpu>=1.8,<2", "Pillow>=10,<13", "mavsdk==3.17.4"]
 
 [project.optional-dependencies]
+test = ["scipy>=1.10,<2"]
+app = ["PySide6-Essentials>=6.6,<7", "paramiko>=3,<6"]
 export = ["torch>=2.2", "torchvision>=0.17", "onnx>=1.15"]
 oak = ["depthai>=2.24,<3"]
 sim-evaluation = ["matplotlib>=3.5,<4"]
 video-verification = ["av>=19,<20", "imageio-ffmpeg>=0.8,<0.9"]
-reconstruction = ["pycolmap>=4.2,<4.3"]
+reconstruction = ["pycolmap>=4.2,<4.3", "scipy>=1.10,<2"]
 
 [project.scripts]
 localnav-companion = "localnav.companion:main"
