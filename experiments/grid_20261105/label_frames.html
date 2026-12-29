@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Label the recorded grid flight</title>
+<script>if(location.protocol==='http:'||location.protocol==='https:')location.replace('labeler.html');</script>
+<style>
+:root{font-family:Arial,sans-serif;color:#172b3b;background:#f3f6f8}body{max-width:1400px;margin:0 auto;padding:24px}h1{font-size:28px;margin:0 0 12px}p{line-height:1.5;max-width:1000px}.card{background:white;border:1px solid #ced9e1;border-radius:10px;padding:18px;margin:15px 0}label{display:inline-block;margin:7px 15px 7px 0}button,select,input[type=number]{font:inherit;padding:9px 13px;border:1px solid #9db0bf;border-radius:5px;background:white;cursor:pointer}button.primary{background:#175d80;color:white;border:0}button:disabled{opacity:.5;cursor:default}#work{display:grid;grid-template-columns:minmax(0,1fr) 315px;gap:18px}canvas{max-width:100%;height:auto;background:#e7ecef;cursor:crosshair}#status{font-weight:bold;color:#175d80}#refs{display:flex;flex-wrap:wrap;gap:9px}.ref{width:125px}.ref img{width:125px;height:100px;object-fit:contain}.small{font-size:14px;color:#496172}.controls{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.note{background:#fff3dc;padding:12px;border-radius:5px}#summary{white-space:pre-line}@media(max-width:900px){#work{grid-template-columns:1fr}}
+</style>
+<h1>Label the recorded grid flight</h1>
+<p>First label which reference patches are visible. This measures retrieval without needing an invented camera position. Marker clicks are optional and can later anchor the 3D reconstruction. All files stay in this browser; nothing is uploaded.</p>
+<div class="card"><b>1 Load the prepared files</b><br>
+<button id="auto" class="primary">Load this experiment</button><span class="small"> Works from the local review server. File inputs below also work when opening this page directly.</span><br>
+<label>Label template or saved labels <input id="meta" type="file" accept=".json"></label>
+<label>Extracted query images <input id="images" type="file" accept="image/*" multiple></label>
+<label>Optional nine reference photos <input id="refFiles" type="file" accept="image/*" multiple></label>
+<p class="small">Template: labels.template.json. Query images: the JPEG files under output/grid_20261105/frames. Loading a previously saved labels file resumes your work.</p><span id="status">Load a label template to begin.</span></div>
+<div class="card" id="work"><div>
+<div class="controls"><button id="prev">Previous</button><button id="next">Next</button><label>Sample <input id="index" type="number" min="0" value="0" style="width:80px"></label><button id="jump">Go</button><label>Step <input id="step" type="number" min="1" value="5" style="width:65px"></label></div>
+<p id="frameName">No frame loaded</p><canvas id="canvas" width="960" height="540"></canvas>
+<p class="small">For marker annotation, choose the physical point on the right, then click its tape center. Coordinates are stored in the original extracted image pixels. Do not label a marker that is outside the image.</p>
+</div><aside>
+<b>2 Label reference overlap</b><div id="places"></div>
+<label><input id="negative" type="checkbox">No reference patch is visible</label><br>
+<label><input id="eligible" type="checkbox">Reviewed and usable label</label>
+<p class="small">Leave an ambiguous frame unreviewed. A frame between grid points may have no gallery overlap; do not force the nearest grid label.</p>
+<hr><b>Optional marker clicks</b><p><select id="point"></select> <select id="role"><option value="fit">Fit control</option><option value="check">Held-out check</option></select></p>
+<button id="clear">Clear this frame's clicks</button><p id="clicks" class="small"></p>
+<p class="note">These labels describe visible ground patches and markers. They do not say the drone was directly above a marker.</p>
+</aside></div>
+<div class="card"><b>Reference photos for comparison</b><div id="refs"></div></div>
+<div class="card"><b>3 Save before closing</b><p id="summary"></p><div class="controls"><button class="primary" id="export">Download retrieval labels</button><button id="markerExport">Download marker annotations</button><button id="sfmExport">Download 3D controls</button></div><p class="small">Save labels.json in experiments/grid_20261105. Downloads preserve your work; this page does not silently modify project files. Use at least three noncollinear fit markers for metric alignment and reserve other markers as checks.</p></div>
+<script>
+'use strict';let data=null,files=new Map(),idx=0,img=new Image(),loadedName='',urls=[],localMode=false;
+const $=id=>document.getElementById(id),canvas=$('canvas'),ctx=canvas.getContext('2d');
+const ids=['p00','p04','p08','p40','p44','p48','p80','p84','p88'];
+for(const id of ids){let l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.dataset.point=id;c.onchange=()=>{if(c.checked)$('negative').checked=false;store()};l.append(c,` (${id[1]},${id[2]})`);$('places').append(l,document.createElement('br'));let o=document.createElement('option');o.value=id;o.textContent=`(${id[1]},${id[2]})`;$('point').append(o)}
+function status(t){$('status').textContent=t}
+function row(){return data&&data.rows[idx]}
+function store(){let r=row();if(!r)return;r.positive_reference_ids=[...$('places').querySelectorAll('input:checked')].map(x=>x.dataset.point);r.negative=$('negative').checked;r.eligible=$('eligible').checked;summary()}
+function summary(){if(!data)return;let reviewed=data.rows.filter(r=>r.eligible).length,marked=data.rows.filter(r=>(r.gcps||[]).length).length;$('summary').textContent=`${reviewed} reviewed retrieval labels of ${data.rows.length} samples. ${marked} frames have marker clicks.\nUnknown and unreviewed samples remain visible in this count.`}
+function draw(){ctx.clearRect(0,0,canvas.width,canvas.height);if(loadedName!==row()?.image)return;ctx.drawImage(img,0,0);for(let g of row().gcps||[]){ctx.strokeStyle=g.role==='check'?'#ffcc00':'#00ee80';ctx.lineWidth=3;ctx.beginPath();ctx.arc(g.u,g.v,10,0,Math.PI*2);ctx.stroke();ctx.font='22px Arial';ctx.fillStyle=ctx.strokeStyle;ctx.fillText(g.point_id,g.u+13,g.v-10)}}
+function show(){let r=row();if(!r)return;$('index').value=idx;$('frameName').textContent=`${idx} / ${data.rows.length-1} · ${r.image} · t=${r.timestamp_s.toFixed(3)} s`;for(let c of $('places').querySelectorAll('input'))c.checked=(r.positive_reference_ids||[]).includes(c.dataset.point);$('negative').checked=!!r.negative;$('eligible').checked=!!r.eligible;$('clicks').textContent=(r.gcps||[]).map(g=>g.point_id+' '+g.role).join(', ');let f=files.get(r.image);loadedName='';ctx.clearRect(0,0,canvas.width,canvas.height);if(!f&&!localMode){status('Query file missing: '+r.image);return}let url=f?URL.createObjectURL(f):'../../output/grid_20261105/frames/'+encodeURIComponent(r.image);img.onload=()=>{canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;loadedName=r.image;draw();if(f)URL.revokeObjectURL(url)};img.onerror=()=>status('Could not load the query image; select the extracted files below.');img.src=url;status('Label the visible patch; leave uncertainty unreviewed.');summary()}
+$('auto').onclick=async()=>{try{let response=await fetch('labels.template.json');if(!response.ok)throw Error('Template not available');data=await response.json();idx=0;localMode=true;show();$('refs').replaceChildren();for(let id of ids){let d=document.createElement('div');d.className='ref';let im=document.createElement('img');im.src='../../output/grid_20261105/gallery_sat/images/'+id+'.png';let p=document.createElement('p');p.textContent=`(${id[1]},${id[2]})`;d.append(im,p);$('refs').append(d)}}catch(e){status('Open from the local review server, or use the file inputs: '+e.message)}};
+$('meta').onchange=async e=>{try{data=JSON.parse(await e.target.files[0].text());if(data.role!=='retrieval_labels'||!data.rows)throw Error('Use a retrieval label template or saved labels');idx=0;show();summary()}catch(err){status(err.message)}};
+$('images').onchange=e=>{files=new Map([...e.target.files].map(f=>[f.name,f]));show()};
+$('refFiles').onchange=e=>{for(let url of urls)URL.revokeObjectURL(url);urls=[];$('refs').replaceChildren();for(let f of [...e.target.files].sort((a,b)=>a.name.localeCompare(b.name))){let d=document.createElement('div');d.className='ref';let im=document.createElement('img');im.src=URL.createObjectURL(f);urls.push(im.src);let p=document.createElement('p');p.textContent=f.name;d.append(im,p);$('refs').append(d)}};
+function move(delta){store();if(!data)return;idx=Math.max(0,Math.min(data.rows.length-1,idx+delta));show()}
+$('prev').onclick=()=>move(-Math.max(1,Number($('step').value)));$('next').onclick=()=>move(Math.max(1,Number($('step').value)));$('jump').onclick=()=>{store();if(data){idx=Math.max(0,Math.min(data.rows.length-1,Number($('index').value)||0));show()}};
+$('negative').onchange=()=>{if($('negative').checked){for(let c of $('places').querySelectorAll('input'))c.checked=false}$('eligible').checked=true;store()};$('eligible').onchange=store;
+canvas.onclick=e=>{if(!row()||loadedName!==row().image)return;let b=canvas.getBoundingClientRect(),u=(e.clientX-b.left)*canvas.width/b.width,v=(e.clientY-b.top)*canvas.height/b.height;let id=$('point').value;row().gcps=(row().gcps||[]).filter(g=>g.point_id!==id);row().gcps.push({point_id:id,u,v,role:$('role').value});$('clicks').textContent=row().gcps.map(g=>g.point_id+' '+g.role).join(', ');draw();summary()};
+$('clear').onclick=()=>{if(row()){row().gcps=[];show()}};
+function save(name,obj){let a=document.createElement('a'),url=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}));a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000)}
+$('export').onclick=()=>{store();if(data)save('labels.json',data)};
+$('markerExport').onclick=()=>{store();if(data)save('query_marker_annotations.json',{role:'query_truth',images:data.rows.filter(r=>(r.gcps||[]).length).map(r=>({image:r.image,gcps:r.gcps}))})};
+$('sfmExport').onclick=()=>{store();if(!data)return;let points=ids.map(id=>{let obs=data.rows.flatMap(r=>(r.gcps||[]).filter(g=>g.point_id===id).map(g=>({image:r.image,u:g.u,v:g.v,role:g.role})));return {point_id:id,role:obs.every(o=>o.role==='check')?'check':'fit',observations:obs.map(({role,...o})=>o)}}).filter(p=>p.observations.length);for(let id of ids){let roles=new Set(data.rows.flatMap(r=>(r.gcps||[]).filter(g=>g.point_id===id).map(g=>g.role)));if(roles.size>1){alert('Use the same fit or check role for every observation of '+id);return}}save('sfm_controls.json',{reviewed:true,source:'human clicks on actual video images',points})};
+window.onbeforeunload=e=>{if(data){e.preventDefault();e.returnValue='Save your labels before leaving.'}};
+</script></html>

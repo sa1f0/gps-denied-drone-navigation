@@ -1,0 +1,71 @@
+<?xml version="1.0"?>
+<sdf version="1.9">
+  <world name="x500_mode_lab">
+    <physics name="1ms" type="ignore"><max_step_size>0.001</max_step_size><real_time_factor>1</real_time_factor></physics>
+    <gravity>0 0 -9.80665</gravity>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics"/>
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands"/>
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster"/>
+    <plugin filename="gz-sim-imu-system" name="gz::sim::systems::Imu"/>
+    <plugin filename="gz-sim-sensors-system" name="gz::sim::systems::Sensors"><render_engine>ogre2</render_engine></plugin>
+    <scene><ambient>1 1 1</ambient><background>0.72 0.76 0.80</background><shadows>false</shadows></scene>
+    <spherical_coordinates>
+      <surface_model>EARTH_WGS84</surface_model>
+      <latitude_deg>-35.363262</latitude_deg><longitude_deg>149.165237</longitude_deg>
+      <elevation>584</elevation><heading_deg>0</heading_deg>
+    </spherical_coordinates>
+    <light name="sun" type="directional">
+      <pose>0 0 20 0 0 0</pose><diffuse>0.8 0.8 0.8 1</diffuse><direction>0 0 -1</direction>
+      <cast_shadows>false</cast_shadows>
+    </light>
+    <model name="lab_pavement">
+      <static>true</static>
+      <link name="ground">
+        <collision name="surface">
+          <geometry><plane><normal>0 0 1</normal><size>8 8</size></plane></geometry>
+        </collision>
+        <visual name="pavement">
+          <geometry><plane><normal>0 0 1</normal><size>8 8</size></plane></geometry>
+          <material><ambient>0.55 0.55 0.55 1</ambient><diffuse>0.55 0.55 0.55 1</diffuse></material>
+        </visual>
+        <visual name="grid_north_south">
+          <pose>0 0 0.001 0 0 0</pose>
+          <geometry><box><size>0.018 8 0.002</size></box></geometry>
+          <material><ambient>0.22 0.22 0.22 1</ambient><diffuse>0.22 0.22 0.22 1</diffuse></material>
+        </visual>
+        <visual name="grid_east_west">
+          <pose>0 0 0.001 0 0 0</pose>
+          <geometry><box><size>8 0.018 0.002</size></box></geometry>
+          <material><ambient>0.22 0.22 0.22 1</ambient><diffuse>0.22 0.22 0.22 1</diffuse></material>
+        </visual>
+        <!-- Ground observation marker at East 2 m, North 2 m. -->
+        <visual name="mark_east_west">
+          <pose>2 2 0.003 0 0 0</pose>
+          <geometry><box><size>0.24 0.045 0.002</size></box></geometry>
+          <material><ambient>0.04 0.85 0.20 1</ambient><diffuse>0.04 0.85 0.20 1</diffuse></material>
+        </visual>
+        <visual name="mark_north_south">
+          <pose>2 2 0.004 0 0 0</pose>
+          <geometry><box><size>0.045 0.24 0.002</size></box></geometry>
+          <material><ambient>0.04 0.85 0.20 1</ambient><diffuse>0.04 0.85 0.20 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+    <model name="observer">
+      <static>true</static><pose>-3.4 -3.8 2.0 0 0.015 0.84</pose>
+      <link name="mount">
+        <sensor name="side_camera" type="camera">
+          <always_on>true</always_on><update_rate>5</update_rate><topic>/localnav/observer</topic>
+          <camera>
+            <horizontal_fov>1.12</horizontal_fov>
+            <image><width>640</width><height>480</height><format>R8G8B8</format></image>
+            <clip><near>0.12</near><far>40</far></clip>
+          </camera>
+        </sensor>
+      </link>
+    </model>
+    <include>
+      <uri>model://local_iris</uri><name>local_iris</name><pose>0 0 0.25 0 0 1.57079632679</pose>
+    </include>
+  </world>
+</sdf>

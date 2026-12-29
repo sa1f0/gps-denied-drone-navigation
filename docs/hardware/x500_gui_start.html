@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>X500 Lab</title>
+  <style>
+    body{background:#edf3f7;color:#192b38;font:16px/1.55 system-ui,sans-serif;margin:0}
+    main{max-width:780px;margin:auto;padding:26px 18px}
+    h1,h2{line-height:1.2;color:#143b54}
+    section{background:white;border:1px solid #d7e2ea;border-radius:8px;padding:15px 20px;margin:15px 0}
+    h2{font-size:1.2rem;margin:0 0 .5em}
+    li{margin:.5em 0}
+    pre{background:#edf3f7;padding:10px;white-space:pre-wrap}
+    a{color:#075c85}
+    @media print{body{background:white}main{padding:0}section{break-inside:avoid}}
+  </style>
+</head>
+<body><main>
+  <h1>X500 Lab</h1>
+  <p>Pi 5, Pixhawk 6X and Camera Module 3</p>
+
+  <section>
+    <h2>Open the GUI</h2>
+    <p>Extract the whole ZIP on Windows. Double-click <strong>OPEN_X500_GUI.cmd</strong>. In <strong>Pi and Pixhawk</strong>, set the Pi hostname or current IPv4 address and click <strong>Update Pi tools</strong>. The first Pi action can also do this automatically. SSH copies the recorder, preflight and campus-flight tools into <code>~/geolocalization-dev</code>. Enter the SSH password in its own terminal if prompted.</p>
+    <p>The <strong>Pi and Pixhawk</strong> tab has the camera, focus, barometer, diagnostic and recording actions from the old menu. Pick a measured focus and recording duration, then select an action. For a recorder or preflight check, select the Pixhawk USB device in the terminal. Open <strong>Live view</strong> while the recorder window is running.</p>
+  </section>
+
+  <section>
+    <h2>Field checks</h2>
+    <ol>
+      <li><strong>Run Bench preflight / link timing.</strong> Connect the Pixhawk to the Pi by USB. Remove the props, leave the X500 disarmed, and keep it still with the throttle low for 35 seconds. Use a clear view of the sky for the Here3 check. The report saves GPS fix and HDOP, EKF flags, current mode, pre-arm messages, parameter readbacks, and incoming MAVLink message rates and gaps in <code>preflight.json</code>. Its companion <code>telemetry.csv</code> contains the stationary measurements. The rates describe Pixhawk-to-Pi traffic. GUIDED command handling is exercised in SITL.</li>
+      <li><strong>Compare pre-arm with and without GPS lock.</strong> Keep props off and leave the X500 disarmed. Try <strong>Pre-arm with GPS lock</strong> outdoors and <strong>Pre-arm without GPS lock</strong> indoors, with the Here3 still connected. The tool waits for fresh GPS status matching the selected condition, asks ArduPilot to run its normal pre-arm checks in the current flight mode, and saves the response. A missing GPS status stream leaves the requested condition unverified.</li>
+      <li><strong>Read the stationary measurements.</strong> Pressure is recorded in hPa. Pressure-derived height change, EKF altitude and valid downward range have separate fields. Horizontal drift is the largest displacement of the stationary EKF position from its initial samples. The report uses the mapped RC throttle channel and lists the PWM near its calibrated low end, separate from the controller’s HUD throttle percentage. Battery voltage and IMU clipping appear when available. Stationary limits are screening values for reviewing the log.</li>
+      <li><strong>Review the takeoff incident before another flight.</strong> Keep the X500 grounded until the cause of any unexplained crash or thrust loss has been checked. Save the Pixhawk <code>.BIN</code> from the incident. Review desired versus actual climb and throttle in <code>CTUN</code>, motor outputs in <code>RCOU</code>, battery voltage in <code>BAT</code>, vibration in <code>VIBE</code>, and attitude in <code>ATT</code>. Disarmed telemetry covers sensor and input checks. Propulsion, voltage sag and vibration under load need flight evidence. <a href="https://ardupilot.org/copter/docs/common-diagnosing-problems-using-logs.html">ArduPilot log diagnosis</a></li>
+      <li><strong>Collect the camera evidence when the airframe is cleared.</strong> Check focus and downward range against a measured height on the actual grid. Use <strong>Camera + FC recording</strong> for the pilot-controlled hover and individual mapping runs. Use <strong>Copy selected sessions</strong> to bring the diagnostics and recordings back. Keep the corresponding Pixhawk BIN and QGroundControl TLOG. <a href="RUN_LOG.txt">Run log template</a> · <a href="REVIEW_RECORDING.html">Recording reviewer</a></li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Campus flight on the X500</h2>
+    <ol>
+      <li>Postpone the live routes if the previous takeoff fault is unresolved. Complete the pilot-controlled AltHold checkout first, then land and disarm. Check that the pilot can switch from GUIDED to their tested takeover mode on the transmitter. Keep the launch area and the full route clear.</li>
+      <li>Face the X500 along the desired first leg. With the Here3 locked and the X500 disarmed, select GUIDED. In <strong>Campus flight</strong>, set height above launch and choose <strong>GUIDED square (2 x 2 m)</strong> or <strong>GUIDED out and back</strong>. The line distance is one way. Both start along the initial nose direction.</li>
+      <li>Select the Pixhawk USB port. The tool checks pre-arm health, GPS, EKF, RC input, home and on-ground state. With the pilot ready, type <code>TAKEOFF</code> in the terminal. The Pi requests normal arming, takes off in GUIDED, flies the route, returns to launch and requests LAND. Pilot mode changes stop mission commands. If a check fails in the air or the link drops, use the transmitter to take over.</li>
+      <li>For optional onboard video, check <strong>Record onboard video and HUD</strong> before starting the route. The Pi verifies the first camera frame and compares stationary telemetry timing with recording off and on before it requests arming. The camera records 640 × 480 at 15 fps locally. Stop any other Pi camera sessions first. If the check fails, review the timing and camera log or leave the option off.</li>
+      <li>After landing, use <strong>Copy selected sessions</strong> and select the <code>guided</code> folder for the run. Open <code>drift.html</code> for the planned and estimated paths, cross-track and height error, and return offset. Open <strong>Onboard video and HUD</strong> for laptop playback with telemetry. Use the sync adjustment if it needs alignment against liftoff. The report measures the Pixhawk estimate. An independent overhead recording against surveyed ground marks can reveal physical drift the EKF misses.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Back-to-back tests while flight is pending</h2>
+    <ol>
+      <li>Click <strong>Run all five tests</strong> in the VM at 2 m and open the report. Keep it as the baseline.</li>
+      <li>Repeat <strong>Camera-only crosshair hold</strong> at 1.5 m and 2.0 m. Compare the same occlusion and blackout cases across heights.</li>
+      <li>Run <strong>Bench preflight / link timing</strong> outside with props removed. Check each stream's rate and largest gap. Run <strong>Camera + FC recording</strong> afterward with the aircraft still disarmed to inspect the synchronized recording and live view under camera load. Save both sessions.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>VirtualBox SITL</h2>
+    <p>Use this tab on the Windows PC sharing the project with the existing Ubuntu VM. With the VM and its command bridge running, select the project folder, height and physics engine. Click <strong>GUIDED takeoff and land</strong> to test vertical launch, <strong>GUIDED square (2 x 2 m)</strong> to fly the four legs and land, or <strong>Run all five tests</strong> to run the suite. Each mission button starts its own test.</p>
+    <p>To start the existing bridge in Ubuntu after mounting the project folder:</p>
+    <pre>python3 /mnt/geolocalization/tools/vm_bridge.py</pre>
+    <p>ArduCopter <strong>GUIDED</strong> handles companion position commands. The four flight checks use simulated GPS and record actual mode, takeoff, altitude, position and landing. The camera-only scenario uses a separate virtual nadir camera with fixed height and no flight controller. It measures how long image motion can carry the marker estimate after the crosshair disappears.</p>
+    <p>Click <strong>Open latest report</strong> after the run. Check liftoff delay, time to settle at altitude, peak reported throttle, waypoint error, Loiter drift and whether the aircraft landed and disarmed. For the camera experiment, check worst horizontal error in meters, time without a position estimate and recovery after the view returns. Open the CSVs for individual samples. <a href="PERFORMANCE/performance.html">Bundled results and traces</a></p>
+  </section>
+
+  <section>
+    <h2>Check crosshair centering</h2>
+    <p>In <strong>Review</strong>, open a saved camera frame and click the ground marker. The blue cross is the image center and the orange circle is your measurement. The label reports the difference in pixels. Use the same view on several hover frames to check how much the marker drifts.</p>
+  </section>
+</main></body>
+</html>

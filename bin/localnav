@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+set -euo pipefail
+LOCALNAV_PACKAGE_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$LOCALNAV_PACKAGE_ROOT"
+export PYTHONPATH="$LOCALNAV_PACKAGE_ROOT:${PYTHONPATH:-}"
+exec "$LOCALNAV_PACKAGE_ROOT/.venv/bin/python" -m localnav.companion "$@"

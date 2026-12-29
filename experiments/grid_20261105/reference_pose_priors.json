@@ -1,0 +1,98 @@
+{
+  "source": "User clarification on 7 November 2026",
+  "statement": "Most iPhone reference photos were taken straight down with the crosshair at the image center.",
+  "height_reported_approx_m": 1.0,
+  "automatic_metric_scale_enabled": false,
+  "per_photo": [
+    {
+      "reference_id": "p00",
+      "nominal_camera_xy_m": [
+        0,
+        0
+      ],
+      "applies_if": "This photo is one of the centered nadir photos",
+      "confirmed_individually": false,
+      "calibrated_intrinsics_available": false
+    },
+    {
+      "reference_id": "p04",
+      "nominal_camera_xy_m": [
+        0,
+        4
+      ],
+      "applies_if": "This photo is one of the centered nadir photos",
+      "confirmed_individually": false,
+      "calibrated_intrinsics_available": false
+    },
+    {
+      "reference_id": "p08",
+      "nominal_camera_xy_m": [
+        0,
+        8
+      ],
+      "applies_if": "This photo is one of the centered nadir photos",
+      "confirmed_individually": false,
+      "calibrated_intrinsics_available": false
+    },
+    {
+      "reference_id": "p40",
+      "nominal_camera_xy_m": [
+        4,
+        0
+      ],
+      "applies_if": "This photo is one of the centered nadir photos",
+      "confirmed_individually": false,
+      "calibrated_intrinsics_available": false
+    },
+    {
+      "reference_id": "p44",
+      "nominal_camera_xy_m": [
+        4,
+        4
+      ],
+      "applies_if": "This photo is one of the centered nadir photos",
+      "confirmed_individually": false,
+      "calibrated_intrinsics_available": false
+    },
+    {
+      "reference_id": "p48",
+      "nominal_camera_xy_m": [
+        4,
+        8
+      ],
+      "applies_if": "This photo is one of the centered nadir photos",
+      "confirmed_individually": false,
+      "calibrated_intrinsics_available": false
+    },
+    {
+      "reference_id": "p80",
+      "nominal_camera_xy_m": [
+        8,
+        0
+      ],
+      "applies_if": "This photo is one of the centered nadir photos",
+      "confirmed_individually": false,
+      "calibrated_intrinsics_available": false
+    },
+    {
+      "reference_id": "p84",
+      "nominal_camera_xy_m": [
+        8,
+        4
+      ],
+      "applies_if": "This photo is one of the centered nadir photos",
+      "confirmed_individually": false,
+      "calibrated_intrinsics_available": false
+    },
+    {
+      "reference_id": "p88",
+      "nominal_camera_xy_m": [
+        8,
+        8
+      ],
+      "applies_if": "This photo is one of the centered nadir photos",
+      "confirmed_individually": false,
+      "calibrated_intrinsics_available": false
+    }
+  ]
+}

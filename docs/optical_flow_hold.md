@@ -1,0 +1,147 @@
+# Mapless flow: setup and commands
+
+Part of [GPS-denied drone navigation](../README.md).
+
+## Set up the 8 m path
+
+Print `output/flow_targets_8m/targets_A4.pdf`: 17 sheets, single-sided, at **100% / actual size** (not "fit to page"). Use matte paper. Your current crosshairs all look the same to the computer. These have crosshair lines plus a unique pattern, so each sheet identifies itself.
+
+1. Measure one printed black square. It should be **150 mm** wide. If not, fix the print scale.
+2. Lay a tape in a straight line for 8 m.
+3. Put a sheet every 0.5 m, alternating sides. Each sheet's **centre** is 0.25 m from the tape: even numbers left, odd numbers right.
+4. Point every **FORWARD** arrow along the path. Use the crosshair lines to square each sheet up.
+5. Tape all edges flat. Paper that lifts or curls will spoil the measurement and is unsafe near propellers.
+6. Check a few centres again. Aim for within 5 mm. If a sheet can't go in its place, write its real position in a copy of `layout.json`.
+
+```text
+forward ↑      0.25 m │ 0.25 m
+   1.5 m              │   [3]
+   1.0 m        [2]   │
+   0.5 m              │   [1]
+   0.0 m        [0]   │            ... up to [16] at 8 m
+                     tape
+```
+
+The ground between sheets needs visible texture such as asphalt, worn concrete or gravel. Plain shiny tiles are a poor surface. The sheets are hidden from the estimator during scoring.
+
+## Record a pass
+
+- Camera locked straight down. Keep the gimbal locked until it reports its angles.
+- Fixed focus, daylight, exposure about 2 ms.
+- Height 1.3 to 1.8 m, so a whole sheet stays in view and the rangefinder stays in range.
+- Hold still over sheet 0 for 3 s, travel at about 0.5 m/s to sheet 16, then hold for 3 s.
+- Do at least three passes. Use one for tuning and the others for scoring.
+- **Carried test:** props off, two people if possible, same height and speed. Keep feet out of the image.
+
+## Score it
+
+```powershell
+python tools/flow/flow_bench.py "C:\path\to\session" --layout output/flow_targets_8m/layout.json --calibration calibration/camera.json
+```
+
+`calibration/camera.json` doesn't exist yet. It will come from the calibration-board photos. Without `--calibration` the tool assumes an ideal 66° lens, which is only good enough for a first look.
+
+Add `--include-disarmed` for a carried test. The pass mark is error never above 0.5 m, at least 95% of frames tracked and at least 7.5 m covered.
+
+`median_height_ratio` in the result compares the rangefinder height with the targets. 1.03 means it reads 3% high.
+
+Sheet positions use the FC's recorded tilt. A 1° tilt error shifts them by about 2.6 cm at 1.5 m, and that error is not visible in the score.
+
+## Make a different path
+
+```powershell
+python tools/flow/make_ground_targets.py --length-m 4
+```
+
+## Run it live on the Pi
+
+The easiest way is the desktop app: [X500 Station](hardware/x500_station.md). The commands below do the vision part by hand.
+
+The live program records everything needed to replay the run. It never arms, changes mode or changes parameters. It asks the FC for its message rates, and sends position only with `--send`.
+
+```bash
+.venv/bin/python -m localnav.flow_runtime --address serial:///dev/ttyACM0:115200 \
+  --lens-position YOUR_FOCUS --calibration calibration/camera.json \
+  --camera-frd 0.10 0 0.05 --range-frd 0 0 0.03 --exposure-us 2000 --fps 20 --seconds 60
+```
+
+- `--camera-frd` and `--range-frd` are positions from the Pixhawk in metres: forward, right, down. The values above are examples. **Measure yours.**
+- Use 20 images per second. At 30 the Pi falls behind (see [Results so far](#results-so-far)).
+- The output folder replays with `tools/flow/flow_bench.py`, using the same `--camera-frd` and `--range-frd`.
+
+To measure speed with only the camera attached:
+
+```bash
+.venv/bin/python tools/flow/flow_camera_timing.py output/timing_test --fps 20
+```
+
+## Simulated hold
+
+In the Ubuntu VM, from the project folder:
+
+```bash
+python3 scripts/run_flow_hold_sitl.py clean --repeat 5
+python3 scripts/run_flow_hold_sitl.py gps_jump delay100 height10 yaw5 loss1s loss_long pi_stops
+```
+
+The simulated drone takes off on GPS, flies 2 m, compares vision with GPS for 5 s, switches to vision, holds, switches back and lands. Results go to a new `output/flow_hold_<time>/` folder.
+
+FC settings for the simulation are in `config/flow_hold_sitl.parm`. **They have not been applied to the real Pixhawk.**
+
+### How the FC learns the camera delay
+
+ArduPilot treats the least-delayed of its recent messages as having no delay. An image is always tens of milliseconds old, so that constant part would be missed. Once a second the Pi also sends a message with quality -1 stamped "now". The FC doesn't use its position, but it does learn the clock difference from it, so the true image age is corrected without tuning `VISO_DELAY_MS`.
+
+## Results so far
+
+Plots are in `output/flow_plots_20261228/`. To redraw them, use the Python in `~/venvs/x500_station`:
+
+```powershell
+& "$HOME\venvs\x500_station\Scripts\python.exe" tools/flow/plot_flow_results.py output/flow_hold_20261228_232739 output/flow_hold_20261228_234434 --pi-timing output/flow_pi_timing_20261228 --output output/my_plots
+```
+
+### Simulation (Gazebo, ArduCopter 4.7.2, no wind, ideal lens, sharp ground texture)
+
+Errors use the simulator's true position. The limit is 0.5 m.
+
+| 60 s vision hold | Largest true drift |
+|---|---|
+| No fault, 5 flights | 0.036 to 0.156 m |
+| GPS jumps 33 m | 0.046 m |
+| Images 100 ms late | 0.082 m |
+| Height reads 10% high | 0.064 m |
+| Camera turned 5° | 0.110 m |
+| Vision lost for 1 s (3 s grace, not the default) | 0.029 m |
+| Vision lost for good, 3 flights | 0.04 to 0.21 m, then back to GPS and landed |
+| **Pi stops** | **3.7 m**, landed by itself about 17 s later |
+
+- One of the five clean flights moved 0.16 m suddenly at 55 s, then corrected itself. The computer was busy at that moment, which is the likely cause, but it isn't confirmed.
+- These flights were made before the tracker began picking corners in each part of the picture separately. Later flights are listed below.
+
+Three holds repeated with the newer corner picking (`output/flow_hold_20261229_001908`), all 60 s: no fault 0.061 m, vision lost for 1 s 0.051 m, camera turned 5° 0.081 m.
+
+### The X500 Station Pi program, flown in Gazebo
+
+The same `flow_station.py` and `flow_mission.py` that run on the Pi, with a simulated camera and Pixhawk (`scripts/run_flow_station_sitl.py`).
+
+| Case | Result |
+|---|---|
+| Vision hold, 60 s | Passed twice: 0.055 m, and 0.079 m with the newer corner picking |
+| LAND pressed during a vision hold | Returned to GPS and landed, 0.10 m |
+| Pilot moves the roll stick during a hold | Alt Hold after 0.18 s, position source back on GPS |
+| Laptop disconnects during a hold | Finished the 20 s hold and landed, 0.056 m |
+| Out and back on GPS | Landed. First try failed: with vision enabled the Pixhawk refused to arm because nothing was sending vision messages. Fixed |
+
+### Real Pi 5 and Camera Module 3 (still scene, nothing sent to a Pixhawk)
+
+| | 20 images/s | 30 images/s |
+|---|---|---|
+| Achieved | 19.9 | 25.5 |
+| Photo to position, typical | 52 ms | 111 ms |
+| Photo to position, slow (95%) | 54 ms | 127 ms |
+
+With the app's live picture on as well: 20 images/s, 64 ms typical, 78 ms slow. When tracking is lost, the search slows it to about 15 images/s.
+
+### Not tested yet
+
+Real flight, real ground at flying height, vibration, wind, the real rangefinder's accuracy, and the Pi connected to the Pixhawk while it processes images.

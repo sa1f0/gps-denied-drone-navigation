@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Pi flight recording review</title><style>
+:root{color-scheme:light;--ink:#172b37;--muted:#4d6472;--accent:#00685c;--line:#d6e1e6;--paper:#fff;--bg:#f2f7f8}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}
+main{max-width:1200px;margin:auto;padding:28px}h1{font-size:2rem;margin:0}h2{font-size:1.15rem;margin:0 0 12px}p{margin:6px 0 12px}.sub{color:var(--muted)}
+section,details{background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0}summary{cursor:pointer;font-weight:650}
+.controls{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.grid section{margin:0}
+button,.pick{border:1px solid var(--accent);background:var(--accent);color:#fff;padding:8px 12px;border-radius:7px;cursor:pointer;font:inherit}
+button.secondary{background:#fff;color:var(--accent)}button:disabled{opacity:.5;cursor:default}input,select,textarea{font:inherit}input[type=number]{width:7em}
+input[type=range],textarea{width:100%}textarea{min-height:5.5em}#files{position:absolute;width:1px;height:1px;opacity:0}.pick:focus-within{outline:2px solid var(--ink);outline-offset:3px}
+.pill{display:inline-block;margin:4px 8px 4px 0;background:#e7f3f0;border-radius:5px;padding:4px 8px}.warn{color:#784b00;background:#fff5dc;padding:10px;border-radius:8px}
+img{display:block;width:100%;object-fit:contain;background:#172b37;max-height:450px}svg{width:100%;height:auto;display:block}pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height:360px;overflow:auto}
+table{width:100%;border-collapse:collapse;font-size:.9rem}td,th{padding:7px;text-align:left;border-bottom:1px solid var(--line)}.scroll{overflow:auto}ul{padding-left:20px}
+@media(max-width:800px){main{padding:14px}.grid{grid-template-columns:1fr}h1{font-size:1.5rem}}
+</style></head><body><main>
+<h1>Pi flight recording review</h1><p class="sub">Check the saved images, timing and height signals before replaying the navigation model.</p>
+<section>
+  <div class="controls"><label class="pick">Choose recording folder<input id="files" type="file" webkitdirectory multiple></label>
+  <button id="demo" class="secondary">Try synthetic example</button><select id="sessions" aria-label="Choose session" hidden></select>
+  <button id="export" class="secondary" disabled>Download review report</button></div>
+  <p id="status" role="status">Choose the copied session folder, or its parent LAB_RESULTS folder. Files stay in this browser.</p>
+</section>
+<div id="review" hidden>
+<section><h2>Recording checks</h2><div id="cards"></div><ul id="warnings"></ul>
+<p class="sub">No flight pass is inferred here. FC pose can use Here3; host receipt times are not calibrated exposure times.</p></section>
+<div class="grid"><section><h2>Camera frame</h2><p id="imageInfo" class="sub"></p><img id="image" alt="Selected saved camera frame" hidden>
+<label for="frame">Frame index</label><input id="frame" type="range" min="0" max="0" value="0">
+<details><summary>Frame metadata and attached samples</summary><pre id="frameData"></pre></details></section>
+<section><h2>Known-height bench check</h2><p class="sub">Optional. Use the same level, stationary reference for all comparisons. Times are seconds since recorder launch, including setup.</p>
+<div class="controls"><label>Baseline start <input id="baseStart" type="number" min="0" step="0.1"></label><label>End <input id="baseEnd" type="number" min="0" step="0.1"></label></div>
+<label for="steps">Measured holds: start, end, height change (m)</label><textarea id="steps" placeholder="20,25,0.5&#10;30,35,1.0"></textarea>
+<button id="apply">Recalculate</button><p id="inputError" role="alert"></p><p class="sub">With no interval selected, any saved pressure baseline is used for plots. Measured-step errors require a chosen baseline. Slant range is only comparable on a level bench.</p>
+</section></div>
+<section><h2>Absolute pressure (hPa)</h2><div id="pressurePlot"></div></section>
+<section><h2>Height signals (m)</h2><p class="sub">Each line keeps its own zero. Pressure-relative and FC heights are not camera height above ground. Range is slant distance.</p><div id="heightPlot"></div></section>
+<details id="stepPanel" open><summary>Measured bench comparisons</summary><div id="stepTable" class="scroll"></div></details>
+<details><summary>Received telemetry streams</summary><div id="streamTable" class="scroll"></div></details>
+</div></main>
+<script>
+/*__LAB_REVIEW_ENGINE__*/
+const el=id=>document.getElementById(id);
+const fmt=(x,n=2)=>Number.isFinite(x)?x.toFixed(n):'—';
+let fileMap=new Map(), bundle=null, result=null, imageUrl=null, loadGeneration=0;
+const colors=['#00685c','#1d4db6','#aa4926','#7048a1','#bd213d','#008599','#505050'];
+const text=(tag,value)=>Object.assign(document.createElement(tag),{textContent:value});
+function table(target,headers,rows,empty) {
+  const container=el(target);container.replaceChildren();
+  if(!rows.length){container.append(text('p',empty));return;}
+  const t=document.createElement('table'), h=t.createTHead().insertRow(), b=t.createTBody();
+  headers.forEach(x=>h.append(text('th',x)));
+  rows.forEach(row=>{const tr=b.insertRow();row.forEach(x=>tr.append(text('td',String(x))));});container.append(t);
+}
+function plot(target,series,marker) {
+  const div=el(target);div.replaceChildren();const entries=Object.entries(series);
+  if(!entries.length){div.append(text('p','No usable samples for this plot.'));return;}
+  let y0=Infinity,y1=-Infinity,x1=0;
+  for(const [,points] of entries) for(const p of points){if(!Number.isFinite(p.y))continue;y0=Math.min(y0,p.y);y1=Math.max(y1,p.y);x1=Math.max(x1,p.t);}
+  if(!Number.isFinite(y0)){div.append(text('p','No finite measurements.'));return;}
+  x1=Math.max(x1,1);const dy=Math.max(y1-y0,.01);y0-=dy*.08;y1+=dy*.08;
+  const W=960,H=230,L=75,R=16,T=12,B=40, X=x=>L+x/x1*(W-L-R),Y=y=>H-B-(y-y0)/(y1-y0)*(H-B-T);
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.setAttribute('role','img');svg.setAttribute('aria-label',target==='pressurePlot'?'Absolute pressure over time':'Height signals over time');
+  function draw(tag,attrs,label){const n=document.createElementNS(svg.namespaceURI,tag);Object.entries(attrs).forEach(([k,v])=>n.setAttribute(k,v));if(label)n.textContent=label;svg.append(n);}
+  for(let i=0;i<=4;i++){const y=y0+(y1-y0)*i/4, py=Y(y);draw('line',{x1:L,y1:py,x2:W-R,y2:py,stroke:'#d6e1e6'});draw('text',{x:L-8,y:py+4,'text-anchor':'end','font-size':12},fmt(y));}
+  for(let i=0;i<=5;i++){const x=x1*i/5;draw('text',{x:X(x),y:H-20,'text-anchor':'middle','font-size':12},fmt(x,1));}
+  draw('text',{x:W/2,y:H-3,'text-anchor':'middle','font-size':12},'Seconds since recorder launch');
+  const legend=document.createElement('div');
+  entries.forEach(([name,points],i)=>{
+    const color=colors[i%colors.length], stride=Math.max(1,Math.ceil(points.length/1600));
+    const gap=Math.max(.5,3*(median(points.slice(1).map((p,j)=>p.t-points[j].t).filter(x=>x>0))||0));
+    let path='',previous=null;
+    points.forEach((p,j)=>{if(!Number.isFinite(p.y))return;
+      const separate=previous===null||p.t-previous>gap;if(separate||j%stride===0||j===points.length-1) path+=(separate?'M':'L')+X(p.t).toFixed(2)+','+Y(p.y).toFixed(2);previous=p.t;});
+    draw('path',{d:path,fill:'none',stroke:color,'stroke-width':1.6});
+    const label=text('span',name);label.className='pill';label.style.color=color;legend.append(label);
+  });
+  if(Number.isFinite(marker)&&marker>=0&&marker<=x1)draw('line',{x1:X(marker),x2:X(marker),y1:T,y2:H-B,stroke:'#172b37','stroke-dasharray':'4 4'});
+  div.append(svg,legend);
+}
+function selectedFrame(){return bundle?.frames[Number(el('frame').value)]||null;}
+function showFrame(redraw=true){
+  if(imageUrl){URL.revokeObjectURL(imageUrl);imageUrl=null;}
+  const f=selectedFrame(),img=el('image');img.hidden=true;img.removeAttribute('src');el('frame').disabled=!f;
+  const marker=f&&Number.isSafeInteger(f.host_received_monotonic_ns)?(f.host_received_monotonic_ns-bundle.session.host_start_monotonic_ns)/1e9:null;
+  el('imageInfo').textContent=f?`${f.image||'Unnamed frame'} · ${fmt(marker,3)} s · exposure ${fmt(num(f.metadata?.ExposureTime)?f.metadata.ExposureTime/1000:null)} ms · focus ${fmt(f.metadata?.LensPosition)}`:'No frames in this session.';
+  if(f&&bundle.fileFor){const file=bundle.fileFor(f.image);if(file){imageUrl=URL.createObjectURL(file);img.src=imageUrl;img.hidden=false;}}
+  el('frameData').textContent=f?JSON.stringify(f,null,2):'';
+  if(redraw&&result){plot('pressurePlot',result.pressures,marker);plot('heightPlot',result.heights,marker);}
+}
+function calculate(){
+  if(!bundle)return;
+  el('inputError').textContent='';
+  try {
+    const a=el('baseStart').value,b=el('baseEnd').value;
+    const baseline=a===''&&b===''?null:{start:Number(a),end:Number(b)};
+    if(baseline&&(a===''||b===''||!num(baseline.start)||!num(baseline.end)||baseline.start<0||baseline.end<=baseline.start))throw Error('Enter a valid baseline start and end.');
+    const measured=references(el('steps').value);
+    if(measured.length&&!baseline)throw Error('Choose a stationary baseline before comparing measured steps.');
+    result=analyze(bundle,{baseline,steps:measured});const s=result.summary,f=s.frames;
+    const cards=[`${f.rows} frame rows`,`${s.recorded_messages} FC messages`,`${f.fresh_attitude}/${f.rows} fresh attitude`,
+      `${f.fresh_local_position}/${f.rows} fresh local position`,`Camera interval median ${fmt(f.sensor_interval_ms_median)} ms`,
+      `Attitude attachment age p95 ${fmt(f.attached_age_ms_p95)} ms`,`${f.sensor_gaps_over_1_5_period} camera gaps`,
+      `${f.missing_sensor_timestamp} missing camera timestamps`,`${f.missing_images} missing image files`];
+    el('cards').replaceChildren(...cards.map(x=>{const n=text('span',x);n.className='pill';return n;}));
+    el('warnings').replaceChildren(...s.warnings.map(x=>text('li',x)));
+    table('streamTable',['Message','Samples','Host delivery Hz'],Object.entries(s.streams).sort().map(([k,v])=>[k,v.count,fmt(v.observed_hz)]),'No recorded FC streams.');
+    table('stepTable',['Stream','Interval (s)','Measured Δ m','Estimated Δ m','Error m','Samples'],
+      s.bench_step_comparisons.map(r=>[r.stream,`${r.start_s}–${r.end_s}`,fmt(r.measured_delta_m),fmt(r.estimated_delta_m),fmt(r.error_m),`${r.baseline_samples} / ${r.step_samples}`]),'Add a stationary baseline and measured intervals to compare sensors.');
+    showFrame();el('export').disabled=false;
+  }catch(e){el('inputError').textContent=e.message;el('export').disabled=true;}
+}
+function display(b){bundle=b;result=null;el('review').hidden=false;el('frame').max=Math.max(0,b.frames.length-1);el('frame').value=0;
+  el('baseStart').value='';el('baseEnd').value='';el('steps').value='';el('status').textContent=b.name;calculate();}
+async function load(prefix){
+  const token=++loadGeneration;el('status').textContent='Reading selected log files…';el('review').hidden=true;el('export').disabled=true;
+  const name=prefix.replace(/\/$/,'').split('/').pop()||'Selected session';
+  const read=async file=>{const f=fileMap.get(prefix+file);return f?f.text():'';};
+  try {
+    const [s,raw,fr,d,summary]=await Promise.all(['session.json','telemetry.jsonl','frames.jsonl','diagnostics.json','summary.json'].map(read));
+    if(token!==loadGeneration)return;
+    const a=jsonl(raw),b=jsonl(fr),warnings=[...a.errors.map(x=>'telemetry.jsonl '+x),...b.errors.map(x=>'frames.jsonl '+x)];
+    const session=JSON.parse(s), diag=d?JSON.parse(d):{}, sum=summary?JSON.parse(summary):{};
+    const fileFor=image=>typeof image==='string'?fileMap.get(prefix+image.replaceAll('\\','/')):undefined;
+    display({name,session,telemetry:a.rows,frames:b.rows,diagnostics:diag,summary:sum,warnings,fileFor,imageExists:x=>!!fileFor(x)});
+  }catch(e){if(token===loadGeneration)el('status').textContent='Cannot open session: '+e.message;}
+}
+el('files').addEventListener('change',e=>{
+  ++loadGeneration;fileMap=new Map(Array.from(e.target.files,f=>[f.webkitRelativePath,f]));
+  const options=[...fileMap.keys()].filter(k=>k.endsWith('/session.json')).map(k=>k.slice(0,-'session.json'.length)).filter(k=>fileMap.has(k+'telemetry.jsonl')||fileMap.has(k+'frames.jsonl')).sort().reverse();
+  const select=el('sessions');select.replaceChildren(...options.map(x=>Object.assign(text('option',x),{value:x})));select.hidden=options.length<2;
+  if(options.length)load(options[0]);else{el('review').hidden=true;el('export').disabled=true;el('status').textContent='No recorder session found. Choose a folder containing session.json and the JSONL logs.';}
+});
+el('sessions').addEventListener('change',e=>load(e.target.value));el('apply').addEventListener('click',calculate);
+el('frame').addEventListener('input',()=>showFrame());
+el('export').addEventListener('click',()=>{
+  if(!result)return;const url=URL.createObjectURL(new Blob([JSON.stringify(result.summary,null,2)],{type:'application/json'}));
+  const a=document.createElement('a');a.href=url;a.download='recording_review.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+el('demo').addEventListener('click',()=>{
+  ++loadGeneration;el('sessions').hidden=true;
+  const telemetry=[];for(let i=0;i<160;i++){const height=i<50?0:i<100?.5:1;
+    telemetry.push({message:'SCALED_PRESSURE',received_monotonic_ns:1e9+i*1e8,fields:{press_abs:910*(1-height/44330)**(1/.190295)+.006*Math.sin(i)}});}
+  display({name:'Synthetic example — not a real flight',session:{host_start_monotonic_ns:1e9},diagnostics:{pressure_reference_hpa:{SCALED_PRESSURE:910}},telemetry,frames:[],warnings:['Synthetic pressure only, with no FC altitude or real images.']});
+  el('baseStart').value=0;el('baseEnd').value=4;el('steps').value='6,9,0.5\n11,14,1.0';calculate();
+});
+</script></body></html>

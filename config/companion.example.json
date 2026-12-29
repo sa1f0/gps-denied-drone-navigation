@@ -1,0 +1,17 @@
+{
+  "address": "serial:///dev/serial/by-id/REPLACE_WITH_YOUR_FC:115200",
+  "system_id": 1,
+  "component_id": 1,
+  "map": "maps/field/map.json",
+  "index": "maps/field/index",
+  "drone_encoder": "weights/onnx/drone.onnx",
+  "camera_profile": "pi_cam3",
+  "camera_overrides": {
+    "source": "picamera2",
+    "lens_position": 0.2,
+    "calibration": null,
+    "lever_frd_m": null
+  },
+  "launch_height_m": null,
+  "output_dir": "output/hardware"
+}

@@ -1,0 +1,23 @@
+# ArduCopter 4.6.3 parameter names. GPS is disabled before first boot.
+AHRS_EKF_TYPE 3
+EK3_ENABLE 1
+EK2_ENABLE 0
+GPS1_TYPE 0
+GPS2_TYPE 0
+EK3_SRC1_POSXY 6
+# Position-only registration supplies no independent velocity measurement.
+EK3_SRC1_VELXY 0
+EK3_SRC1_POSZ 1
+EK3_SRC1_VELZ 0
+# Compass yaw for the first planar-map milestone. Enable 6 only after yaw validation.
+EK3_SRC1_YAW 1
+VISO_TYPE 3
+# Camera position is already corrected to vehicle origin in localnav.geometry.
+VISO_POS_X 0
+VISO_POS_Y 0
+VISO_POS_Z 0
+VISO_DELAY_MS 0
+VISO_POS_M_NSE 0.15
+VISO_QUAL_MIN 50
+FS_EKF_ACTION 1
+LOG_DISARMED 1

@@ -1,0 +1,185 @@
+"""Simulation only: fly the real Pi station program in Gazebo, with simulated camera and FC.
+
+This runs the same localnav/flow_station.py and flow_mission.py as the Pi. Only the
+camera and the link address differ. Gazebo's true position is used for scoring only.
+"""
+import argparse
+import asyncio
+from contextlib import ExitStack
+from datetime import datetime
+import json
+from pathlib import Path
+import shutil
+import socket
+import struct
+import sys
+from tempfile import TemporaryDirectory
+import threading
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
+from run_flow_hold_sitl import (CAMERA_FRD, LIMIT_M, RANGE_FRD, RC_PORT, UDP_PORT, Simulator, firmware_binary, grounded,
+                                start_arducopter, start_gazebo, until)
+import cv2
+from localnav.flow_hold import drift
+from localnav.flow_station import Station
+from localnav.mavlink import Link
+
+HOLD = dict(pattern="flow_hold", height_m=1.5, distance_m=2., hold_s=60.)
+CASES = {
+    "hold": dict(plan=HOLD),
+    "line": dict(plan=dict(pattern="line", height_m=1.5, distance_m=2., hold_s=10.)),
+    "land_now": dict(plan=HOLD, at=12.),
+    "laptop_gone": dict(plan=HOLD | dict(hold_s=20.), at=8.),
+    "pilot": dict(plan=HOLD, at=12.),
+}
+
+
+class SimCamera:
+    """Gazebo images in the same form as LiveCamera."""
+
+    def __init__(self, simulator, settings, deliver):
+        self.simulator, self.settings, self.deliver = simulator, settings, deliver
+        self.started, self.error = threading.Event(), None
+
+    def start(self):
+        self.simulator.on_image = self._image
+        self.started.set()
+
+    def _image(self, pixels, stamp, received, sequence):
+        jpeg = cv2.imencode(".jpg", pixels, [cv2.IMWRITE_JPEG_QUALITY, 95])[1].tobytes()
+        self.deliver(dict(sequence=sequence, sensor_timestamp_ns=round(stamp * 1e9), jpeg=jpeg, metadata={},
+                          host_received_monotonic_ns=round(received * 1e9)))
+
+    def close(self):
+        self.simulator.on_image = None
+
+
+async def radio(sticks):
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as sender:
+        while True:
+            sender.sendto(struct.pack("<16H", *sticks, *([1000] * 12)), ("127.0.0.1", RC_PORT))
+            await asyncio.sleep(.03)
+
+
+async def fly(name, case, binary, folder):
+    result, seen = dict(case=name, passed=False), []
+    with ExitStack() as stack:
+        start_gazebo(folder, stack)
+        start_arducopter(binary, folder, stack)
+        simulator = Simulator(folder / "truth.jsonl")
+        stack.callback(simulator.close)
+        await until(lambda: simulator.time is not None, 30, "No Gazebo pose messages")
+
+        def emit(kind, **fields):
+            if kind in ("frame", "telemetry"):
+                result[f"{kind}s"] = result.get(f"{kind}s", 0) + 1
+                result[f"last_{kind}"] = {k: v for k, v in fields.items() if k != "jpeg"}
+                return
+            seen.append(dict(kind=kind, t=simulator.clock(), **fields))
+            print(f"{name}: {kind} {fields.get('text') or fields.get('name') or fields.get('error') or ''}", flush=True)
+
+        station = Station(emit, folder, make_camera=lambda s, d: SimCamera(simulator, s, d), clock=simulator.clock,
+                          make_link=lambda **k: Link(server_port=50058, **k))
+        sticks = [1500, 1500, 1000, 1500]
+        config = dict(hfov_deg=66., camera_frd=CAMERA_FRD, range_frd=RANGE_FRD)
+        first = lambda kind, **match: next((e for e in seen if e["kind"] == kind and all(e.get(k) == v for k, v in match.items())), None)
+        jobs = [asyncio.create_task(radio(sticks)), asyncio.create_task(station.report())]
+        try:
+            await station.handle(dict(do="camera", on=True, settings=dict(lens_position=.67)))
+            await station.handle(dict(do="fc", address=f"udpin://127.0.0.1:{UDP_PORT}"))
+            await until(lambda: (station.link.fresh("GPS_RAW_INT", 3) or {}).get("fix_type", 0) >= 3, 90, "No GPS fix")
+            await station.handle(dict(do="mode", name="GUIDED"))
+            await station.handle(dict(do="prepare", plan=case["plan"], config=config))
+            await until(lambda: first("confirm") or first("finished"), 150, "No confirmation request")
+            if not first("confirm"):
+                raise RuntimeError(first("finished")["error"])
+            await station.handle(dict(do="go", token="wrong"))
+            if not first("error") or station.armed():
+                raise RuntimeError("A wrong token was accepted")
+            await station.handle(dict(do="go", token=first("confirm")["token"]))
+            if "at" in case:
+                await until(lambda: first("phase", name="holding on vision") or first("finished"), 120, "The hold never began")
+                begun = first("phase", name="holding on vision")["t"]
+                await until(lambda: simulator.clock() >= begun + case["at"], 90, "Time stopped")
+                result["acted_s"] = simulator.clock()
+                if name == "land_now":
+                    await station.handle(dict(do="land"))
+                elif name == "laptop_gone":
+                    await station.close()
+                else:
+                    sticks[:] = [1850, 1500, 1500, 1500]
+                    await until(lambda: station.link.fresh("HEARTBEAT", 3)["custom_mode"] == 2, 10, "The pilot didn't get Alt Hold")
+                    result["takeover_s"] = simulator.clock() - result["acted_s"]
+                    sticks[:] = [1500, 1500, 1500, 1500]
+                    await until(lambda: first("finished"), 30, "The station kept running")
+                    sticks[2] = 1000   # The pilot descends. The FC only disarms with the throttle fully down.
+            await until(lambda: first("finished"), 240, "The mission did not finish")
+            if name == "pilot":
+                await until(lambda: grounded(station.link), 90, "The pilot did not land")
+                station.link.close()
+        except Exception as error:
+            result["error"] = f"{type(error).__name__}: {error}"
+            print(f"{name}: {result['error']}", flush=True)
+        finally:
+            await station.close()
+            for job in jobs:
+                job.cancel()
+            await asyncio.gather(*jobs, return_exceptions=True)
+        result.update(events=seen, real_time_factor=simulator.real_time_factor())
+    judge(name, case, result, folder)
+    return result
+
+
+def judge(name, case, result, folder):
+    path = next((folder / "datasets").glob("*/result.json"), None)
+    if path is None or "error" in result:
+        return
+    mission = result["mission"] = json.loads(path.read_text())
+    done = next(e for e in result["events"] if e["kind"] == "finished")
+    held = mission.get("held_s")
+    if mission.get("vision_started_s") is not None:
+        points = [(r["t"], r["n"], r["e"]) for r in map(json.loads, (folder / "truth.jsonl").open())]
+        end = mission["vision_started_s"] + held if held else result.get("acted_s")
+        result["true_drift"] = drift(points, mission["vision_started_s"], end)
+    close = (result.get("true_drift") or {"max_m": 0})["max_m"] <= LIMIT_M
+    result["passed"] = {
+        "hold": lambda: done["landed"] and held >= 60 and close,
+        "line": lambda: done["landed"] and len(mission["legs"]) == 2,
+        "land_now": lambda: done["landed"] and mission.get("land_requested") and held < 20 and close,
+        "laptop_gone": lambda: done["landed"] and held >= 20 and close,
+        "pilot": lambda: not done["landed"] and mission["pilot_takeover"]["confirmed"] and mission["gps_restored"] and close,
+    }[name]()
+
+
+async def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("cases", nargs="*", default=list(CASES))
+    args = parser.parse_args()
+    if sys.platform != "linux" or set(args.cases) - set(CASES):
+        parser.error(f"Run in the Ubuntu VM with cases from: {', '.join(CASES)}")
+    output = ROOT / "output" / f"flow_station_sitl_{datetime.now():%Y%m%d_%H%M%S}"
+    output.mkdir(parents=True)
+    results = []
+    for name in args.cases:
+        with TemporaryDirectory(prefix="flow-station-") as temporary:
+            folder = Path(temporary) / name
+            folder.mkdir()
+            try:
+                result = await fly(name, CASES[name], firmware_binary(folder), folder)
+            except Exception as error:
+                result = dict(case=name, passed=False, error=f"{type(error).__name__}: {error}")
+            (folder / "station.json").write_text(json.dumps(result, indent=2, default=str))
+            shutil.copytree(folder, output / name, ignore=shutil.ignore_patterns(
+                "arducopter", "eeprom.bin", "ground.png", "terrain", "world.sdf"))
+        results.append(result)
+        print(f"{'PASS' if result['passed'] else 'FAIL'} {name}: drift {(result.get('true_drift') or {}).get('max_m')} "
+              f"{result.get('error') or (result.get('mission') or {}).get('error') or ''}", flush=True)
+        (output / "summary.json").write_text(json.dumps(results, indent=2, default=str))
+    print(output)
+    return 0 if all(r["passed"] for r in results) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(asyncio.run(main()))

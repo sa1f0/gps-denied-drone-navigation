@@ -1,0 +1,134 @@
+{
+  "role": "reference",
+  "session_id": "reference_photos_20261105",
+  "camera": null,
+  "coordinate_semantics": "Names label ground tape markers, not camera centers. Photos are disconnected local patches.",
+  "images": [
+    {
+      "id": "p00",
+      "image": "references/00.jfif",
+      "session_id": "reference_photos_20261105",
+      "coarse_point_id": "p00",
+      "anchor_uv": [
+        1451.2824849154415,
+        1897.4623948330075
+      ],
+      "anchor_reviewed": false,
+      "anchor_note": "Automatic saturated-tape centroid; inspect against the intended physical marker center",
+      "gcps": [],
+      "sha256_original": "1c541d5ab7d98a156fa6dda41b88f2b7489c118124c29a7e5b5c9093fc148e82"
+    },
+    {
+      "id": "p04",
+      "image": "references/04.jfif",
+      "session_id": "reference_photos_20261105",
+      "coarse_point_id": "p04",
+      "anchor_uv": [
+        1678.5438885319627,
+        1473.7377931256024
+      ],
+      "anchor_reviewed": false,
+      "anchor_note": "Automatic saturated-tape centroid; inspect against the intended physical marker center",
+      "gcps": [],
+      "sha256_original": "b3e62d89c574216e44e73704ca6a30d36a2352383910230b39030d346260ca2f"
+    },
+    {
+      "id": "p08",
+      "image": "references/08.jfif",
+      "session_id": "reference_photos_20261105",
+      "coarse_point_id": "p08",
+      "anchor_uv": [
+        1505.772394105393,
+        2023.704961036957
+      ],
+      "anchor_reviewed": false,
+      "anchor_note": "Automatic saturated-tape centroid; inspect against the intended physical marker center",
+      "gcps": [],
+      "sha256_original": "7712fe5c7e2e94f322f26814f9335f21abefa3723649a8824ae38f50c8002db4"
+    },
+    {
+      "id": "p40",
+      "image": "references/40.jfif",
+      "session_id": "reference_photos_20261105",
+      "coarse_point_id": "p40",
+      "anchor_uv": [
+        1543.021035216261,
+        2182.550697234696
+      ],
+      "anchor_reviewed": false,
+      "anchor_note": "Automatic saturated-tape centroid; inspect against the intended physical marker center",
+      "gcps": [],
+      "sha256_original": "9b93d1458993235c07d2af90497f6b0ce5045463b179214fb994199e12fdbf86"
+    },
+    {
+      "id": "p44",
+      "image": "references/44.jfif",
+      "session_id": "reference_photos_20261105",
+      "coarse_point_id": "p44",
+      "anchor_uv": [
+        2244.3136305154017,
+        1510.614773329297
+      ],
+      "anchor_reviewed": false,
+      "anchor_note": "Automatic saturated-tape centroid; inspect against the intended physical marker center",
+      "gcps": [],
+      "sha256_original": "31a3d3d26017a047b3cd3df38a1689ba5481c401ba777dc0ea8c0b82004050e2"
+    },
+    {
+      "id": "p48",
+      "image": "references/48.jfif",
+      "session_id": "reference_photos_20261105",
+      "coarse_point_id": "p48",
+      "anchor_uv": [
+        1496.1121575342465,
+        1920.403385142255
+      ],
+      "anchor_reviewed": false,
+      "anchor_note": "Automatic saturated-tape centroid; inspect against the intended physical marker center",
+      "gcps": [],
+      "sha256_original": "31c45afef881d671748783d780eb07e497b255a199520f4a2c5799813323a91c"
+    },
+    {
+      "id": "p80",
+      "image": "references/80.jfif",
+      "session_id": "reference_photos_20261105",
+      "coarse_point_id": "p80",
+      "anchor_uv": [
+        1539.7563834775565,
+        1387.8183639541328
+      ],
+      "anchor_reviewed": false,
+      "anchor_note": "Automatic saturated-tape centroid; inspect against the intended physical marker center",
+      "gcps": [],
+      "sha256_original": "c9f218c924104fe8ab8293a89376cd703e19a8161d531e4604c6bec23c6aabee"
+    },
+    {
+      "id": "p84",
+      "image": "references/84.jfif",
+      "session_id": "reference_photos_20261105",
+      "coarse_point_id": "p84",
+      "anchor_uv": [
+        2204.579212539653,
+        1510.78466131741
+      ],
+      "anchor_reviewed": false,
+      "anchor_note": "Automatic saturated-tape centroid; inspect against the intended physical marker center",
+      "gcps": [],
+      "sha256_original": "b46b5dcd4c10f91f8bb0c6856a985111b6af03dce1134c497bd3e9a3eff996af"
+    },
+    {
+      "id": "p88",
+      "image": "references/88.jfif",
+      "session_id": "reference_photos_20261105",
+      "coarse_point_id": "p88",
+      "anchor_uv": [
+        1506.2984593163217,
+        2043.932209918151
+      ],
+      "anchor_reviewed": false,
+      "anchor_note": "Automatic saturated-tape centroid; inspect against the intended physical marker center",
+      "gcps": [],
+      "sha256_original": "04c2c19f11cd7875566a9927e8bc64a6de944158d86f21ea00ec9f8e37f2f974"
+    }
+  ]
+}

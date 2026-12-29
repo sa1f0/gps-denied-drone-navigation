@@ -1,0 +1,18 @@
+{
+  "geometry": {
+    "width_px": 1024,
+    "height_px": 1024,
+    "width_m": 20.0,
+    "height_m": 20.0,
+    "origin": "center"
+  },
+  "image": "models/ground_textured/textures/ground.png",
+  "ground_elevation_m": 0.0,
+  "provenance": "data/amman\\htu\\overhead\\esri_world_imagery.jpg",
+  "simulation_scale_only": true,
+  "ekf_origin": {
+    "latitude_deg": -35.363262,
+    "longitude_deg": 149.165237,
+    "altitude_m": 584.0
+  }
+}

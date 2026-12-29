@@ -1,0 +1,6328 @@
+{
+  "role": "retrieval_labels",
+  "frames_manifest_sha256": "1baac9df397d1794c63066a4babf6b5f6e2f20aa6f0943598ad8fdf952a734b2",
+  "label_source": "human review of independent video against the reference photos",
+  "points": [
+    {
+      "id": "p00",
+      "xyz_m": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "p04",
+      "xyz_m": [
+        0,
+        4,
+        0
+      ]
+    },
+    {
+      "id": "p08",
+      "xyz_m": [
+        0,
+        8,
+        0
+      ]
+    },
+    {
+      "id": "p40",
+      "xyz_m": [
+        4,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "p44",
+      "xyz_m": [
+        4,
+        4,
+        0
+      ]
+    },
+    {
+      "id": "p48",
+      "xyz_m": [
+        4,
+        8,
+        0
+      ]
+    },
+    {
+      "id": "p80",
+      "xyz_m": [
+        8,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "p84",
+      "xyz_m": [
+        8,
+        4,
+        0
+      ]
+    },
+    {
+      "id": "p88",
+      "xyz_m": [
+        8,
+        8,
+        0
+      ]
+    }
+  ],
+  "rows": [
+    {
+      "sample_id": 0,
+      "image": "frame_00000000.jpg",
+      "timestamp_s": 0,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 1,
+      "image": "frame_00000030.jpg",
+      "timestamp_s": 0.5005,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 2,
+      "image": "frame_00000060.jpg",
+      "timestamp_s": 1.001,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 3,
+      "image": "frame_00000090.jpg",
+      "timestamp_s": 1.5015,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 4,
+      "image": "frame_00000120.jpg",
+      "timestamp_s": 2.002,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 5,
+      "image": "frame_00000150.jpg",
+      "timestamp_s": 2.5025,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 6,
+      "image": "frame_00000180.jpg",
+      "timestamp_s": 3.003,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 7,
+      "image": "frame_00000210.jpg",
+      "timestamp_s": 3.5035,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 8,
+      "image": "frame_00000240.jpg",
+      "timestamp_s": 4.004,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 9,
+      "image": "frame_00000270.jpg",
+      "timestamp_s": 4.5045,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 10,
+      "image": "frame_00000300.jpg",
+      "timestamp_s": 5.005,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 11,
+      "image": "frame_00000330.jpg",
+      "timestamp_s": 5.5055,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 12,
+      "image": "frame_00000360.jpg",
+      "timestamp_s": 6.006,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 13,
+      "image": "frame_00000390.jpg",
+      "timestamp_s": 6.5065,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 14,
+      "image": "frame_00000420.jpg",
+      "timestamp_s": 7.007,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 15,
+      "image": "frame_00000450.jpg",
+      "timestamp_s": 7.5075,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 16,
+      "image": "frame_00000480.jpg",
+      "timestamp_s": 8.008,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 17,
+      "image": "frame_00000510.jpg",
+      "timestamp_s": 8.5085,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 18,
+      "image": "frame_00000540.jpg",
+      "timestamp_s": 9.009,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 19,
+      "image": "frame_00000570.jpg",
+      "timestamp_s": 9.5095,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 20,
+      "image": "frame_00000600.jpg",
+      "timestamp_s": 10.01,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 21,
+      "image": "frame_00000630.jpg",
+      "timestamp_s": 10.5105,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 22,
+      "image": "frame_00000660.jpg",
+      "timestamp_s": 11.011,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 23,
+      "image": "frame_00000690.jpg",
+      "timestamp_s": 11.5115,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 24,
+      "image": "frame_00000720.jpg",
+      "timestamp_s": 12.012,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 25,
+      "image": "frame_00000750.jpg",
+      "timestamp_s": 12.5125,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 26,
+      "image": "frame_00000780.jpg",
+      "timestamp_s": 13.013,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 27,
+      "image": "frame_00000810.jpg",
+      "timestamp_s": 13.5135,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 28,
+      "image": "frame_00000840.jpg",
+      "timestamp_s": 14.014,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 29,
+      "image": "frame_00000870.jpg",
+      "timestamp_s": 14.5145,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 30,
+      "image": "frame_00000900.jpg",
+      "timestamp_s": 15.015,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 31,
+      "image": "frame_00000930.jpg",
+      "timestamp_s": 15.5155,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 32,
+      "image": "frame_00000960.jpg",
+      "timestamp_s": 16.016,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 33,
+      "image": "frame_00000990.jpg",
+      "timestamp_s": 16.5165,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 34,
+      "image": "frame_00001019.jpg",
+      "timestamp_s": 17.000316666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 35,
+      "image": "frame_00001049.jpg",
+      "timestamp_s": 17.500816666666665,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 36,
+      "image": "frame_00001079.jpg",
+      "timestamp_s": 18.001316666666668,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 37,
+      "image": "frame_00001109.jpg",
+      "timestamp_s": 18.501816666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 38,
+      "image": "frame_00001139.jpg",
+      "timestamp_s": 19.002316666666665,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 39,
+      "image": "frame_00001169.jpg",
+      "timestamp_s": 19.502816666666668,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 40,
+      "image": "frame_00001199.jpg",
+      "timestamp_s": 20.003316666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 41,
+      "image": "frame_00001229.jpg",
+      "timestamp_s": 20.503816666666665,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 42,
+      "image": "frame_00001259.jpg",
+      "timestamp_s": 21.004316666666668,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 43,
+      "image": "frame_00001289.jpg",
+      "timestamp_s": 21.504816666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 44,
+      "image": "frame_00001319.jpg",
+      "timestamp_s": 22.005316666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 45,
+      "image": "frame_00001349.jpg",
+      "timestamp_s": 22.505816666666668,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 46,
+      "image": "frame_00001379.jpg",
+      "timestamp_s": 23.006316666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 47,
+      "image": "frame_00001409.jpg",
+      "timestamp_s": 23.506816666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 48,
+      "image": "frame_00001439.jpg",
+      "timestamp_s": 24.007316666666668,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 49,
+      "image": "frame_00001469.jpg",
+      "timestamp_s": 24.507816666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 50,
+      "image": "frame_00001499.jpg",
+      "timestamp_s": 25.008316666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 51,
+      "image": "frame_00001529.jpg",
+      "timestamp_s": 25.508816666666668,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 52,
+      "image": "frame_00001559.jpg",
+      "timestamp_s": 26.009316666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 53,
+      "image": "frame_00001589.jpg",
+      "timestamp_s": 26.509816666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 54,
+      "image": "frame_00001619.jpg",
+      "timestamp_s": 27.010316666666668,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 55,
+      "image": "frame_00001649.jpg",
+      "timestamp_s": 27.510816666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 56,
+      "image": "frame_00001679.jpg",
+      "timestamp_s": 28.011316666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 57,
+      "image": "frame_00001709.jpg",
+      "timestamp_s": 28.511816666666668,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 58,
+      "image": "frame_00001739.jpg",
+      "timestamp_s": 29.012316666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 59,
+      "image": "frame_00001769.jpg",
+      "timestamp_s": 29.512816666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 60,
+      "image": "frame_00001799.jpg",
+      "timestamp_s": 30.013316666666668,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 61,
+      "image": "frame_00001829.jpg",
+      "timestamp_s": 30.513816666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 62,
+      "image": "frame_00001859.jpg",
+      "timestamp_s": 31.014316666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 63,
+      "image": "frame_00001889.jpg",
+      "timestamp_s": 31.51481666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 64,
+      "image": "frame_00001919.jpg",
+      "timestamp_s": 32.01531666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 65,
+      "image": "frame_00001949.jpg",
+      "timestamp_s": 32.515816666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 66,
+      "image": "frame_00001979.jpg",
+      "timestamp_s": 33.01631666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 67,
+      "image": "frame_00002008.jpg",
+      "timestamp_s": 33.50013333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 68,
+      "image": "frame_00002038.jpg",
+      "timestamp_s": 34.00063333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 69,
+      "image": "frame_00002068.jpg",
+      "timestamp_s": 34.501133333333335,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 70,
+      "image": "frame_00002098.jpg",
+      "timestamp_s": 35.00163333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 71,
+      "image": "frame_00002128.jpg",
+      "timestamp_s": 35.50213333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 72,
+      "image": "frame_00002158.jpg",
+      "timestamp_s": 36.002633333333335,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 73,
+      "image": "frame_00002188.jpg",
+      "timestamp_s": 36.50313333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 74,
+      "image": "frame_00002218.jpg",
+      "timestamp_s": 37.00363333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 75,
+      "image": "frame_00002248.jpg",
+      "timestamp_s": 37.504133333333336,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 76,
+      "image": "frame_00002278.jpg",
+      "timestamp_s": 38.00463333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 77,
+      "image": "frame_00002308.jpg",
+      "timestamp_s": 38.50513333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 78,
+      "image": "frame_00002338.jpg",
+      "timestamp_s": 39.005633333333336,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 79,
+      "image": "frame_00002368.jpg",
+      "timestamp_s": 39.50613333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 80,
+      "image": "frame_00002398.jpg",
+      "timestamp_s": 40.00663333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 81,
+      "image": "frame_00002428.jpg",
+      "timestamp_s": 40.507133333333336,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 82,
+      "image": "frame_00002458.jpg",
+      "timestamp_s": 41.00763333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 83,
+      "image": "frame_00002488.jpg",
+      "timestamp_s": 41.50813333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 84,
+      "image": "frame_00002518.jpg",
+      "timestamp_s": 42.008633333333336,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 85,
+      "image": "frame_00002548.jpg",
+      "timestamp_s": 42.50913333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 86,
+      "image": "frame_00002578.jpg",
+      "timestamp_s": 43.00963333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 87,
+      "image": "frame_00002608.jpg",
+      "timestamp_s": 43.510133333333336,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 88,
+      "image": "frame_00002638.jpg",
+      "timestamp_s": 44.01063333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 89,
+      "image": "frame_00002668.jpg",
+      "timestamp_s": 44.51113333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 90,
+      "image": "frame_00002698.jpg",
+      "timestamp_s": 45.011633333333336,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 91,
+      "image": "frame_00002728.jpg",
+      "timestamp_s": 45.51213333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 92,
+      "image": "frame_00002758.jpg",
+      "timestamp_s": 46.01263333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 93,
+      "image": "frame_00002788.jpg",
+      "timestamp_s": 46.513133333333336,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 94,
+      "image": "frame_00002818.jpg",
+      "timestamp_s": 47.01363333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 95,
+      "image": "frame_00002848.jpg",
+      "timestamp_s": 47.514133333333334,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 96,
+      "image": "frame_00002878.jpg",
+      "timestamp_s": 48.014633333333336,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 97,
+      "image": "frame_00002908.jpg",
+      "timestamp_s": 48.51513333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 98,
+      "image": "frame_00002938.jpg",
+      "timestamp_s": 49.015633333333334,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 99,
+      "image": "frame_00002968.jpg",
+      "timestamp_s": 49.516133333333336,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 100,
+      "image": "frame_00002998.jpg",
+      "timestamp_s": 50.01663333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 101,
+      "image": "frame_00003027.jpg",
+      "timestamp_s": 50.50045,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 102,
+      "image": "frame_00003057.jpg",
+      "timestamp_s": 51.00095,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 103,
+      "image": "frame_00003087.jpg",
+      "timestamp_s": 51.50145,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 104,
+      "image": "frame_00003117.jpg",
+      "timestamp_s": 52.00195,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 105,
+      "image": "frame_00003147.jpg",
+      "timestamp_s": 52.50245,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 106,
+      "image": "frame_00003177.jpg",
+      "timestamp_s": 53.00295,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 107,
+      "image": "frame_00003207.jpg",
+      "timestamp_s": 53.50345,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 108,
+      "image": "frame_00003237.jpg",
+      "timestamp_s": 54.00395,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 109,
+      "image": "frame_00003267.jpg",
+      "timestamp_s": 54.50445,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 110,
+      "image": "frame_00003297.jpg",
+      "timestamp_s": 55.00495,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 111,
+      "image": "frame_00003327.jpg",
+      "timestamp_s": 55.50545,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 112,
+      "image": "frame_00003357.jpg",
+      "timestamp_s": 56.00595,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 113,
+      "image": "frame_00003387.jpg",
+      "timestamp_s": 56.50645,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 114,
+      "image": "frame_00003417.jpg",
+      "timestamp_s": 57.00695,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 115,
+      "image": "frame_00003447.jpg",
+      "timestamp_s": 57.50745,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 116,
+      "image": "frame_00003477.jpg",
+      "timestamp_s": 58.00795,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 117,
+      "image": "frame_00003507.jpg",
+      "timestamp_s": 58.50845,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 118,
+      "image": "frame_00003537.jpg",
+      "timestamp_s": 59.00895,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 119,
+      "image": "frame_00003567.jpg",
+      "timestamp_s": 59.50945,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 120,
+      "image": "frame_00003597.jpg",
+      "timestamp_s": 60.00995,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 121,
+      "image": "frame_00003627.jpg",
+      "timestamp_s": 60.51045,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 122,
+      "image": "frame_00003657.jpg",
+      "timestamp_s": 61.01095,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 123,
+      "image": "frame_00003687.jpg",
+      "timestamp_s": 61.51145,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 124,
+      "image": "frame_00003717.jpg",
+      "timestamp_s": 62.01195,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 125,
+      "image": "frame_00003747.jpg",
+      "timestamp_s": 62.51245,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 126,
+      "image": "frame_00003777.jpg",
+      "timestamp_s": 63.01295,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 127,
+      "image": "frame_00003807.jpg",
+      "timestamp_s": 63.51345,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 128,
+      "image": "frame_00003837.jpg",
+      "timestamp_s": 64.01395,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 129,
+      "image": "frame_00003867.jpg",
+      "timestamp_s": 64.51445,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 130,
+      "image": "frame_00003897.jpg",
+      "timestamp_s": 65.01495,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 131,
+      "image": "frame_00003927.jpg",
+      "timestamp_s": 65.51545,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 132,
+      "image": "frame_00003957.jpg",
+      "timestamp_s": 66.01595,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 133,
+      "image": "frame_00003987.jpg",
+      "timestamp_s": 66.51645,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 134,
+      "image": "frame_00004016.jpg",
+      "timestamp_s": 67.00026666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 135,
+      "image": "frame_00004046.jpg",
+      "timestamp_s": 67.50076666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 136,
+      "image": "frame_00004076.jpg",
+      "timestamp_s": 68.00126666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 137,
+      "image": "frame_00004106.jpg",
+      "timestamp_s": 68.50176666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 138,
+      "image": "frame_00004136.jpg",
+      "timestamp_s": 69.00226666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 139,
+      "image": "frame_00004166.jpg",
+      "timestamp_s": 69.50276666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 140,
+      "image": "frame_00004196.jpg",
+      "timestamp_s": 70.00326666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 141,
+      "image": "frame_00004226.jpg",
+      "timestamp_s": 70.50376666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 142,
+      "image": "frame_00004256.jpg",
+      "timestamp_s": 71.00426666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 143,
+      "image": "frame_00004286.jpg",
+      "timestamp_s": 71.50476666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 144,
+      "image": "frame_00004316.jpg",
+      "timestamp_s": 72.00526666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 145,
+      "image": "frame_00004346.jpg",
+      "timestamp_s": 72.50576666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 146,
+      "image": "frame_00004376.jpg",
+      "timestamp_s": 73.00626666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 147,
+      "image": "frame_00004406.jpg",
+      "timestamp_s": 73.50676666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 148,
+      "image": "frame_00004436.jpg",
+      "timestamp_s": 74.00726666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 149,
+      "image": "frame_00004466.jpg",
+      "timestamp_s": 74.50776666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 150,
+      "image": "frame_00004496.jpg",
+      "timestamp_s": 75.00826666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 151,
+      "image": "frame_00004526.jpg",
+      "timestamp_s": 75.50876666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 152,
+      "image": "frame_00004556.jpg",
+      "timestamp_s": 76.00926666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 153,
+      "image": "frame_00004586.jpg",
+      "timestamp_s": 76.50976666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 154,
+      "image": "frame_00004616.jpg",
+      "timestamp_s": 77.01026666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 155,
+      "image": "frame_00004646.jpg",
+      "timestamp_s": 77.51076666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 156,
+      "image": "frame_00004676.jpg",
+      "timestamp_s": 78.01126666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 157,
+      "image": "frame_00004706.jpg",
+      "timestamp_s": 78.51176666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 158,
+      "image": "frame_00004736.jpg",
+      "timestamp_s": 79.01226666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 159,
+      "image": "frame_00004766.jpg",
+      "timestamp_s": 79.51276666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 160,
+      "image": "frame_00004796.jpg",
+      "timestamp_s": 80.01326666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 161,
+      "image": "frame_00004826.jpg",
+      "timestamp_s": 80.51376666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 162,
+      "image": "frame_00004856.jpg",
+      "timestamp_s": 81.01426666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 163,
+      "image": "frame_00004886.jpg",
+      "timestamp_s": 81.51476666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 164,
+      "image": "frame_00004916.jpg",
+      "timestamp_s": 82.01526666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 165,
+      "image": "frame_00004946.jpg",
+      "timestamp_s": 82.51576666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 166,
+      "image": "frame_00004976.jpg",
+      "timestamp_s": 83.01626666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 167,
+      "image": "frame_00005005.jpg",
+      "timestamp_s": 83.50008333333334,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 168,
+      "image": "frame_00005035.jpg",
+      "timestamp_s": 84.00058333333334,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 169,
+      "image": "frame_00005065.jpg",
+      "timestamp_s": 84.50108333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 170,
+      "image": "frame_00005095.jpg",
+      "timestamp_s": 85.00158333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 171,
+      "image": "frame_00005125.jpg",
+      "timestamp_s": 85.50208333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 172,
+      "image": "frame_00005155.jpg",
+      "timestamp_s": 86.00258333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 173,
+      "image": "frame_00005185.jpg",
+      "timestamp_s": 86.50308333333334,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 174,
+      "image": "frame_00005215.jpg",
+      "timestamp_s": 87.00358333333334,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 175,
+      "image": "frame_00005245.jpg",
+      "timestamp_s": 87.50408333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 176,
+      "image": "frame_00005275.jpg",
+      "timestamp_s": 88.00458333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 177,
+      "image": "frame_00005305.jpg",
+      "timestamp_s": 88.50508333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 178,
+      "image": "frame_00005335.jpg",
+      "timestamp_s": 89.00558333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 179,
+      "image": "frame_00005365.jpg",
+      "timestamp_s": 89.50608333333334,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 180,
+      "image": "frame_00005395.jpg",
+      "timestamp_s": 90.00658333333334,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 181,
+      "image": "frame_00005425.jpg",
+      "timestamp_s": 90.50708333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 182,
+      "image": "frame_00005455.jpg",
+      "timestamp_s": 91.00758333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 183,
+      "image": "frame_00005485.jpg",
+      "timestamp_s": 91.50808333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 184,
+      "image": "frame_00005515.jpg",
+      "timestamp_s": 92.00858333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 185,
+      "image": "frame_00005545.jpg",
+      "timestamp_s": 92.50908333333334,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 186,
+      "image": "frame_00005575.jpg",
+      "timestamp_s": 93.00958333333334,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 187,
+      "image": "frame_00005605.jpg",
+      "timestamp_s": 93.51008333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 188,
+      "image": "frame_00005635.jpg",
+      "timestamp_s": 94.01058333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 189,
+      "image": "frame_00005665.jpg",
+      "timestamp_s": 94.51108333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 190,
+      "image": "frame_00005695.jpg",
+      "timestamp_s": 95.01158333333333,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p88"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 191,
+      "image": "frame_00005725.jpg",
+      "timestamp_s": 95.51208333333334,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 192,
+      "image": "frame_00005755.jpg",
+      "timestamp_s": 96.01258333333334,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 193,
+      "image": "frame_00005785.jpg",
+      "timestamp_s": 96.51308333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 194,
+      "image": "frame_00005815.jpg",
+      "timestamp_s": 97.01358333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 195,
+      "image": "frame_00005845.jpg",
+      "timestamp_s": 97.51408333333333,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p48"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 196,
+      "image": "frame_00005875.jpg",
+      "timestamp_s": 98.01458333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 197,
+      "image": "frame_00005905.jpg",
+      "timestamp_s": 98.51508333333334,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 198,
+      "image": "frame_00005935.jpg",
+      "timestamp_s": 99.01558333333334,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 199,
+      "image": "frame_00005965.jpg",
+      "timestamp_s": 99.51608333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 200,
+      "image": "frame_00005995.jpg",
+      "timestamp_s": 100.01658333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 201,
+      "image": "frame_00006024.jpg",
+      "timestamp_s": 100.5004,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 202,
+      "image": "frame_00006054.jpg",
+      "timestamp_s": 101.0009,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 203,
+      "image": "frame_00006084.jpg",
+      "timestamp_s": 101.5014,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 204,
+      "image": "frame_00006114.jpg",
+      "timestamp_s": 102.0019,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 205,
+      "image": "frame_00006144.jpg",
+      "timestamp_s": 102.5024,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 206,
+      "image": "frame_00006174.jpg",
+      "timestamp_s": 103.0029,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 207,
+      "image": "frame_00006204.jpg",
+      "timestamp_s": 103.5034,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 208,
+      "image": "frame_00006234.jpg",
+      "timestamp_s": 104.0039,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 209,
+      "image": "frame_00006264.jpg",
+      "timestamp_s": 104.5044,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 210,
+      "image": "frame_00006294.jpg",
+      "timestamp_s": 105.0049,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 211,
+      "image": "frame_00006324.jpg",
+      "timestamp_s": 105.5054,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 212,
+      "image": "frame_00006354.jpg",
+      "timestamp_s": 106.0059,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 213,
+      "image": "frame_00006384.jpg",
+      "timestamp_s": 106.5064,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 214,
+      "image": "frame_00006414.jpg",
+      "timestamp_s": 107.0069,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 215,
+      "image": "frame_00006444.jpg",
+      "timestamp_s": 107.5074,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 216,
+      "image": "frame_00006474.jpg",
+      "timestamp_s": 108.0079,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 217,
+      "image": "frame_00006504.jpg",
+      "timestamp_s": 108.5084,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 218,
+      "image": "frame_00006534.jpg",
+      "timestamp_s": 109.0089,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 219,
+      "image": "frame_00006564.jpg",
+      "timestamp_s": 109.5094,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p04"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 220,
+      "image": "frame_00006594.jpg",
+      "timestamp_s": 110.0099,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p04"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 221,
+      "image": "frame_00006624.jpg",
+      "timestamp_s": 110.5104,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 222,
+      "image": "frame_00006654.jpg",
+      "timestamp_s": 111.0109,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 223,
+      "image": "frame_00006684.jpg",
+      "timestamp_s": 111.5114,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p00"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 224,
+      "image": "frame_00006714.jpg",
+      "timestamp_s": 112.0119,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 225,
+      "image": "frame_00006744.jpg",
+      "timestamp_s": 112.5124,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 226,
+      "image": "frame_00006774.jpg",
+      "timestamp_s": 113.0129,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 227,
+      "image": "frame_00006804.jpg",
+      "timestamp_s": 113.5134,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 228,
+      "image": "frame_00006834.jpg",
+      "timestamp_s": 114.0139,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 229,
+      "image": "frame_00006864.jpg",
+      "timestamp_s": 114.5144,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p40"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 230,
+      "image": "frame_00006894.jpg",
+      "timestamp_s": 115.0149,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p40"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 231,
+      "image": "frame_00006924.jpg",
+      "timestamp_s": 115.5154,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 232,
+      "image": "frame_00006954.jpg",
+      "timestamp_s": 116.0159,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 233,
+      "image": "frame_00006984.jpg",
+      "timestamp_s": 116.5164,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 234,
+      "image": "frame_00007013.jpg",
+      "timestamp_s": 117.00021666666666,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p80"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 235,
+      "image": "frame_00007043.jpg",
+      "timestamp_s": 117.50071666666666,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p80"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 236,
+      "image": "frame_00007073.jpg",
+      "timestamp_s": 118.00121666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 237,
+      "image": "frame_00007103.jpg",
+      "timestamp_s": 118.50171666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 238,
+      "image": "frame_00007133.jpg",
+      "timestamp_s": 119.00221666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 239,
+      "image": "frame_00007163.jpg",
+      "timestamp_s": 119.50271666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 240,
+      "image": "frame_00007193.jpg",
+      "timestamp_s": 120.00321666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 241,
+      "image": "frame_00007223.jpg",
+      "timestamp_s": 120.50371666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 242,
+      "image": "frame_00007253.jpg",
+      "timestamp_s": 121.00421666666666,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p84"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 243,
+      "image": "frame_00007283.jpg",
+      "timestamp_s": 121.50471666666667,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p84"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 244,
+      "image": "frame_00007313.jpg",
+      "timestamp_s": 122.00521666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 245,
+      "image": "frame_00007343.jpg",
+      "timestamp_s": 122.50571666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 246,
+      "image": "frame_00007373.jpg",
+      "timestamp_s": 123.00621666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 247,
+      "image": "frame_00007403.jpg",
+      "timestamp_s": 123.50671666666666,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p88"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 248,
+      "image": "frame_00007433.jpg",
+      "timestamp_s": 124.00721666666666,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p88"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 249,
+      "image": "frame_00007463.jpg",
+      "timestamp_s": 124.50771666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 250,
+      "image": "frame_00007493.jpg",
+      "timestamp_s": 125.00821666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 251,
+      "image": "frame_00007523.jpg",
+      "timestamp_s": 125.50871666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 252,
+      "image": "frame_00007553.jpg",
+      "timestamp_s": 126.00921666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 253,
+      "image": "frame_00007583.jpg",
+      "timestamp_s": 126.50971666666666,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p48"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 254,
+      "image": "frame_00007613.jpg",
+      "timestamp_s": 127.01021666666666,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p48"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 255,
+      "image": "frame_00007643.jpg",
+      "timestamp_s": 127.51071666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 256,
+      "image": "frame_00007673.jpg",
+      "timestamp_s": 128.01121666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 257,
+      "image": "frame_00007703.jpg",
+      "timestamp_s": 128.51171666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 258,
+      "image": "frame_00007733.jpg",
+      "timestamp_s": 129.01221666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 259,
+      "image": "frame_00007763.jpg",
+      "timestamp_s": 129.51271666666668,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 260,
+      "image": "frame_00007793.jpg",
+      "timestamp_s": 130.01321666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 261,
+      "image": "frame_00007823.jpg",
+      "timestamp_s": 130.51371666666665,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 262,
+      "image": "frame_00007853.jpg",
+      "timestamp_s": 131.01421666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 263,
+      "image": "frame_00007883.jpg",
+      "timestamp_s": 131.51471666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 264,
+      "image": "frame_00007913.jpg",
+      "timestamp_s": 132.01521666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 265,
+      "image": "frame_00007943.jpg",
+      "timestamp_s": 132.51571666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 266,
+      "image": "frame_00007973.jpg",
+      "timestamp_s": 133.01621666666668,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 267,
+      "image": "frame_00008002.jpg",
+      "timestamp_s": 133.50003333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 268,
+      "image": "frame_00008032.jpg",
+      "timestamp_s": 134.00053333333332,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 269,
+      "image": "frame_00008062.jpg",
+      "timestamp_s": 134.50103333333334,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 270,
+      "image": "frame_00008092.jpg",
+      "timestamp_s": 135.00153333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 271,
+      "image": "frame_00008122.jpg",
+      "timestamp_s": 135.50203333333334,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 272,
+      "image": "frame_00008152.jpg",
+      "timestamp_s": 136.00253333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 273,
+      "image": "frame_00008182.jpg",
+      "timestamp_s": 136.50303333333332,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 274,
+      "image": "frame_00008212.jpg",
+      "timestamp_s": 137.00353333333334,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 275,
+      "image": "frame_00008242.jpg",
+      "timestamp_s": 137.50403333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 276,
+      "image": "frame_00008272.jpg",
+      "timestamp_s": 138.00453333333334,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 277,
+      "image": "frame_00008302.jpg",
+      "timestamp_s": 138.50503333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 278,
+      "image": "frame_00008332.jpg",
+      "timestamp_s": 139.00553333333335,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 279,
+      "image": "frame_00008362.jpg",
+      "timestamp_s": 139.50603333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 280,
+      "image": "frame_00008392.jpg",
+      "timestamp_s": 140.00653333333332,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 281,
+      "image": "frame_00008422.jpg",
+      "timestamp_s": 140.50703333333334,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 282,
+      "image": "frame_00008452.jpg",
+      "timestamp_s": 141.00753333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 283,
+      "image": "frame_00008482.jpg",
+      "timestamp_s": 141.50803333333334,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 284,
+      "image": "frame_00008512.jpg",
+      "timestamp_s": 142.00853333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 285,
+      "image": "frame_00008542.jpg",
+      "timestamp_s": 142.50903333333332,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 286,
+      "image": "frame_00008572.jpg",
+      "timestamp_s": 143.00953333333334,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 287,
+      "image": "frame_00008602.jpg",
+      "timestamp_s": 143.51003333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 288,
+      "image": "frame_00008632.jpg",
+      "timestamp_s": 144.01053333333334,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 289,
+      "image": "frame_00008662.jpg",
+      "timestamp_s": 144.51103333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 290,
+      "image": "frame_00008692.jpg",
+      "timestamp_s": 145.01153333333335,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 291,
+      "image": "frame_00008722.jpg",
+      "timestamp_s": 145.51203333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 292,
+      "image": "frame_00008752.jpg",
+      "timestamp_s": 146.01253333333332,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 293,
+      "image": "frame_00008782.jpg",
+      "timestamp_s": 146.51303333333334,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 294,
+      "image": "frame_00008812.jpg",
+      "timestamp_s": 147.01353333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 295,
+      "image": "frame_00008842.jpg",
+      "timestamp_s": 147.51403333333334,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 296,
+      "image": "frame_00008872.jpg",
+      "timestamp_s": 148.01453333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 297,
+      "image": "frame_00008902.jpg",
+      "timestamp_s": 148.51503333333332,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 298,
+      "image": "frame_00008932.jpg",
+      "timestamp_s": 149.01553333333334,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p84"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 299,
+      "image": "frame_00008962.jpg",
+      "timestamp_s": 149.51603333333333,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p84"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 300,
+      "image": "frame_00008992.jpg",
+      "timestamp_s": 150.01653333333334,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 301,
+      "image": "frame_00009021.jpg",
+      "timestamp_s": 150.50035,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 302,
+      "image": "frame_00009051.jpg",
+      "timestamp_s": 151.00085,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 303,
+      "image": "frame_00009081.jpg",
+      "timestamp_s": 151.50135,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p48"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 304,
+      "image": "frame_00009111.jpg",
+      "timestamp_s": 152.00185,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p48"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 305,
+      "image": "frame_00009141.jpg",
+      "timestamp_s": 152.50235,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p48"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 306,
+      "image": "frame_00009171.jpg",
+      "timestamp_s": 153.00285,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p48"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 307,
+      "image": "frame_00009201.jpg",
+      "timestamp_s": 153.50335,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 308,
+      "image": "frame_00009231.jpg",
+      "timestamp_s": 154.00385,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 309,
+      "image": "frame_00009261.jpg",
+      "timestamp_s": 154.50435,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 310,
+      "image": "frame_00009291.jpg",
+      "timestamp_s": 155.00485,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 311,
+      "image": "frame_00009321.jpg",
+      "timestamp_s": 155.50535,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 312,
+      "image": "frame_00009351.jpg",
+      "timestamp_s": 156.00585,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 313,
+      "image": "frame_00009381.jpg",
+      "timestamp_s": 156.50635,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 314,
+      "image": "frame_00009411.jpg",
+      "timestamp_s": 157.00685,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 315,
+      "image": "frame_00009441.jpg",
+      "timestamp_s": 157.50735,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 316,
+      "image": "frame_00009471.jpg",
+      "timestamp_s": 158.00785,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 317,
+      "image": "frame_00009501.jpg",
+      "timestamp_s": 158.50835,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 318,
+      "image": "frame_00009531.jpg",
+      "timestamp_s": 159.00885,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 319,
+      "image": "frame_00009561.jpg",
+      "timestamp_s": 159.50935,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 320,
+      "image": "frame_00009591.jpg",
+      "timestamp_s": 160.00985,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 321,
+      "image": "frame_00009621.jpg",
+      "timestamp_s": 160.51035,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 322,
+      "image": "frame_00009651.jpg",
+      "timestamp_s": 161.01085,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 323,
+      "image": "frame_00009681.jpg",
+      "timestamp_s": 161.51135,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 324,
+      "image": "frame_00009711.jpg",
+      "timestamp_s": 162.01185,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 325,
+      "image": "frame_00009741.jpg",
+      "timestamp_s": 162.51235,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 326,
+      "image": "frame_00009771.jpg",
+      "timestamp_s": 163.01285,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 327,
+      "image": "frame_00009801.jpg",
+      "timestamp_s": 163.51335,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 328,
+      "image": "frame_00009831.jpg",
+      "timestamp_s": 164.01385,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 329,
+      "image": "frame_00009861.jpg",
+      "timestamp_s": 164.51435,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 330,
+      "image": "frame_00009891.jpg",
+      "timestamp_s": 165.01485,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 331,
+      "image": "frame_00009921.jpg",
+      "timestamp_s": 165.51535,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 332,
+      "image": "frame_00009951.jpg",
+      "timestamp_s": 166.01585,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 333,
+      "image": "frame_00009981.jpg",
+      "timestamp_s": 166.51635,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 334,
+      "image": "frame_00010010.jpg",
+      "timestamp_s": 167.00016666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 335,
+      "image": "frame_00010040.jpg",
+      "timestamp_s": 167.50066666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 336,
+      "image": "frame_00010070.jpg",
+      "timestamp_s": 168.00116666666668,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 337,
+      "image": "frame_00010100.jpg",
+      "timestamp_s": 168.50166666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 338,
+      "image": "frame_00010130.jpg",
+      "timestamp_s": 169.00216666666665,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 339,
+      "image": "frame_00010160.jpg",
+      "timestamp_s": 169.50266666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 340,
+      "image": "frame_00010190.jpg",
+      "timestamp_s": 170.00316666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 341,
+      "image": "frame_00010220.jpg",
+      "timestamp_s": 170.50366666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 342,
+      "image": "frame_00010250.jpg",
+      "timestamp_s": 171.00416666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 343,
+      "image": "frame_00010280.jpg",
+      "timestamp_s": 171.50466666666668,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 344,
+      "image": "frame_00010310.jpg",
+      "timestamp_s": 172.00516666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 345,
+      "image": "frame_00010340.jpg",
+      "timestamp_s": 172.50566666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 346,
+      "image": "frame_00010370.jpg",
+      "timestamp_s": 173.00616666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 347,
+      "image": "frame_00010400.jpg",
+      "timestamp_s": 173.50666666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 348,
+      "image": "frame_00010430.jpg",
+      "timestamp_s": 174.00716666666668,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 349,
+      "image": "frame_00010460.jpg",
+      "timestamp_s": 174.50766666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 350,
+      "image": "frame_00010490.jpg",
+      "timestamp_s": 175.00816666666665,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 351,
+      "image": "frame_00010520.jpg",
+      "timestamp_s": 175.50866666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 352,
+      "image": "frame_00010550.jpg",
+      "timestamp_s": 176.00916666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 353,
+      "image": "frame_00010580.jpg",
+      "timestamp_s": 176.50966666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 354,
+      "image": "frame_00010610.jpg",
+      "timestamp_s": 177.01016666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 355,
+      "image": "frame_00010640.jpg",
+      "timestamp_s": 177.51066666666668,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 356,
+      "image": "frame_00010670.jpg",
+      "timestamp_s": 178.01116666666667,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [
+        {
+          "point_id": "p08",
+          "u": 718.5836925159406,
+          "v": 12.698372490659237,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 357,
+      "image": "frame_00010700.jpg",
+      "timestamp_s": 178.51166666666666,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [
+        {
+          "point_id": "p08",
+          "u": 797.3725643857086,
+          "v": 244.6887467544804,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 358,
+      "image": "frame_00010730.jpg",
+      "timestamp_s": 179.01216666666667,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [
+        {
+          "point_id": "p08",
+          "u": 830.9307875894988,
+          "v": 641.5527832309543,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 359,
+      "image": "frame_00010760.jpg",
+      "timestamp_s": 179.51266666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 360,
+      "image": "frame_00010790.jpg",
+      "timestamp_s": 180.01316666666668,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 361,
+      "image": "frame_00010820.jpg",
+      "timestamp_s": 180.51366666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 362,
+      "image": "frame_00010850.jpg",
+      "timestamp_s": 181.01416666666665,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 363,
+      "image": "frame_00010880.jpg",
+      "timestamp_s": 181.51466666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 364,
+      "image": "frame_00010910.jpg",
+      "timestamp_s": 182.01516666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 365,
+      "image": "frame_00010940.jpg",
+      "timestamp_s": 182.51566666666668,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [
+        {
+          "point_id": "p08",
+          "u": 676.2711502155096,
+          "v": 558.3864226458109,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 366,
+      "image": "frame_00010970.jpg",
+      "timestamp_s": 183.01616666666666,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [
+        {
+          "point_id": "p08",
+          "u": 685.0254693121504,
+          "v": 208.212272813628,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 367,
+      "image": "frame_00011000.jpg",
+      "timestamp_s": 183.51666666666668,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 368,
+      "image": "frame_00011029.jpg",
+      "timestamp_s": 184.00048333333334,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 369,
+      "image": "frame_00011059.jpg",
+      "timestamp_s": 184.50098333333332,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 370,
+      "image": "frame_00011089.jpg",
+      "timestamp_s": 185.00148333333334,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 371,
+      "image": "frame_00011119.jpg",
+      "timestamp_s": 185.50198333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 372,
+      "image": "frame_00011149.jpg",
+      "timestamp_s": 186.00248333333334,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 373,
+      "image": "frame_00011179.jpg",
+      "timestamp_s": 186.50298333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 374,
+      "image": "frame_00011209.jpg",
+      "timestamp_s": 187.00348333333332,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 375,
+      "image": "frame_00011239.jpg",
+      "timestamp_s": 187.50398333333334,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 376,
+      "image": "frame_00011269.jpg",
+      "timestamp_s": 188.00448333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 377,
+      "image": "frame_00011299.jpg",
+      "timestamp_s": 188.50498333333334,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p48",
+        "p08"
+      ],
+      "gcps": [
+        {
+          "point_id": "p08",
+          "u": 667.5168311188687,
+          "v": 107.53720473687544,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 378,
+      "image": "frame_00011329.jpg",
+      "timestamp_s": 189.00548333333333,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [
+        {
+          "point_id": "p08",
+          "u": 671.8939906671891,
+          "v": 332.2322842125261,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 379,
+      "image": "frame_00011359.jpg",
+      "timestamp_s": 189.50598333333335,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [
+        {
+          "point_id": "p08",
+          "u": 673.3530438499625,
+          "v": 510.23747704388575,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 380,
+      "image": "frame_00011389.jpg",
+      "timestamp_s": 190.00648333333334,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p08"
+      ],
+      "gcps": [
+        {
+          "point_id": "p08",
+          "u": 660.2215652050013,
+          "v": 647.3890190614907,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_0_6",
+          "u": 650.0081929255869,
+          "v": 91.64714077639161,
+          "x_m": 0,
+          "y_m": 6,
+          "z_m": 0,
+          "uncertainty_m": 1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 381,
+      "image": "frame_00011419.jpg",
+      "timestamp_s": 190.50698333333332,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_0_6",
+          "u": 645.6310333772664,
+          "v": 150.00949908175542,
+          "x_m": 0,
+          "y_m": 6,
+          "z_m": 0,
+          "uncertainty_m": 1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 382,
+      "image": "frame_00011449.jpg",
+      "timestamp_s": 191.00748333333334,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_0_6",
+          "u": 644.1719801944929,
+          "v": 336.76904565891965,
+          "x_m": 0,
+          "y_m": 6,
+          "z_m": 0,
+          "uncertainty_m": 0.5,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 383,
+      "image": "frame_00011479.jpg",
+      "timestamp_s": 191.50798333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_0_6",
+          "u": 629.5814483667581,
+          "v": 471.0024697612564,
+          "x_m": 0,
+          "y_m": 6,
+          "z_m": 0,
+          "uncertainty_m": 0.5,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 384,
+      "image": "frame_00011509.jpg",
+      "timestamp_s": 192.00848333333334,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p48",
+        "p04"
+      ],
+      "gcps": [
+        {
+          "point_id": "p04",
+          "u": 622.2861824528907,
+          "v": 22.911785194097902,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_0_4",
+          "u": 619.3680760873438,
+          "v": 24.530428725223228,
+          "x_m": 0,
+          "y_m": 4,
+          "z_m": 0,
+          "uncertainty_m": 0.5,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 385,
+      "image": "frame_00011539.jpg",
+      "timestamp_s": 192.50898333333333,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p04"
+      ],
+      "gcps": [
+        {
+          "point_id": "p04",
+          "u": 606.2365974423824,
+          "v": 139.63650180482554,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_0_4",
+          "u": 603.3184910768354,
+          "v": 144.17326325121905,
+          "x_m": 0,
+          "y_m": 4,
+          "z_m": 0,
+          "uncertainty_m": 0.5,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 386,
+      "image": "frame_00011569.jpg",
+      "timestamp_s": 193.00948333333332,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p04"
+      ],
+      "gcps": [
+        {
+          "point_id": "p04",
+          "u": 593.105118797421,
+          "v": 314.723576720917,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_0_4",
+          "u": 594.5641719801945,
+          "v": 316.3422202520423,
+          "x_m": 0,
+          "y_m": 4,
+          "z_m": 0,
+          "uncertainty_m": 0.5,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 387,
+      "image": "frame_00011599.jpg",
+      "timestamp_s": 193.50998333333334,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p04"
+      ],
+      "gcps": [
+        {
+          "point_id": "p04",
+          "u": 575.5964806041392,
+          "v": 548.1730099423722,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_0_4",
+          "u": 575.5964806041392,
+          "v": 548.3325945158634,
+          "x_m": 0,
+          "y_m": 4,
+          "z_m": 0,
+          "uncertainty_m": 0.5,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 388,
+      "image": "frame_00011629.jpg",
+      "timestamp_s": 194.01048333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_0_2",
+          "u": 563.9240551419514,
+          "v": 189.404090937876,
+          "x_m": 0,
+          "y_m": 2,
+          "z_m": 0,
+          "uncertainty_m": 0.5,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 389,
+      "image": "frame_00011659.jpg",
+      "timestamp_s": 194.51098333333334,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_0_2",
+          "u": 563.9240551419514,
+          "v": 392.21328604901527,
+          "x_m": 0,
+          "y_m": 2,
+          "z_m": 0,
+          "uncertainty_m": 0.5,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 390,
+      "image": "frame_00011689.jpg",
+      "timestamp_s": 195.01148333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": [
+        {
+          "point_id": "p00",
+          "u": 587.2689060663271,
+          "v": 57.92920017731619,
+          "role": "fit"
+        }
+      ],
+      "ground_hints": [
+        {
+          "landmark_id": "xy_0_0",
+          "u": 587.2689060663271,
+          "v": 56.62972579317333,
+          "x_m": 0,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.5,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 391,
+      "image": "frame_00011719.jpg",
+      "timestamp_s": 195.51198333333335,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p00"
+      ],
+      "gcps": [
+        {
+          "point_id": "p00",
+          "u": 613.5318633562498,
+          "v": 192.16262427965296,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_0_0",
+          "u": 610.6137569907028,
+          "v": 193.7812678107783,
+          "x_m": 0,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 392,
+      "image": "frame_00011749.jpg",
+      "timestamp_s": 196.01248333333334,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p00"
+      ],
+      "gcps": [
+        {
+          "point_id": "p00",
+          "u": 696.6978947743384,
+          "v": 322.01887150908743,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_0_0",
+          "u": 699.6160011398853,
+          "v": 326.555632955481,
+          "x_m": 0,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 393,
+      "image": "frame_00011779.jpg",
+      "timestamp_s": 196.51298333333332,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p00"
+      ],
+      "gcps": [
+        {
+          "point_id": "p00",
+          "u": 774.027713461333,
+          "v": 529.205243493129,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_0_0",
+          "u": 774.027713461333,
+          "v": 530.8238870242543,
+          "x_m": 0,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 394,
+      "image": "frame_00011809.jpg",
+      "timestamp_s": 197.01348333333334,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p00"
+      ],
+      "gcps": [
+        {
+          "point_id": "p00",
+          "u": 698.1569479571118,
+          "v": 698.456082578684,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_0_0",
+          "u": 695.2388415915649,
+          "v": 698.6156671521753,
+          "x_m": 0,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 395,
+      "image": "frame_00011839.jpg",
+      "timestamp_s": 197.51398333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_0.5_0",
+          "u": 593.105118797421,
+          "v": 508.9380026597429,
+          "x_m": 0.5,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.4,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 396,
+      "image": "frame_00011869.jpg",
+      "timestamp_s": 198.01448333333335,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_0.5_0",
+          "u": 616.4499697217967,
+          "v": 586.2681274143499,
+          "x_m": 0.5,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.4,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 397,
+      "image": "frame_00011899.jpg",
+      "timestamp_s": 198.51498333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_0.5_0",
+          "u": 654.3853524739073,
+          "v": 697.1566081945411,
+          "x_m": 0.5,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.4,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 398,
+      "image": "frame_00011929.jpg",
+      "timestamp_s": 199.01548333333332,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_0.8_0",
+          "u": 622.2861824528907,
+          "v": 463.70717497308596,
+          "x_m": 0.8,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.4,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 399,
+      "image": "frame_00011959.jpg",
+      "timestamp_s": 199.51598333333334,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_0.8_0",
+          "u": 686.4845224949239,
+          "v": 665.0573111265911,
+          "x_m": 0.8,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.4,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 400,
+      "image": "frame_00011989.jpg",
+      "timestamp_s": 200.01648333333333,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_1_0",
+          "u": 632.4995547323051,
+          "v": 504.5608257868406,
+          "x_m": 1,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.7,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 401,
+      "image": "frame_00012018.jpg",
+      "timestamp_s": 200.5003,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p40"
+      ],
+      "gcps": [
+        {
+          "point_id": "p40",
+          "u": 565.3831083247248,
+          "v": 104.61908682160724,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_0",
+          "u": 565.3831083247248,
+          "v": 104.77867139509847,
+          "x_m": 4,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.7,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 402,
+      "image": "frame_00012048.jpg",
+      "timestamp_s": 201.0008,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p40"
+      ],
+      "gcps": [
+        {
+          "point_id": "p40",
+          "u": 614.9909165390233,
+          "v": 335.15040212779434,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_0",
+          "u": 616.4499697217967,
+          "v": 329.47375087074914,
+          "x_m": 4,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.7,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 403,
+      "image": "frame_00012078.jpg",
+      "timestamp_s": 201.5013,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p40"
+      ],
+      "gcps": [
+        {
+          "point_id": "p40",
+          "u": 579.9736401524597,
+          "v": 602.1581913748338,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_0",
+          "u": 579.9736401524597,
+          "v": 599.3996580330568,
+          "x_m": 4,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.7,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 404,
+      "image": "frame_00012108.jpg",
+      "timestamp_s": 202.0018,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p40"
+      ],
+      "gcps": [
+        {
+          "point_id": "p40",
+          "u": 457.41317279948703,
+          "v": 680.9473750870749,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_0",
+          "u": 451.57696006839313,
+          "v": 679.647900702932,
+          "x_m": 4,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.7,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 405,
+      "image": "frame_00012138.jpg",
+      "timestamp_s": 202.5023,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p40"
+      ],
+      "gcps": [
+        {
+          "point_id": "p40",
+          "u": 612.0728101734763,
+          "v": 708.6694952821227,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_0",
+          "u": 613.5318633562498,
+          "v": 705.9109619403457,
+          "x_m": 4,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.7,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 406,
+      "image": "frame_00012168.jpg",
+      "timestamp_s": 203.0028,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_1",
+          "u": 550.79257649699,
+          "v": 252.14362611614212,
+          "x_m": 4,
+          "y_m": 1,
+          "z_m": 0,
+          "uncertainty_m": 0.7,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 407,
+      "image": "frame_00012198.jpg",
+      "timestamp_s": 203.5033,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_1",
+          "u": 641.253873828946,
+          "v": 514.7742384902792,
+          "x_m": 4,
+          "y_m": 1,
+          "z_m": 0,
+          "uncertainty_m": 0.7,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 408,
+      "image": "frame_00012228.jpg",
+      "timestamp_s": 204.0038,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_1",
+          "u": 703.9931606882058,
+          "v": 704.4519029827117,
+          "x_m": 4,
+          "y_m": 1,
+          "z_m": 0,
+          "uncertainty_m": 0.7,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 409,
+      "image": "frame_00012258.jpg",
+      "timestamp_s": 204.5043,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_1.5",
+          "u": 623.7452356356641,
+          "v": 202.53562155658287,
+          "x_m": 4,
+          "y_m": 1.5,
+          "z_m": 0,
+          "uncertainty_m": 2,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 410,
+      "image": "frame_00012288.jpg",
+      "timestamp_s": 205.0048,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_1.5",
+          "u": 559.5468955936309,
+          "v": 252.14362611614212,
+          "x_m": 4,
+          "y_m": 1.5,
+          "z_m": 0,
+          "uncertainty_m": 2,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 411,
+      "image": "frame_00012318.jpg",
+      "timestamp_s": 205.5053,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_2.5",
+          "u": 699.6160011398853,
+          "v": 171.89538344626686,
+          "x_m": 4,
+          "y_m": 2.5,
+          "z_m": 0,
+          "uncertainty_m": 2,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        },
+        {
+          "landmark_id": "xy_4_3",
+          "u": 696.6978947743384,
+          "v": 179.19067823443734,
+          "x_m": 4,
+          "y_m": 3,
+          "z_m": 0,
+          "uncertainty_m": 2,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 412,
+      "image": "frame_00012348.jpg",
+      "timestamp_s": 206.0058,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p44"
+      ],
+      "gcps": [
+        {
+          "point_id": "p44",
+          "u": 670.4349374844156,
+          "v": 187.78544740675068,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_4",
+          "u": 670.4349374844156,
+          "v": 189.404090937876,
+          "x_m": 4,
+          "y_m": 4,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 413,
+      "image": "frame_00012378.jpg",
+      "timestamp_s": 206.5063,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p44"
+      ],
+      "gcps": [
+        {
+          "point_id": "p44",
+          "u": 642.7129270117194,
+          "v": 536.5005382812994,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_4",
+          "u": 648.5491397428134,
+          "v": 539.5782407700589,
+          "x_m": 4,
+          "y_m": 4,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 414,
+      "image": "frame_00012408.jpg",
+      "timestamp_s": 207.0068,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_4.4",
+          "u": 644.1719801944929,
+          "v": 587.7271863719841,
+          "x_m": 4,
+          "y_m": 4.4,
+          "z_m": 0,
+          "uncertainty_m": 0.4,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 415,
+      "image": "frame_00012438.jpg",
+      "timestamp_s": 207.5073,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_4.4",
+          "u": 657.3034588394543,
+          "v": 711.7471977708822,
+          "x_m": 4,
+          "y_m": 4.4,
+          "z_m": 0,
+          "uncertainty_m": 0.4,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 416,
+      "image": "frame_00012468.jpg",
+      "timestamp_s": 208.0078,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_5",
+          "u": 639.7948206461725,
+          "v": 412.6401114558926,
+          "x_m": 4,
+          "y_m": 5,
+          "z_m": 0,
+          "uncertainty_m": 1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 417,
+      "image": "frame_00012498.jpg",
+      "timestamp_s": 208.5083,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p40",
+        "p48"
+      ],
+      "gcps": [
+        {
+          "point_id": "p48",
+          "u": 464.7084387133545,
+          "v": 342.4456969159648,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_8",
+          "u": 466.16749189612796,
+          "v": 344.0643404470901,
+          "x_m": 4,
+          "y_m": 8,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 418,
+      "image": "frame_00012528.jpg",
+      "timestamp_s": 209.0088,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p48"
+      ],
+      "gcps": [
+        {
+          "point_id": "p48",
+          "u": 612.0728101734763,
+          "v": 624.0440757393452,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_8",
+          "u": 610.6137569907028,
+          "v": 621.2855423975682,
+          "x_m": 4,
+          "y_m": 8,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 419,
+      "image": "frame_00012558.jpg",
+      "timestamp_s": 209.5093,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p48"
+      ],
+      "gcps": [
+        {
+          "point_id": "p48",
+          "u": 830.9307875894988,
+          "v": 686.7836109176113,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_8",
+          "u": 833.8488939550458,
+          "v": 688.4022544487366,
+          "x_m": 4,
+          "y_m": 8,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 420,
+      "image": "frame_00012588.jpg",
+      "timestamp_s": 210.0098,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_8",
+          "u": 914.0968190075873,
+          "v": 716.1243746437844,
+          "x_m": 4,
+          "y_m": 8,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 421,
+      "image": "frame_00012618.jpg",
+      "timestamp_s": 210.5103,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_4_8",
+          "u": 908.2606062764934,
+          "v": 719,
+          "x_m": 4,
+          "y_m": 8,
+          "z_m": 0,
+          "uncertainty_m": 0.4,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 422,
+      "image": "frame_00012648.jpg",
+      "timestamp_s": 211.0108,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_5_8",
+          "u": 828.0126812239519,
+          "v": 468.08435184598824,
+          "x_m": 5,
+          "y_m": 8,
+          "z_m": 0,
+          "uncertainty_m": 1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 423,
+      "image": "frame_00012678.jpg",
+      "timestamp_s": 211.5113,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_5_8",
+          "u": 798.8316175684822,
+          "v": 646.0895446773478,
+          "x_m": 5,
+          "y_m": 8,
+          "z_m": 0,
+          "uncertainty_m": 1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 424,
+      "image": "frame_00012708.jpg",
+      "timestamp_s": 212.0118,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_5_8",
+          "u": 771.109607095786,
+          "v": 704.4519029827117,
+          "x_m": 5,
+          "y_m": 8,
+          "z_m": 0,
+          "uncertainty_m": 1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 425,
+      "image": "frame_00012738.jpg",
+      "timestamp_s": 212.5123,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_6_8",
+          "u": 722.9608520642611,
+          "v": 507.4789437021088,
+          "x_m": 6,
+          "y_m": 8,
+          "z_m": 0,
+          "uncertainty_m": 1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 426,
+      "image": "frame_00012768.jpg",
+      "timestamp_s": 213.0128,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p88"
+      ],
+      "gcps": [
+        {
+          "point_id": "p88",
+          "u": 623.7452356356641,
+          "v": 119.2096763979482,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_8",
+          "u": 625.2042888184376,
+          "v": 120.82831992907353,
+          "x_m": 8,
+          "y_m": 8,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 427,
+      "image": "frame_00012798.jpg",
+      "timestamp_s": 213.5133,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p88"
+      ],
+      "gcps": [
+        {
+          "point_id": "p88",
+          "u": 639.7948206461725,
+          "v": 300.132987144576,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_8",
+          "u": 642.7129270117194,
+          "v": 303.21068963333545,
+          "x_m": 8,
+          "y_m": 8,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 428,
+      "image": "frame_00012828.jpg",
+      "timestamp_s": 214.0138,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p88"
+      ],
+      "gcps": [
+        {
+          "point_id": "p88",
+          "u": 667.5168311188687,
+          "v": 508.7784180862517,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_8",
+          "u": 664.5987247533217,
+          "v": 510.397061617377,
+          "x_m": 8,
+          "y_m": 8,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 429,
+      "image": "frame_00012858.jpg",
+      "timestamp_s": 214.5143,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p88"
+      ],
+      "gcps": [
+        {
+          "point_id": "p88",
+          "u": 765.2733943646921,
+          "v": 603.6172503324678,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_8",
+          "u": 763.8143411819186,
+          "v": 608.1540117788613,
+          "x_m": 8,
+          "y_m": 8,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 430,
+      "image": "frame_00012888.jpg",
+      "timestamp_s": 215.0148,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p88"
+      ],
+      "gcps": [
+        {
+          "point_id": "p88",
+          "u": 889.2929149004382,
+          "v": 624.0440757393452,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_8",
+          "u": 890.7519680832116,
+          "v": 628.5808371857387,
+          "x_m": 8,
+          "y_m": 8,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 431,
+      "image": "frame_00012918.jpg",
+      "timestamp_s": 215.5153,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p88"
+      ],
+      "gcps": [
+        {
+          "point_id": "p88",
+          "u": 943.2778826630571,
+          "v": 689.7017288328794,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_8",
+          "u": 944.7369358458305,
+          "v": 691.3203723640048,
+          "x_m": 8,
+          "y_m": 8,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 432,
+      "image": "frame_00012948.jpg",
+      "timestamp_s": 216.0158,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_8",
+          "u": 930.1464040180957,
+          "v": 717.5834336014185,
+          "x_m": 8,
+          "y_m": 8,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 433,
+      "image": "frame_00012978.jpg",
+      "timestamp_s": 216.5163,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_6",
+          "u": 604.7775442596089,
+          "v": 205.45373947185107,
+          "x_m": 8,
+          "y_m": 6,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 434,
+      "image": "frame_00013007.jpg",
+      "timestamp_s": 217.00011666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_6",
+          "u": 606.2365974423824,
+          "v": 303.21068963333545,
+          "x_m": 8,
+          "y_m": 6,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 435,
+      "image": "frame_00013037.jpg",
+      "timestamp_s": 217.50061666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_6",
+          "u": 610.6137569907028,
+          "v": 441.8212906085745,
+          "x_m": 8,
+          "y_m": 6,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 436,
+      "image": "frame_00013067.jpg",
+      "timestamp_s": 218.00111666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_6",
+          "u": 639.7948206461725,
+          "v": 716.1243746437844,
+          "x_m": 8,
+          "y_m": 6,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 437,
+      "image": "frame_00013097.jpg",
+      "timestamp_s": 218.50161666666668,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_5",
+          "u": 525.9886723898408,
+          "v": 433.0669368627699,
+          "x_m": 8,
+          "y_m": 5,
+          "z_m": 0,
+          "uncertainty_m": 1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 438,
+      "image": "frame_00013127.jpg",
+      "timestamp_s": 219.00211666666667,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p80"
+      ],
+      "gcps": [
+        {
+          "point_id": "p84",
+          "u": 530.3658319381613,
+          "v": 148.3908555506301,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_5",
+          "u": 542.038257400349,
+          "v": 701.5337850674434,
+          "x_m": 8,
+          "y_m": 5,
+          "z_m": 0,
+          "uncertainty_m": 1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 439,
+      "image": "frame_00013157.jpg",
+      "timestamp_s": 219.50261666666665,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p80"
+      ],
+      "gcps": [
+        {
+          "point_id": "p84",
+          "u": 552.2516296797635,
+          "v": 348.2819327465012,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_4",
+          "u": 552.2516296797635,
+          "v": 349.9005762776265,
+          "x_m": 8,
+          "y_m": 4,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 440,
+      "image": "frame_00013187.jpg",
+      "timestamp_s": 220.00311666666667,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p80"
+      ],
+      "gcps": [
+        {
+          "point_id": "p84",
+          "u": 590.187012431874,
+          "v": 537.9595972389336,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_4",
+          "u": 591.6460656146476,
+          "v": 538.1191818124248,
+          "x_m": 8,
+          "y_m": 4,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 441,
+      "image": "frame_00013217.jpg",
+      "timestamp_s": 220.50361666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_4",
+          "u": 633.9586079150786,
+          "v": 719,
+          "x_m": 8,
+          "y_m": 4,
+          "z_m": 0,
+          "uncertainty_m": 0.2,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 442,
+      "image": "frame_00013247.jpg",
+      "timestamp_s": 221.00411666666668,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_3",
+          "u": 625.2042888184376,
+          "v": 443.2803495662086,
+          "x_m": 8,
+          "y_m": 3,
+          "z_m": 0,
+          "uncertainty_m": 1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 443,
+      "image": "frame_00013277.jpg",
+      "timestamp_s": 221.50461666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_3",
+          "u": 648.5491397428134,
+          "v": 719,
+          "x_m": 8,
+          "y_m": 3,
+          "z_m": 0,
+          "uncertainty_m": 1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 444,
+      "image": "frame_00013307.jpg",
+      "timestamp_s": 222.00511666666668,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p80"
+      ],
+      "gcps": [
+        {
+          "point_id": "p80",
+          "u": 524.5296192070673,
+          "v": 68.14261288075485,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_0",
+          "u": 523.0705660242938,
+          "v": 71.22031536951428,
+          "x_m": 8,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 445,
+      "image": "frame_00013337.jpg",
+      "timestamp_s": 222.50561666666667,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p80"
+      ],
+      "gcps": [
+        {
+          "point_id": "p80",
+          "u": 566.8421615074983,
+          "v": 228.63909822050536,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_0",
+          "u": 568.3012146902718,
+          "v": 234.63491862453296,
+          "x_m": 8,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 446,
+      "image": "frame_00013367.jpg",
+      "timestamp_s": 223.00611666666666,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p80"
+      ],
+      "gcps": [
+        {
+          "point_id": "p80",
+          "u": 641.253873828946,
+          "v": 412.48052688240136,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_0",
+          "u": 642.7129270117194,
+          "v": 415.5582293711608,
+          "x_m": 8,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 447,
+      "image": "frame_00013397.jpg",
+      "timestamp_s": 223.50661666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": [
+        {
+          "point_id": "p80",
+          "u": 635.417661097852,
+          "v": 616.7487809511747,
+          "role": "fit"
+        }
+      ],
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_0",
+          "u": 631.0405015495315,
+          "v": 616.9083655246659,
+          "x_m": 8,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 448,
+      "image": "frame_00013427.jpg",
+      "timestamp_s": 224.00711666666666,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p80"
+      ],
+      "gcps": [
+        {
+          "point_id": "p80",
+          "u": 458.87222598226055,
+          "v": 718.8829079855614,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_0",
+          "u": 460.331279165034,
+          "v": 717.5834336014185,
+          "x_m": 8,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 449,
+      "image": "frame_00013457.jpg",
+      "timestamp_s": 224.50761666666668,
+      "eligible": true,
+      "negative": false,
+      "positive_reference_ids": [
+        "p80"
+      ],
+      "gcps": [
+        {
+          "point_id": "p80",
+          "u": 345.06607772592884,
+          "v": 647.3890190614907,
+          "role": "fit"
+        }
+      ],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_0",
+          "u": 343.6070245431553,
+          "v": 650.4667215502501,
+          "x_m": 8,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 450,
+      "image": "frame_00013487.jpg",
+      "timestamp_s": 225.00811666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": [
+        {
+          "point_id": "p80",
+          "u": 381.5424072952659,
+          "v": 622.5850167817111,
+          "role": "fit"
+        }
+      ],
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_0",
+          "u": 377.16524774694545,
+          "v": 625.6627192704706,
+          "x_m": 8,
+          "y_m": 0,
+          "z_m": 0,
+          "uncertainty_m": 0.1,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 451,
+      "image": "frame_00013517.jpg",
+      "timestamp_s": 225.50861666666665,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed",
+      "ground_hints": [
+        {
+          "landmark_id": "xy_8_0.4",
+          "u": 317.34406725323265,
+          "v": 716.1243746437844,
+          "x_m": 8,
+          "y_m": 0.4,
+          "z_m": 0,
+          "uncertainty_m": 0.5,
+          "uncertainty_kind": "subjective_radius_not_calibrated",
+          "source": "manual_visual_estimate",
+          "role": "development_hint",
+          "metric_truth_eligible": false,
+          "note": ""
+        }
+      ]
+    },
+    {
+      "sample_id": 452,
+      "image": "frame_00013547.jpg",
+      "timestamp_s": 226.00911666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 453,
+      "image": "frame_00013577.jpg",
+      "timestamp_s": 226.50961666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 454,
+      "image": "frame_00013607.jpg",
+      "timestamp_s": 227.01011666666668,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 455,
+      "image": "frame_00013637.jpg",
+      "timestamp_s": 227.51061666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 456,
+      "image": "frame_00013667.jpg",
+      "timestamp_s": 228.01111666666668,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 457,
+      "image": "frame_00013697.jpg",
+      "timestamp_s": 228.51161666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 458,
+      "image": "frame_00013727.jpg",
+      "timestamp_s": 229.01211666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 459,
+      "image": "frame_00013757.jpg",
+      "timestamp_s": 229.51261666666667,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 460,
+      "image": "frame_00013787.jpg",
+      "timestamp_s": 230.01311666666666,
+      "eligible": true,
+      "negative": true,
+      "positive_reference_ids": [],
+      "gcps": [],
+      "review_status": "reviewed"
+    },
+    {
+      "sample_id": 461,
+      "image": "frame_00013817.jpg",
+      "timestamp_s": 230.51361666666668,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 462,
+      "image": "frame_00013847.jpg",
+      "timestamp_s": 231.01411666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 463,
+      "image": "frame_00013877.jpg",
+      "timestamp_s": 231.51461666666665,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 464,
+      "image": "frame_00013907.jpg",
+      "timestamp_s": 232.01511666666667,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 465,
+      "image": "frame_00013937.jpg",
+      "timestamp_s": 232.51561666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 466,
+      "image": "frame_00013967.jpg",
+      "timestamp_s": 233.01611666666668,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 467,
+      "image": "frame_00013997.jpg",
+      "timestamp_s": 233.51661666666666,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 468,
+      "image": "frame_00014026.jpg",
+      "timestamp_s": 234.00043333333332,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 469,
+      "image": "frame_00014056.jpg",
+      "timestamp_s": 234.50093333333334,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 470,
+      "image": "frame_00014086.jpg",
+      "timestamp_s": 235.00143333333332,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 471,
+      "image": "frame_00014116.jpg",
+      "timestamp_s": 235.50193333333334,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 472,
+      "image": "frame_00014146.jpg",
+      "timestamp_s": 236.00243333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 473,
+      "image": "frame_00014176.jpg",
+      "timestamp_s": 236.50293333333335,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 474,
+      "image": "frame_00014206.jpg",
+      "timestamp_s": 237.00343333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 475,
+      "image": "frame_00014236.jpg",
+      "timestamp_s": 237.50393333333332,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 476,
+      "image": "frame_00014266.jpg",
+      "timestamp_s": 238.00443333333334,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 477,
+      "image": "frame_00014296.jpg",
+      "timestamp_s": 238.50493333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 478,
+      "image": "frame_00014326.jpg",
+      "timestamp_s": 239.00543333333334,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 479,
+      "image": "frame_00014356.jpg",
+      "timestamp_s": 239.50593333333333,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 480,
+      "image": "frame_00014386.jpg",
+      "timestamp_s": 240.00643333333332,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    },
+    {
+      "sample_id": 481,
+      "image": "frame_00014416.jpg",
+      "timestamp_s": 240.50693333333334,
+      "eligible": false,
+      "negative": false,
+      "positive_reference_ids": [],
+      "gcps": []
+    }
+  ],
+  "_ui": {
+    "cursor_index": 451,
+    "assets_loaded": {
+      "at_utc": "2026-11-07T20:58:12.009Z",
+      "sample_id": 451,
+      "reference_count": 9,
+      "frame_count": 482
+    }
+  },
+  "saved_utc": "2026-11-07T20:58:12.528797+00:00"
+}

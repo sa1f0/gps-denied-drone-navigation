@@ -1,0 +1,29 @@
+# Stays on this computer
+/private/
+/output/
+/maps/
+/calibration/
+/launchers/my_pi.cmd
+/config/companion.json
+
+# Datasets and map images (not ours to share). See data/README.md
+/data/*
+!/data/README.md
+/models/ground_textured/textures/
+/experiments/*/references/
+/experiments/*/labels_history/
+*.jfif
+
+# Trained networks are too large for git
+/weights/
+*.pth
+*.onnx
+*.faiss
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/

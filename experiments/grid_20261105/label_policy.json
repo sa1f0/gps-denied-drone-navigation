@@ -1,0 +1,17 @@
+{
+  "effective_date": "2026-11-07",
+  "authority": "User clarification in this chat",
+  "reference_identity_source": "positive_reference_ids in the user's recognition labels",
+  "reference_identity_precedes": "Legacy point_id choices on pixel clicks when the IDs disagree",
+  "reference_label_semantics": "An intended reference-place label, not an exact camera pose or proof of full reference-patch overlap",
+  "unassigned_semantics": "User says these flight frames have no visible crosshair and are within the 8x8 m area. They are not outside-map negatives.",
+  "hard_negative_evaluation_enabled": false,
+  "pixel_identity_policy": "Preserve original pixel clicks. Record corrected intended IDs separately; do not turn a corrected ID into verified physical ground-control truth.",
+  "free_xy_policy": "Approximate ground feature coordinates paired with image pixels, tagged development_hint and metric_truth_eligible=false",
+  "free_xy_uncertainty": "User-estimated radius, not a statistically calibrated confidence interval",
+  "pass_policy": "Non-overlapping passes from this recording may support development and orientation checks. They share the same session and are not independent field trials.",
+  "primary_experiment": "drone encoder for both reference photos and video queries; no retraining",
+  "acceptance_goal": "Sub-meter camera/vehicle XY accuracy must eventually be measured against independent references with known uncertainty. Coarse reference labels and guessed XY cannot certify it.",
+  "reference_camera_prior": "User reports most iPhone references taken nadir, centered over their crosshair; per-photo exceptions and image calibration/scale remain to be confirmed.",
+  "reference_camera_prior_file": "reference_pose_priors.json"
+}

@@ -1,0 +1,120 @@
+{
+  "name": "FPV eight by eight meter grid recorded 5 November 2026",
+  "reference_camera_description": "iPhone 14 Pro Max at 1x zoom",
+  "video_camera_description": "Action camera on FPV aircraft, possibly DJI Action 4, exact model unconfirmed",
+  "electronic_stabilization": "unknown",
+  "video": "E:/DJI_20261105170828_0114_D.MP4",
+  "work_dir": "../../output/grid_20261105",
+  "query_session": "fpv_flight_20261105",
+  "references": "references.json",
+  "query_camera": null,
+  "encoders": {
+    "drone": "../../weights/onnx/drone.onnx",
+    "sat": "../../weights/onnx/sat.onnx"
+  },
+  "coordinate_frame": "Local XY in meters, origin at lower left ground marker, X right and Y up on grid diagram, Z up. Compass alignment not measured.",
+  "points": [
+    {
+      "id": "p00",
+      "xyz_m": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "p04",
+      "xyz_m": [
+        0,
+        4,
+        0
+      ]
+    },
+    {
+      "id": "p08",
+      "xyz_m": [
+        0,
+        8,
+        0
+      ]
+    },
+    {
+      "id": "p40",
+      "xyz_m": [
+        4,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "p44",
+      "xyz_m": [
+        4,
+        4,
+        0
+      ]
+    },
+    {
+      "id": "p48",
+      "xyz_m": [
+        4,
+        8,
+        0
+      ]
+    },
+    {
+      "id": "p80",
+      "xyz_m": [
+        8,
+        0,
+        0
+      ]
+    },
+    {
+      "id": "p84",
+      "xyz_m": [
+        8,
+        4,
+        0
+      ]
+    },
+    {
+      "id": "p88",
+      "xyz_m": [
+        8,
+        8,
+        0
+      ]
+    }
+  ],
+  "acceptance": {
+    "candidate_disagreement_m": 0.75,
+    "plausible_camera_height_m": [
+      0.3,
+      5.0
+    ],
+    "freshness_s": 0.5,
+    "min_labeled_frames": 100,
+    "min_negative_frames": 20,
+    "min_coverage": 0.8,
+    "p95_error_m": 0.5,
+    "wrong_fix_error_m": 1.0,
+    "max_wrong_fix_fraction": 0.01
+  },
+  "acceptance_scope": "Provisional offline pilot dataset gates; not aircraft flight approval. Preregister final criteria before examining held-out results.",
+  "reported_height_m": [
+    1.2,
+    1.8
+  ],
+  "height_use": "Descriptive only. Never used as metric ground truth or a fixed assumed camera height.",
+  "camera_note": "Reported about 80 degrees down before airframe motion. Exact camera and recording calibration pending. Do not use Pi camera intrinsics for DJI footage.",
+  "current_retrieval_profile": {
+    "name": "same_drone_encoder",
+    "query_branch": "drone",
+    "gallery_branch": "drone",
+    "scope": "Current phone-reference / action-camera experiment; exploratory user-label agreement, not camera-position accuracy",
+    "geometry_baseline_next": "Compare all nine references rather than shortlist only"
+  },
+  "label_policy": "label_policy.json",
+  "reference_pose_priors": "reference_pose_priors.json"
+}

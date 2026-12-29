@@ -1,0 +1,90 @@
+"""Decisions about what to show, kept apart from the drawing so they can be tested."""
+
+MISSIONS = {
+    "hover": ("Hover", "Take off, hover on GPS, land.", ("height_m", "hold_s")),
+    "line": ("Out and back", "Fly forward, return, land.", ("height_m", "distance_m")),
+    "square": ("Square", "Fly a 2 × 2 m square, land.", ("height_m",)),
+    "flow_hold": ("Vision hold", "Fly out on GPS, hold on the camera, land.", ("height_m", "distance_m", "hold_s")),
+}
+STALE_S = 1.5
+LINK_S = 3.
+VISION_WORDS = {
+    "missing_height": "No height reading", "missing_attitude": "No attitude from the Pixhawk", "too_low": "Too close to the ground",
+    "too_little_texture": "Too little ground texture", "tilted": "Tilted too far", "keyframe": "Tracking",
+    "first_frame": "Starting", "frame_to_frame": "Tracking", "relocalised": "Found its place again",
+}
+
+
+def fresh(telemetry, age_s):
+    """True while both the laptop link and the Pixhawk's heartbeat are current."""
+    beat = (telemetry or {}).get("heartbeat_age_s")
+    return age_s is not None and age_s <= STALE_S and beat is not None and beat <= LINK_S
+
+
+def checks(telemetry, age_s, state, mission):
+    """Rows of (name, ok, detail). None means not known yet."""
+    t = telemetry or {}
+    live = fresh(t, age_s)
+    known = lambda value: value if live else None
+    fix, sats = t.get("gps_fix"), t.get("sats")
+    rows = [
+        ("Pixhawk", live, "Connected" if live else "Not connected"),
+        ("GPS", known(fix is not None and fix >= 3), f"{sats if sats is not None else '—'} satellites" if live else "—"),
+        ("Position estimate", known(t.get("ekf_ok")), ("Ready" if t.get("ekf_ok") else "Waiting") if live else "—"),
+        ("Pixhawk's own checks", known(t.get("prearm")), ("Passed" if t.get("prearm") else "Not passed") if live else "—"),
+        ("Transmitter", known(t.get("rc_ok")), ("Connected" if t.get("rc_ok") else "Not seen") if live else "—"),
+        ("GUIDED mode", known(t.get("mode") == "GUIDED"), t.get("mode") or "—" if live else "—"),
+    ]
+    if mission == "flow_hold":
+        settings = (state or {}).get("camera_settings") or {}
+        camera = bool((state or {}).get("camera")) and not t.get("camera_error")
+        lens = settings.get("lens_position")
+        rows += [("Camera", camera, "Running" if camera else "Off"),
+                 ("Fixed focus", camera and lens is not None, f"Set to {lens:.2f}" if lens is not None else "Not set")]
+    return rows
+
+
+def headline(telemetry, age_s, connected, rows):
+    """The one big status: (text, level). Level is good, warn, bad or idle."""
+    t = telemetry or {}
+    if not connected:
+        return "Not connected", "idle"
+    if age_s is None or age_s > STALE_S:
+        return "No data from the Pi", "bad"
+    if t.get("phase"):
+        words = {"preflight": "Checking the drone", "confirm": "Waiting for you to launch"}.get(t["phase"], str(t["phase"]))
+        return words[:1].upper() + words[1:], "good" if t.get("armed") else "warn"
+    if not fresh(t, age_s):
+        return ("Pixhawk link lost", "bad") if t.get("heartbeat_age_s") is not None else ("Pi connected, no Pixhawk", "warn")
+    if t.get("armed"):
+        return "Armed", "warn"
+    missing = [name for name, ok, _ in rows if not ok]
+    return ("Ready to fly", "good") if not missing else (f"Not ready: {missing[0].lower() if missing[0] not in ('GPS', 'GUIDED mode') else missing[0]}", "warn")
+
+
+def vision_note(vision):
+    """Short text and level for the camera picture."""
+    if not vision:
+        return None
+    if vision["state"] == "tracking":
+        return f"Tracking at {vision['rate_hz']}/s", "good"
+    reason = vision.get("reason")
+    words = VISION_WORDS.get(reason, str(reason or "waiting").replace("_", " ").capitalize())
+    return ("Lost: " if vision["state"] == "lost" else "") + words, "bad" if vision["state"] == "lost" else "warn"
+
+
+def focus_distance(lens):
+    if lens is None:
+        return "Not set"
+    return "Far away" if lens < .05 else f"{1 / lens:.2f} m" if lens < 10 else f"{100 / lens:.0f} cm"
+
+
+def plan_words(plan):
+    name = MISSIONS[plan["pattern"]][0]
+    parts = [f"{plan['height_m']:.1f} m high"]
+    fields = MISSIONS[plan["pattern"]][2]
+    if "distance_m" in fields:
+        parts.append(f"{plan['distance_m']:.1f} m forward")
+    if "hold_s" in fields:
+        parts.append(f"{plan['hold_s']:.0f} s hold")
+    return f"{name}: " + ", ".join(parts)

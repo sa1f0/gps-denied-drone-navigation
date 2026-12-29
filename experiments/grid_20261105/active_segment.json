@@ -1,0 +1,11 @@
+{
+  "first_ui_frame_inclusive": 365,
+  "last_ui_frame_inclusive": 452,
+  "first_sample_id": 364,
+  "last_sample_id": 451,
+  "start_pts_s": 182.01516666666666,
+  "end_pts_s": 225.50861666666665,
+  "reason": "Primary development interval remains 365\u2013452; other recorded passes are now authorized for orientation checks.",
+  "scope": "One-based frame numbers from the 2 Hz labeler, not source MP4 frame numbers. Earlier full-video results remain baselines.",
+  "additional_scope": "User reports multiple passes in the same full video; allow full-recording pass annotation and preliminary orientation comparisons after boundaries are marked."
+}

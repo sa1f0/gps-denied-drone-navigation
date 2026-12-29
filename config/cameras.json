@@ -1,0 +1,4 @@
+{
+  "pi_cam3": {"hfov_deg": 66.0, "native_width": 1920, "native_height": 1080, "width": 640, "height": 480, "fps": 10, "lever_frd_m": [0.0, 0.0, 0.08], "source": "gazebo", "topic": "/localnav/camera", "device": 0, "depth_enabled": false},
+  "oak_d": {"hfov_deg": 69.0, "native_width": 1920, "native_height": 1080, "width": 640, "height": 480, "fps": 10, "lever_frd_m": [0.0, 0.0, 0.08], "source": "oak", "depth_enabled": false, "calibration_required": true}
+}

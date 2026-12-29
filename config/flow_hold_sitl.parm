@@ -1,0 +1,23 @@
+# Simulation only. Source set 1 is GPS as on the X500, and set 2 is vision.
+EK3_SRC2_POSXY 6
+EK3_SRC2_VELXY 6
+EK3_SRC2_POSZ 1
+EK3_SRC2_VELZ 0
+EK3_SRC2_YAW 1
+EK3_SRC_OPTIONS 0
+VISO_TYPE 1
+VISO_QUAL_MIN 50
+# The Pi's once-a-second undelayed message lets the FC work out the camera delay.
+VISO_DELAY_MS 0
+VISO_POS_X 0
+VISO_POS_Y 0
+VISO_POS_Z 0.08
+VISO_POS_M_NSE 0.1
+VISO_VEL_M_NSE 0.1
+# Limits of the real VL53L0X. The stock simulation allows 50 m.
+RNGFND1_ORIENT 25
+RNGFND1_MIN 0.2
+RNGFND1_MAX 2.0
+PLND_ENABLED 0
+# Land if the position estimate fails.
+FS_EKF_ACTION 1

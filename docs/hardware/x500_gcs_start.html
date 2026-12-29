@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>X500 Ground Station field guide</title>
+<style>
+body{font:16px/1.5 system-ui,sans-serif;margin:0;background:#edf3f6;color:#183344}
+main{max-width:810px;margin:auto;padding:19px}h1,h2{line-height:1.23}h2{font-size:1.14rem}
+section{background:white;border:1px solid #d7e4ea;padding:10px 18px;margin-bottom:12px;border-radius:8px}
+li{margin:.42em 0}code{background:#e9eff3;border-radius:4px;padding:1px 4px}a{color:#075e87}
+</style>
+<main>
+<h1>X500 Ground Station</h1>
+<section><h2>Connect</h2>
+<p>Extract the complete Windows x64 ZIP. Open <strong>X500 Ground Station.exe</strong> inside the application folder. Enter the Pi IP address or hostname, SSH username, and existing Pi project folder. Click <strong>Connect Pi</strong>. The app deploys its tools to a versioned directory on the Pi and lists USB serial devices. The Pi still uses the existing project’s <code>.venv</code> with MAVSDK and its usual camera utilities. The Windows app bundles its own Python and SSH client.</p>
+<p>Use <strong>SSH key…</strong> for a key on this laptop, or enter the Pi password in the app when requested. On a new connection, verify the Pi host fingerprint. Pick the Pixhawk USB port and confirm the baud rate. The Flight deck shows the connection and live estimates.</p>
+</section>
+<section><h2>Props-off motor check and field flights</h2>
+<ol>
+<li>Remove every propeller and secure the X500. With the pilot at the transmitter, select GUIDED while disarmed. In <strong>Bench and capture</strong>, tick the props-off confirmation, pick a position in ArduPilot motor-test order, and click <strong>Prepare bench test</strong>.</li>
+<li>Confirm the dialog when the FC is ready. The Pi requests normal arming, waits for the arming interlock, then sends one FC-timed 8% pulse for 0.8 s. ArduPilot ends the pulse and disarms. Check the result and verify disarm at the FC before touching the aircraft. Confirm physical rotation and direction by observation. Output telemetry alone does not measure motor RPM. <a href="https://github.com/ArduPilot/ardupilot/blob/Copter-4.7.2/ArduCopter/motor_test.cpp">ArduPilot motor-test implementation</a></li>
+<li>Check the transmitter’s Alt Hold switch with the propellers off. Keep that switch as the primary takeover control. During a GUIDED route, two fresh roll or pitch samples beyond 45% of calibrated travel from center stop the route and request Alt Hold while the Pixhawk reports a healthy RC link. Check the mode readout immediately. The Pixhawk’s onboard failsafes can still act. In Alt Hold, the throttle stick must be near its midpoint to hold height. <a href="https://ardupilot.org/copter/docs/altholdmode.html">ArduPilot Alt Hold controls</a></li>
+<li>Before returning to live GUIDED after an incident, review the Pixhawk’s <code>.BIN</code> for the mode change reason and verify the handoff with the lab team. After a clean pilot-controlled Alt Hold checkout, land and disarm. On the Flight deck, choose <strong>Prepare square</strong> or <strong>Prepare out and back</strong>. The app waits for a stationary launch reference and pauses route commands during short telemetry gaps.</li>
+<li>Use <strong>Files and logs → List Pi sessions → Copy selected</strong> to collect <code>events.jsonl</code>, <code>result.json</code>, <code>drift.html</code>, <code>trajectory.csv</code> and optional onboard replay. Save the Pixhawk <code>.BIN</code> separately. <code>events.jsonl</code> preserves heartbeat modes, RC, status messages and key command acknowledgements even when the route stops early.</li>
+</ol></section>
+<section><h2>Capture a dataset</h2>
+<p>Start <strong>Bench and capture → Camera + FC</strong> before arming. Use the live view to check focus and allow the stationary pressure baseline to finish. The session saves telemetry throughout and normally saves images while armed. Enable <strong>Include disarmed images in Camera + FC</strong> for the props-off yaw baseline.</p>
+<p>The <strong>Prepare yaw / IMU square</strong> action saves timestamped images, Pixhawk IMU and attitude, raw Here3 GPS and range telemetry when available. Enter the measured fixed lens position first. Use <strong>Camera + FC</strong> for separate pilot-flown yaw and higher-altitude passes.</p>
+<p>After copying the session, choose <strong>Files and logs → Analyze field recording</strong>. Select a measured map if you have one, choose the height source, and click <strong>Run replay</strong>. The report compares uncompensated flow, attitude-compensated flow and verified map corrections against the saved GPS or independently measured positions. Use <strong>Prepare map</strong> in the replay window to set up a measured reference image. <a href="X500_OPEN_FIELD_PLAN.md">Open-field setup and review checklist</a></p>
+<p>Start with <strong>whole</strong> for a small map. To compare search methods, use the same map window widths with <strong>tiles</strong> and <strong>cnn</strong>. For CNN search, select the project’s ONNX folder with both encoders and <code>export.json</code>. Choose MAGSAC or RANSAC in <strong>Geometric fit</strong>.</p>
+<p>For a camera comparison, use <strong>Exposure µs</strong> and <strong>Gain multiplier</strong> in <strong>Bench and capture</strong>. Both <strong>Camera + FC</strong> and <strong>Camera only</strong> accept these controls. Leave the exposure blank for an automatic-exposure baseline.</p>
+</section>
+<section><h2>Watch GUIDED in SITL</h2>
+<p>On a Windows PC that shares the project with the prepared Ubuntu VirtualBox VM, start the bridge in that VM using <code>python3 /mnt/geolocalization/tools/vm_bridge.py</code> (adjust the path to its mount). In <strong>GUIDED SITL</strong>, choose the same Windows folder and a route, then click <strong>Run GUIDED SITL</strong>. The app shows rendered ground and onboard frames as they arrive. The replay includes simulator roll and pitch. The bench simulator case uses built-in Quad X physics and shows its report.</p>
+<p>The ZIP includes <code>SITL_WORKSPACE.zip</code> for an existing VM share on another PC. Extract it to a dedicated folder shared with the Ubuntu VM. The VM still needs Gazebo Harmonic, <code>ardupilot_gazebo</code>, and the project’s Linux Python dependencies. <strong>Bundled flight replay</strong> works offline without the VM or Pi.</p>
+</section>
+</main></html>

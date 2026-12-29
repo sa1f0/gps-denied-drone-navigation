@@ -1,0 +1,22 @@
+# Data needed beyond the simulation milestone
+
+No new imagery is required to exercise the flat-textured simulation: the generated world, texture, encoders, index, and test camera already form a consistent local map. A simulated successful mission validates the integration, not agricultural generalization or commercial readiness.
+
+The fresh-start GPS-disabled mission passed in the existing VM on 2026-10-10, including independent waypoint and visual-error checks. The remaining requirements are agricultural domain validation, unknown-location startup, calibrated OAK-D/depth use, nonflat terrain, and sustained Raspberry Pi/Jetson performance. The current ResNet-50 exports are FP32; a quantized deployment must be benchmarked and revalidated. The simulation uses a known launch pad and an existing overhead image assigned a 20 m scale, rather than a surveyed agricultural dataset.
+
+For a real 20 x 20 m agricultural test, obtain:
+
+1. **A surveyed orthomosaic:** north-up RGB imagery, bounding box or at least four surveyed control points, meters-per-pixel, CRS, image dimensions, acquisition date, and ground elevation/launch reference. Target resolution should preserve features visible from 3–7 m; derive it from the calibrated camera footprint rather than assuming a satellite image has sufficient detail.
+2. **Independent UAV query video:** nadir RGB recordings from the actual camera at the chosen altitude hold, including hover and the planned waypoint pattern. Include varied headings, moderate tilt, illumination, crops/soil, and separate capture sessions. Do not train and test on crops from the same recorded flight.
+3. **Synchronized telemetry:** exposure/frame timestamps, attitude quaternion, IMU, barometric pressure/altitude, ground clearance if available, camera exposure, frame drops, and end-to-end delays. Record clocks and synchronization offsets.
+4. **Camera calibration:** measured intrinsics and distortion for each camera mode, FOV after cropping, shutter timing, camera-to-body rotation, and FRD lever arm. Specify the OAK-D variant and DepthAI version. If depth will be fused, add RGB/depth alignment, depth accuracy/range, and a tested ground-selection procedure.
+5. **Independent reference truth:** RTK, motion capture, total station, or surveyed markers, recorded only for evaluation. Hold it out of the controller's estimate during GNSS-denied testing. Include uncertainty and coordinate transforms to the fixed visual-map origin.
+6. **Hard negatives and failures:** repeat-pattern crop rows, bare sand, uniform vegetation/water, seasonal changes, blur, shadow transitions, partial map overlap, textureless frames, camera interruption, and wrong-map queries. Label location, altitude, conditions, and known invalid frames.
+
+Use spatial and capture-session splits. Select triplet positives by physical proximity/overlap and negatives outside that radius, including visually similar crop rows. Mine semi-hard negatives from the training split. Select hyperparameters and uncertainty on validation data; reserve separate terrain/sessions for the final test.
+
+Deliver the orthomosaic as PNG/TIFF plus its control-point/georeferencing file, camera calibration as JSON/YAML, videos or timestamped RGB frames, and telemetry/truth as timestamped CSV or JSONL. For each labeled query include `image`, `capture_session`, `timestamp`, `north_m`, `east_m`, `height_above_ground_m`, heading/attitude, truth uncertainty, and validity. State the map origin and clock units explicitly. Preserve original recordings so blur, dropped frames, and latency can be evaluated rather than hidden by frame selection.
+
+Candidate acceptance targets for the next engineering phase are Recall@5 >= 95% on independent local views, registration acceptance with <0.5 m 95th-percentile horizontal error at declared coverage, fresh external-nav estimates >=4 Hz, and measured safe landing on sustained vision loss. These are proposed gates, not achieved field results. Compare all options on the actual Pi/Jetson at sustained temperature and power, using p95 latency and memory rather than desktop averages.
+
+If a simulator run fails, first use `output/sitl_mission.json`, `output/arducopter.log`, `output/gazebo.log`, and the VM bridge logs to separate rendering, firmware configuration, message transport, and visual matching failures. Gathering new field data will not repair a missing Gazebo plugin, invalid EKF source name, or incompatible protobuf binding.

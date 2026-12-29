@@ -1,0 +1,471 @@
+"""The Pi side of the ground station: camera, vision, Pixhawk telemetry and missions.
+
+One process owns all of them, so the camera you tune is the camera that flies. Messages
+from the laptop go to `handle`, and everything reported back goes through `emit`.
+
+If the laptop disconnects, a flight that has already armed carries on and lands by
+itself. Nothing arms without the one-time token from the confirmation step.
+"""
+import asyncio
+import base64
+from datetime import datetime
+import json
+import math
+from pathlib import Path
+import secrets
+import shutil
+import threading
+import time
+
+import cv2
+import numpy as np
+
+from .flow_mission import FlowMission, Plan
+from .flow_pipeline import FlowPipeline, PipelineConfig
+from .flow_runtime import SILENCE_S, STREAMS as FLOW_STREAMS, FlowRuntime, Output, Recorder
+from .live_camera import LiveCamera, picture_quality
+from .mavlink import Link
+from .x500_guided import STREAMS as FLIGHT_STREAMS
+from .x500_preflight import MODES, RC_RECEIVER_BIT, observe, read_parameters, sensor_health, snapshot
+
+GROUND_MODES = {"GUIDED": 4, "LOITER": 5, "ALTHOLD": 2, "STABILIZE": 0, "LAND": 9}
+CONFIRM_S = 60.
+URGENT = {"land", "cancel", "go"}   # These never wait behind a slower request.
+CONFIG_KEYS = ("hfov_deg", "camera_yaw_deg", "max_range_m", "camera_frd", "range_frd")
+
+
+def streams():
+    rates = {}
+    for number, hz in (*FLIGHT_STREAMS, *FLOW_STREAMS, (32, 20), (74, 4), (242, 1)):
+        rates[number] = max(hz, rates.get(number, 0))
+    return tuple(rates.items())
+
+
+class Emitter:
+    """Writes to the laptop from its own thread. A slow Wi-Fi link can never pause the flight code."""
+
+    def __init__(self, write, limit=400):
+        self.write, self.limit = write, limit
+        self.lines, self.frame, self.closed, self.dropped = [], None, False, 0
+        self.ready = threading.Condition()
+        self.thread = threading.Thread(target=self._run, daemon=True)
+        self.thread.start()
+
+    def __call__(self, kind, **fields):
+        with self.ready:
+            if kind == "frame":
+                self.frame = fields   # Only the newest picture matters.
+            elif len(self.lines) >= self.limit:
+                self.dropped += 1
+                return
+            else:
+                self.lines.append((kind, fields))
+            self.ready.notify()
+
+    def _run(self):
+        while True:
+            with self.ready:
+                while not self.lines and self.frame is None and not self.closed:
+                    self.ready.wait()
+                batch, self.lines = self.lines, []
+                if self.frame is not None:
+                    batch.append(("frame", self.frame))
+                    self.frame = None
+                if not batch and self.closed:
+                    return
+            for kind, fields in batch:
+                try:
+                    self.write(json.dumps(dict(kind=kind, **fields), ensure_ascii=True, default=str))
+                except (OSError, ValueError):
+                    pass   # The laptop is gone. Keep draining so nothing piles up.
+
+    def close(self, timeout=2):
+        with self.ready:
+            self.closed = True
+            self.ready.notify()
+        self.thread.join(timeout)
+
+
+def number(value, digits=2):
+    return round(float(value), digits) if isinstance(value, (int, float)) and math.isfinite(value) else None
+
+
+class Station:
+    def __init__(self, emit, output, *, make_camera=LiveCamera, make_link=Link, clock=time.monotonic, need_pilot=True):
+        self.emit, self.output = emit, Path(output)
+        self.make_camera, self.make_link, self.clock, self.need_pilot = make_camera, make_link, clock, need_pilot
+        self.loop, self.queue = None, asyncio.Lock()
+        self.link = self.camera = self.runtime = self.flow_task = self.recorder = self.folder = None
+        self.mission = self.mission_task = self.level_task = self.quiet_task = None
+        self.phase, self.token, self.answer = None, None, None
+        self.vision_config, self.preview_busy, self.preview_at = PipelineConfig(), False, 0.
+        self.recording_since, self.last_vision = None, None
+
+    # Laptop messages -------------------------------------------------------------------
+
+    async def handle(self, message):
+        action = message.get("do")
+        method = getattr(self, f"do_{action}", None) if isinstance(action, str) else None
+        if method is None:
+            return self.emit("error", text=f"Unknown request: {action}")
+        values = {k: v for k, v in message.items() if k != "do"}
+        try:
+            if action in URGENT:
+                await method(**values)
+            else:
+                async with self.queue:
+                    await method(**values)
+            self.emit("state", **self.state())
+        except (RuntimeError, ValueError, TypeError, OSError, asyncio.TimeoutError) as error:
+            self.emit("error", action=action, text=str(error) or type(error).__name__)
+
+    def state(self):
+        return dict(camera=self.camera is not None, vision=self.runtime is not None, fc=self.link is not None,
+                    recording=self.recorder is not None, mission=self.mission is not None, phase=self.phase,
+                    folder=str(self.folder) if self.folder else None,
+                    camera_settings=self.camera.settings if self.camera else None)
+
+    def idle(self):
+        if self.mission:
+            raise RuntimeError("Wait for the mission to finish first.")
+
+    async def do_camera(self, on, settings=None):
+        self.idle()
+        await self.stop_vision()
+        if self.camera:
+            camera, self.camera = self.camera, None
+            await asyncio.to_thread(camera.close)
+        if on:
+            self.loop = asyncio.get_running_loop()
+            camera = self.make_camera(settings or {}, lambda item: self.loop.call_soon_threadsafe(self._image, item))
+            camera.start()
+            await asyncio.to_thread(camera.started.wait, 10)
+            if camera.error:
+                raise RuntimeError(f"The camera didn't start: {camera.error}")
+            self.camera = camera
+
+    async def do_tune(self, settings):
+        self.idle()
+        if not self.camera:
+            raise RuntimeError("Start the camera first.")
+        if {"width", "height"} & set(settings):
+            raise ValueError("Restart the camera to change the image size.")
+        self.camera.apply(settings)
+
+    async def do_autofocus(self):
+        self.idle()
+        if not self.camera:
+            raise RuntimeError("Start the camera first.")
+        self.camera.autofocus(lambda ok, lens: self.loop.call_soon_threadsafe(
+            lambda: self.emit("focus", ok=ok, lens_position=lens)))
+
+    async def do_fc(self, address=None):
+        self.idle()
+        await self.stop_vision()
+        if self.quiet_task:
+            self.quiet_task.cancel()
+            self.quiet_task = None
+        if self.link:
+            link, self.link = self.link, None
+            link.close()
+        if address:
+            link = self.make_link(message_callback=self._message)
+            try:
+                await link.connect(address, request_streams=False)
+            except BaseException:
+                link.close()
+                raise
+            self.link = link
+            await observe(link, streams())
+            if (await read_parameters(link, ("VISO_TYPE",)))["VISO_TYPE"] == 1:
+                self.quiet_task = asyncio.create_task(self._stay_present(link))
+
+    async def _stay_present(self, link):
+        """With vision enabled, the Pixhawk refuses to arm in any mode unless vision messages arrive.
+
+        Outside a vision hold these say "no measurement" (quality -1), so the position ignores them.
+        """
+        output = Output()
+        while True:
+            if self.runtime is None or self.runtime.send is None:
+                try:
+                    await link.send("ODOMETRY", output.message(self.clock(), None))
+                except Exception as error:
+                    self.emit("log", text=f"Vision presence message: {error!r}")
+                    await asyncio.sleep(1)
+            await asyncio.sleep(SILENCE_S)
+
+    async def do_mode(self, name):
+        self.idle()
+        if name not in GROUND_MODES or not self.link:
+            raise ValueError("Connect the Pixhawk and choose a listed mode.")
+        beat = self.link.fresh("HEARTBEAT", 2.5)
+        if beat is None:
+            raise RuntimeError("No fresh Pixhawk heartbeat.")
+        if beat["base_mode"] & 128 and name != "LAND":
+            raise RuntimeError("The drone is armed. Change flight modes with the transmitter.")
+        await self.link.command(176, [1, GROUND_MODES[name], 0, 0, 0, 0, 0], timeout=3)
+
+    async def do_vision(self, on, config=None, record=False, assume_level_height_m=None):
+        self.idle()
+        await self.stop_vision()
+        if on:
+            folder = self.new_folder() if record else None
+            self.start_vision(config, folder, assume_level_height_m)
+
+    async def do_prepare(self, plan, config=None):
+        self.idle()
+        if not self.link:
+            raise RuntimeError("Connect the Pixhawk first.")
+        plan = Plan(**plan).check(self.pipeline_config(config).max_range_m)
+        if plan.pattern == "flow_hold" and not self.camera:
+            raise RuntimeError("Start the camera first. The vision hold needs it.")
+        if self.camera and self.camera.error:
+            raise RuntimeError(f"The camera stopped: {self.camera.error}")
+        if self.camera and plan.pattern == "flow_hold" and (self.camera.settings.get("lens_position") is None):
+            raise RuntimeError("Set a fixed focus on the Camera page first.")
+        await self.stop_vision()
+        folder = self.new_folder()
+        if self.camera:
+            self.start_vision(config, folder)
+        self.folder = folder
+        self.mission = FlowMission(self.link, plan, folder, confirm=self.confirm, runtime=self.runtime,
+            flow_task=self.flow_task, camera_frd=self.vision_config.camera_frd, max_range_m=self.vision_config.max_range_m,
+            phase=self.set_phase, need_pilot=self.need_pilot)
+        self.mission_task = asyncio.create_task(self.run_mission())
+
+    async def do_go(self, token):
+        if not self.answer or self.answer.done() or not secrets.compare_digest(str(token), self.token or ""):
+            raise RuntimeError("This confirmation has expired. Prepare the flight again.")
+        self.answer.set_result(True)
+
+    async def do_cancel(self):
+        """Stop a flight that hasn't armed. In the air, use Land."""
+        if self.mission and self.mission.airborne:
+            raise RuntimeError("The drone is flying. Use Land.")
+        if self.answer and not self.answer.done():
+            self.answer.set_result(False)
+        elif self.mission_task:
+            self.mission_task.cancel()
+
+    async def do_land(self):
+        if self.mission:
+            if not self.mission.airborne:
+                return await self.do_cancel()
+            return self.mission.land_now()
+        await self.do_mode("LAND")
+
+    # Vision ----------------------------------------------------------------------------
+
+    def new_folder(self):
+        folder = self.output / "datasets" / datetime.now().strftime("%Y%m%d_%H%M%S_%f")
+        folder.mkdir(parents=True)
+        return folder
+
+    def pipeline_config(self, config, constant_height=None):
+        config = config or {}
+        values = {k: tuple(v) if isinstance(v, list) else v for k, v in config.items() if k in CONFIG_KEYS and v is not None}
+        calibration = config.get("calibration")
+        if calibration:
+            path = Path(calibration)
+            if not path.is_file():
+                raise ValueError(f"The Pi has no calibration file at {calibration}.")
+            values["calibration"] = path
+        return PipelineConfig(**values, constant_height_m=constant_height)
+
+    def start_vision(self, config, folder=None, assume_level_height_m=None):
+        if not self.camera:
+            raise RuntimeError("Start the camera first.")
+        if assume_level_height_m is not None and self.link:
+            raise ValueError("The level test is only for a Pi without a Pixhawk.")
+        if assume_level_height_m is None and not self.link:
+            raise RuntimeError("Vision needs the Pixhawk's yaw and height. Connect it, or use the desk test.")
+        self.vision_config = self.pipeline_config(config, assume_level_height_m)
+        if folder:
+            if shutil.disk_usage(folder).free < 3e9:
+                raise RuntimeError("Free at least 3 GB on the Pi before recording.")
+            details = dict(settings=dict(camera=self.camera.settings, vision={**(config or {})},
+                                         assumed_level_height_m=assume_level_height_m))
+            self.recorder, self.recording_since = Recorder(folder, self.clock(), details), self.clock()
+            self.folder = folder
+        self.runtime = FlowRuntime(FlowPipeline(self.vision_config), recorder=self.recorder, clock=self.clock)
+        self.flow_task = asyncio.create_task(self.runtime.run())
+        self.flow_task.add_done_callback(self._vision_ended)
+        if assume_level_height_m is not None:
+            self.level_task = asyncio.create_task(self._assume_level())
+
+    def _vision_ended(self, task):
+        if not task.cancelled() and task.exception():
+            self.emit("error", text=f"Vision stopped: {task.exception()!r}")
+
+    async def _assume_level(self):
+        """Desk test without a Pixhawk: level, facing north, at a typed-in height."""
+        while True:
+            now = self.clock()
+            self.runtime.receive("ATTITUDE", dict(roll=0., pitch=0., yaw=0., time_boot_ms=round(now * 1000)), now)
+            await asyncio.sleep(.02)
+
+    async def stop_vision(self):
+        jobs = [job for job in (self.level_task, self.flow_task) if job]
+        for job in jobs:
+            job.cancel()
+        await asyncio.gather(*jobs, return_exceptions=True)
+        self.level_task = self.flow_task = None
+        runtime, self.runtime = self.runtime, None
+        recorder, self.recorder = self.recorder, None
+        self.recording_since = None
+        if recorder:
+            await asyncio.to_thread(recorder.close)
+            summary = runtime.summary()
+            (recorder.folder / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
+            self.emit("recorded", folder=recorder.folder.name, summary=summary)
+
+    def _message(self, name, fields, received_ns):
+        # On the Pi this is the receive time. The simulation passes its own clock.
+        now = received_ns / 1e9 if self.clock is time.monotonic else self.clock()
+        if self.runtime:
+            self.runtime.receive(name, fields, now)
+        if self.mission:
+            self.mission.receive(name, fields, now)
+
+    def _image(self, item):
+        if self.runtime:
+            self.runtime.add_frame(item)
+        now = time.monotonic()
+        # Fewer previews in flight, so the Pi's time goes to vision.
+        interval = .5 if self.mission and self.mission.airborne else .25 if self.runtime else .12
+        if not self.preview_busy and now - self.preview_at >= interval:
+            self.preview_busy, self.preview_at = True, now
+            self.loop.run_in_executor(None, self._preview, item)
+
+    def _preview(self, item):
+        try:
+            color = cv2.imdecode(np.frombuffer(item["jpeg"], np.uint8), cv2.IMREAD_REDUCED_COLOR_2)
+            gray = cv2.cvtColor(color, cv2.COLOR_BGR2GRAY)
+            quality = picture_quality(gray)
+            small = cv2.resize(color, (640, round(640 * color.shape[0] / color.shape[1])), interpolation=cv2.INTER_AREA)
+            jpeg = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 65])[1]
+            metadata = item.get("metadata") or {}
+            self.emit("frame", jpeg=base64.b64encode(jpeg).decode("ascii"), sequence=item["sequence"], **quality,
+                      exposure_us=metadata.get("ExposureTime"), gain=number(metadata.get("AnalogueGain")),
+                      lens_position=number(metadata.get("LensPosition"), 3))
+        except Exception as error:
+            self.emit("log", text=f"Preview: {error!r}")
+        finally:
+            self.preview_busy = False
+
+    # Missions --------------------------------------------------------------------------
+
+    def set_phase(self, name):
+        self.phase = name
+        self.emit("phase", name=name)
+        if self.recorder:
+            self.recorder.add("events", dict(t=self.clock(), event=name))
+
+    async def confirm(self):
+        self.token, self.answer = secrets.token_hex(8), asyncio.get_running_loop().create_future()
+        self.emit("confirm", token=self.token, plan=self.mission.result["plan"], seconds=CONFIRM_S)
+        try:
+            return await asyncio.wait_for(self.answer, CONFIRM_S)
+        except asyncio.TimeoutError:
+            return False
+        finally:
+            self.token = self.answer = None
+
+    async def run_mission(self):
+        mission, landed = self.mission, False
+        try:
+            landed = await mission.run()
+            while mission.hand and mission.hand.on_vision and self.armed():
+                await asyncio.sleep(.2)   # The FC still needs vision, so keep it coming.
+        except asyncio.CancelledError:
+            pass
+        except Exception as error:
+            self.emit("error", text=f"Mission error: {error!r}")
+        finally:
+            await self.stop_vision()
+            self.mission = self.mission_task = self.phase = None
+            self.emit("finished", landed=landed, error=mission.result.get("error"), problem=mission.result.get("hold_problem"),
+                      held_s=number(mission.result.get("held_s")), folder=mission.folder.name)
+            self.emit("state", **self.state())
+
+    # Telemetry -------------------------------------------------------------------------
+
+    def armed(self):
+        beat = self.link.fresh("HEARTBEAT", 3) if self.link else None
+        return bool(beat and beat["base_mode"] & 128)
+
+    def telemetry(self):
+        values = dict(phase=self.phase, temp_c=pi_temperature(), free_mb=round(shutil.disk_usage(".").free / 1e6),
+                      camera_error=self.camera.error if self.camera else None,
+                      recording_s=number(self.clock() - self.recording_since, 0) if self.recording_since else None)
+        if self.link:
+            values.update(fc_values(self.link))
+        if self.runtime:
+            e, recent = self.runtime.estimate, [t for t in self.runtime.done_at[-40:] if self.clock() - t < 1.]
+            values["vision"] = dict(state=self.runtime.state, rate_hz=len(recent), sending=self.runtime.send is not None,
+                delay_ms=number(1000 * self.runtime.latency[-1], 0) if self.runtime.latency else None,
+                skipped=self.runtime.counts["frames_skipped"])
+            if e:
+                values["vision"].update(reason=e.reason, north=number(e.position[0], 3), east=number(e.position[1], 3),
+                    speed=number(float(np.linalg.norm(e.velocity))), sigma=number(e.sigma_m, 3), quality=int(e.quality),
+                    resets=int(e.reset_count))
+        return values
+
+    async def report(self, interval=.2):
+        while True:
+            try:
+                self.emit("telemetry", **self.telemetry())
+            except Exception as error:
+                self.emit("log", text=f"Telemetry: {error!r}")
+            await asyncio.sleep(interval)
+
+    async def close(self):
+        """The laptop left. Finish a flight that is in the air, and cancel anything else."""
+        if self.mission_task:
+            if not self.mission.airborne:
+                self.mission_task.cancel()
+            await asyncio.gather(self.mission_task, return_exceptions=True)
+        await self.stop_vision()
+        if self.camera:
+            await asyncio.to_thread(self.camera.close)
+        if self.quiet_task:
+            self.quiet_task.cancel()
+        if self.link:
+            self.link.close()
+
+
+def pi_temperature():
+    try:
+        return round(float(Path("/sys/class/thermal/thermal_zone0/temp").read_text()) / 1000, 1)
+    except (OSError, ValueError):
+        return None
+
+
+def fc_values(link):
+    state = snapshot(link, {})
+    beat = link.latest.get("HEARTBEAT")
+    attitude, local = link.fresh("ATTITUDE", 1.5) or {}, link.fresh("LOCAL_POSITION_NED", 1.5) or {}
+    status, mode = link.fresh("SYS_STATUS", 3) or {}, state["mode"]
+    volts, percent = status.get("voltage_battery", 65535), status.get("battery_remaining", -1)
+    speed = math.hypot(local["vx"], local["vy"]) if all(finite_field(local, k) for k in ("vx", "vy")) else None
+    yaw = attitude.get("yaw")
+    return dict(heartbeat_age_s=round(time.monotonic() - beat[0], 1) if beat else None,
+        mode=str(mode) if mode is not None else None, armed=state["armed"], gps_fix=state["gps_fix_type"],
+        sats=state["satellites"], hdop=number(state["gps_hdop"]), ekf_ok=state["checks"]["ekf_position_healthy"],
+        prearm=state["checks"]["normal_prearm_health_bit"], home=state["fresh_home_message"],
+        rc_ok=sensor_health(status, RC_RECEIVER_BIT), altitude=number(state["relative_altitude_m"]),
+        range=number(state["downward_slant_range_m"]), speed=number(speed),
+        climb=number(-local["vz"]) if finite_field(local, "vz") else None,
+        north=number(local.get("x"), 3), east=number(local.get("y"), 3),
+        roll=degrees(attitude.get("roll")), pitch=degrees(attitude.get("pitch")),
+        yaw=round(math.degrees(yaw) % 360, 1) if isinstance(yaw, (int, float)) and math.isfinite(yaw) else None,
+        battery_v=volts / 1000 if 0 < volts < 65535 else None, battery_pct=percent if 0 <= percent <= 100 else None)
+
+
+def finite_field(fields, key):
+    return isinstance(fields.get(key), (int, float)) and math.isfinite(fields[key])
+
+
+def degrees(angle):
+    return round(math.degrees(angle), 1) if isinstance(angle, (int, float)) and math.isfinite(angle) else None
