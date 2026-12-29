@@ -4,7 +4,7 @@ The network answers one question: **which of these map photos shows the place un
 
 ![Drone and satellite photos go through the same small network](../images/network.svg)
 
-There are two versions. **Version 1** (ResNet-50) is still what the flight program uses by default. **Version 2** (December 2026) is far better and faster in tests. Its MobileNetV4-Small has flown in simulation as part of [the filter](sensor_fusion.md), but not on the real drone. Its HGNetV2-B0 is the most accurate so far, and has not flown at all.
+There are two versions. **Version 1** (ResNet-50) is still what the flight program uses by default. **Version 2** (December 2026) is far better and faster in tests. Its MobileNetV4-Small has flown in simulation as part of [the filter](sensor_fusion.md), but not on the real drone. Its HGNetV2-B0 is our pick so far, and has flown two simulated routes on [a map the drone made itself](mapping.md).
 
 ## Why a network at all?
 
@@ -31,8 +31,11 @@ Each drone photo is compared with every satellite photo in the set. "First" mean
 | Version 2, MobileNetV4-Medium | 74.2% | 89.1% | 12.9 ms |
 | Version 2, MobileNetV4-Small | 78.8% | 91.9% | **3.2 ms** |
 | **Version 2, HGNetV2-B0** | **84.5%** | **94.7%** | about 5 ms |
+| Version 2, HGNetV2-B1 | 85.6% | 95.0% | about 7 ms |
 
 These are all 37,855 drone photos of the University-1652 test set. Times use two processor threads and no graphics card. On our Pi 5, version 1 takes 272 ms. Version 2 has not been timed there; we expect roughly 15 to 30 ms for Small and up to twice that for HGNetV2-B0.
+
+The larger HGNetV2-B1 is about as accurate as B0. We chose B0 because it is faster and did better on the buildings held back during training (97.1% against 95.8%), which is what we choose by, not this test.
 
 Two smaller tests:
 

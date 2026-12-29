@@ -40,7 +40,9 @@ We filmed an 8 × 8 m area with nine tape marks at measured places. The camera w
 
 This was worked out on a PC after the flights. The camera drone was not our X500, and nothing was flown using this map.
 
-**What didn't work.** Photos our X500 took over the same place 12 days later could not be found: 1 of 29. They are out of focus and close to the ground, and the tape marks had been changed in between. We don't know yet which of these matters most. **Focus the camera and fix its focus before mapping.**
+**Blur matters less than we expected.** Ten photos from the earlier flight were blurred on purpose until they were softer than typical photos from our X500's camera. At least nine of ten were still found at every step, given roughly where to look. That is a computer test on good photos, so focusing the camera is still worth doing.
+
+**Not tested yet:** a flight on another day, with other light, dirt or leaves. Our X500 flew on 17 November, but over marks laid out in different spots, so those photos can't answer it.
 
 ### In the flight simulator
 
@@ -52,6 +54,8 @@ A drone flew a 40 m route on optical flow. The map made from that recording had 
 | Height reads 10% high | 0.28 m | 0.09 m | 0.20 m |
 | Camera turned 5° | **0.75 m, failed** | 0.12 m | 0.36 m |
 
+These flights used MobileNetV4-Small. Two more with HGNetV2-B0 on the drone's own map also passed, at 0.28 m with no fault and 0.19 m with the camera turned. The difference between the networks is no more than the difference between flights, because the network only has to find the first position.
+
 The drone's own map is not the truth. It keeps two errors from the flight that made it:
 
 - **Direction.** Heading was 1.4° off during the mapping flight, so the whole map is turned by 1.4°. That is 12 cm at 5 m, and most of the error above. Apart from that turn, later flights stayed within 5 to 10 cm.
@@ -59,7 +63,7 @@ The drone's own map is not the truth. It keeps two errors from the flight that m
 
 Two measured points on the ground fix both. Without them the map still agrees with itself, so the drone can return to the same spot accurately.
 
-There was no wind, and the simulated ground is perfectly flat with plenty of detail.
+There was no wind, and the simulated ground is perfectly flat with plenty of detail. Two other attempts stopped just after takeoff, before the camera was in control, while the PC was busy with other work. Both were repeated and passed.
 
 ## Make your own
 

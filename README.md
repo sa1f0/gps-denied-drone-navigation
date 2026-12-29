@@ -16,7 +16,7 @@ This is a university capstone project, still in progress. It has flown this way 
 
 A small network, MobileNetV4 or the newer HGNetV2, turns every photo into 512 numbers. Photos of the same place get similar numbers, so finding a place becomes a quick search for the closest match.
 
-A much larger network, DINOv2, taught it which places look alike. On buildings it had never seen, our best one picks the right satellite photo out of 951 **84.5% of the time**, and has it in the top five 94.7% of the time. Our first version, a ResNet-50, managed 8.9%.
+A much larger network, DINOv2, taught it which places look alike. On buildings it had never seen, the one we chose picks the right satellite photo out of 951 **84.5% of the time**, and has it in the top five 94.7% of the time. Our first version, a ResNet-50, managed 8.9%.
 
 **[How the network works, and what went wrong first →](docs/guides/neural_network.md)**
 
@@ -59,7 +59,7 @@ Fly over a place once, and the video becomes a map for later flights. All photos
 | Same hold with map matching added, seven flights, six with a fault such as wrong height or lost vision | Simulation | Largest drift 0.07 to 0.10 m |
 | Fly a 40 m route using optical flow alone, three flights, two with a fault | Simulation | Corner error 0.15 to 0.75 m. One failed the 0.5 m limit |
 | Same routes with map matching | Simulation | Corner error 0.06 to 0.12 m |
-| Same routes, on a map the drone made itself | Simulation | Corner error 0.20 to 0.36 m |
+| Same routes, on a map the drone made itself | Simulation | Five flights, corner error 0.19 to 0.36 m |
 | Map an 8 × 8 m area from drone video | Recorded real flight, different drone | 9 cm typical error, 16 cm largest |
 | Find an earlier flight on that map | Same video | 51 of 90 photos found, the right mark all 19 times one was in view |
 | Match drone frames to phone photos of the ground | Recorded real flight | 16 of 29 checked frames matched, none to the wrong place |
@@ -68,7 +68,7 @@ Fly over a place once, and the video becomes a map for later flights. All photos
 | Track the ground live | Real Pi 5 on a desk | 20 photos a second |
 | Navigate by camera | **Real flight** | **Not tested yet** |
 
-The new networks, the improved matcher and the filter have not run on the Pi or the real drone. MobileNetV4, the matcher and the filter have flown in simulation; HGNetV2 has not. The map-only flight program still uses the first versions by default. The simulations had no wind and an ideal lens. The real map was made afterwards on a PC, not used in flight. The matcher was developed on the same recorded flight it was tested on. More detail: [network](docs/guides/neural_network.md#results), [matching](docs/guides/sift_and_ransac.md#how-it-did-on-a-real-flight), [optical flow](docs/optical_flow_hold.md#results-so-far).
+The new networks, the improved matcher and the filter have not run on the Pi or the real drone. They have only flown in simulation. The map-only flight program still uses the first versions by default. The simulations had no wind and an ideal lens. The real map was made afterwards on a PC, not used in flight. The matcher was developed on the same recorded flight it was tested on. More detail: [network](docs/guides/neural_network.md#results), [matching](docs/guides/sift_and_ransac.md#how-it-did-on-a-real-flight), [optical flow](docs/optical_flow_hold.md#results-so-far).
 
 ## What we learned
 
