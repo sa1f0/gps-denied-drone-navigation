@@ -11,6 +11,7 @@ from .camera import Camera
 from .geometry import ground_point_to_vehicle, camera_gsd
 from .mavlink import odometry_fields
 from .registration import Registrar
+from .registration_verified import VerifiedRegistrar
 from .retrieval import Retriever, digest
 from .tracking import PlanarTracker
 
@@ -18,7 +19,8 @@ from .tracking import PlanarTracker
 class VisionRuntime:
     def __init__(self,link,camera,known_pad=False,launch_height=.2,
                  map_path="config/map.json",index_dir="data/faiss_index",
-                 drone_encoder="weights/onnx/drone.onnx",output_dir="output",publish=True):
+                 drone_encoder="weights/onnx/drone.onnx",output_dir="output",publish=True,
+                 matcher="original"):
         self.link = link
         self.camera_config = camera
         self.publish = publish
@@ -28,7 +30,10 @@ class VisionRuntime:
         self.retrieval = Retriever(index_dir,drone_encoder)
         if digest(self.spec["image"]) != self.retrieval.metadata["map_sha256"]:
             raise ValueError("Map image changed after index generation")
-        self.registrar = Registrar(self.spec,self.retrieval.metadata["tiles"],Path.cwd())
+        if matcher not in ("original","verified"):
+            raise ValueError("matcher must be original or verified")
+        kind = Registrar if matcher == "original" else VerifiedRegistrar
+        self.registrar = kind(self.spec,self.retrieval.metadata["tiles"],Path.cwd())
         self.source = Camera(camera)
         self.tracker = PlanarTracker()
         self.absolute = None

@@ -14,9 +14,11 @@ This is a university capstone project, still in progress. It has flown this way 
 
 ![The matching network](docs/images/network.svg)
 
-Two ResNet-50 networks turn photos into 512 numbers each: one for drone photos, one for satellite photos. Photos of the same place should give similar numbers, so finding a place becomes a quick search for the closest match.
+A small network, MobileNetV4, turns every photo into 512 numbers. Photos of the same place get similar numbers, so finding a place becomes a quick search for the closest match.
 
-It learned from 37,854 drone photos of 701 buildings. **[How the network works, and how well →](docs/guides/neural_network.md)**
+A much larger network, DINOv2, taught it which places look alike. On buildings it had never seen, it picks the right satellite photo out of 951 **78.8% of the time**, and has it in the top five 91.9% of the time. Our first version, a ResNet-50, managed 8.9%.
+
+**[How the network works, and what went wrong first →](docs/guides/neural_network.md)**
 
 ### 2. SIFT and RANSAC find the exact position
 
@@ -39,17 +41,17 @@ Matching to the map takes time, so between matches the drone tracks how the grou
 | Fly a 2 m square using map matching, GPS off | Simulation | Waypoint error up to 0.38 m |
 | Hold still for 60 s using optical flow, five flights | Simulation | Largest drift 0.04 to 0.16 m |
 | Match drone frames to phone photos of the ground | Recorded real flight | 16 of 29 checked frames matched, none to the wrong place |
-| Pick the right satellite photo out of 951, new buildings | University-1652 test photos | First: 8.9%. With the drone half for both photos: **34.2%** |
-| Same, out of four places in Hong Kong | 24 photos | 15 of 24 right. With the drone half for both photos: **19 of 24** |
+| Pick the right satellite photo out of 951, new buildings | University-1652 test photos | **78.8%** right first time (first version: 8.9%) |
+| Same, out of four places in Hong Kong | 24 photos | 17 of 24 (first version: 15) |
 | Track the ground live | Real Pi 5 on a desk | 20 photos a second |
 | Navigate by camera | **Real flight** | **Not tested yet** |
 
-The simulations had no wind and an ideal lens, and the simulated map matched the ground exactly. The matcher was developed on the same recorded flight it was tested on. More detail: [network](docs/guides/neural_network.md#how-well-it-works), [matching](docs/guides/sift_and_ransac.md#how-it-did-on-a-real-flight), [optical flow](docs/optical_flow_hold.md#results-so-far).
+The new network and the improved matcher have not flown yet, even in simulation: the flight program still uses the first versions by default. The simulations had no wind and an ideal lens, and the simulated map matched the ground exactly. The matcher was developed on the same recorded flight it was tested on. More detail: [network](docs/guides/neural_network.md#results), [matching](docs/guides/sift_and_ransac.md#how-it-did-on-a-real-flight), [optical flow](docs/optical_flow_hold.md#results-so-far).
 
 ## What we learned
 
-- **Test on new places.** The network finds 68% of the buildings it trained on, but only 9% of new ones. Without that second test, it would have looked finished.
-- **More varied data wins.** The satellite half saw one photo per building and seems to have memorised them. Using the drone half for both photos gave almost four times as many correct answers, with no retraining.
+- **Test on new places.** Our first network found 68% of the buildings it trained on, but only 9% of new ones. Without that second test, it would have looked finished.
+- **How you train beats how big the model is.** The new network is far more accurate, yet its file is 7 MB against 98 MB for each half of the first one. It learned to match photos instead of naming buildings, and saw each satellite photo in many different ways.
 - **Small changes to old methods matter.** The original SIFT settings matched none of the 29 checked flight frames. Better contrast, RootSIFT and stricter matching raised that to 16.
 - **"I don't know" is a useful answer.** A wrong position is more dangerous than none, so every match has to pass several checks.
 
@@ -122,7 +124,7 @@ This code can arm motors and fly a real drone. Test with the propellers off, kee
 
 ## Next
 
-1. Train the network with one set of weights for both views and more varied satellite photos.
+1. Fly the new network and matcher in simulation, then time them on the Pi.
 2. Calibrate the real camera, then test optical flow along a measured path.
 3. Hold position by camera in a real flight.
 4. Build a map while flying (SLAM).

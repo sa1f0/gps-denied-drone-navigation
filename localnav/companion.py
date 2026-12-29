@@ -136,7 +136,8 @@ async def shadow(link,profile,directory,seconds):
     if not isinstance(launch_height,(int,float)) or not 0<launch_height<5:
         raise ValueError("Measure initial flight-controller height above the flat map plane and set launch_height_m")
     vision = VisionRuntime(link,camera,launch_height=launch_height,map_path=profile["map"],
-        index_dir=profile["index"],drone_encoder=profile["drone_encoder"],output_dir=directory,publish=False)
+        index_dir=profile["index"],drone_encoder=profile["drone_encoder"],output_dir=directory,publish=False,
+        matcher=profile.get("matcher","original"))
     task = asyncio.create_task(vision.run())
     start = time.monotonic()
     last_sequence,last_saved = -1,0.

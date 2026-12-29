@@ -9,7 +9,7 @@
 <text x="335.0" y="97.0" font-size="16" fill="#191919" font-weight="600" text-anchor="middle">Cut into tiles</text>
 <text x="335.0" y="117.0" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">overlapping</text>
 <rect x="470" y="58" width="190" height="84" rx="9" fill="#fef1ea" stroke="#e0601f" stroke-width="1.8"/>
-<text x="565.0" y="97.0" font-size="16" fill="#191919" font-weight="600" text-anchor="middle">Satellite network</text>
+<text x="565.0" y="97.0" font-size="16" fill="#191919" font-weight="600" text-anchor="middle">Neural network</text>
 <text x="565.0" y="117.0" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">512 numbers per tile</text>
 <rect x="710" y="58" width="190" height="84" rx="9" fill="#fef1ea" stroke="#e0601f" stroke-width="1.8"/>
 <text x="805.0" y="97.0" font-size="16" fill="#191919" font-weight="600" text-anchor="middle">Search index</text>
@@ -22,7 +22,7 @@
 <text x="115.0" y="275.0" font-size="16" fill="#191919" font-weight="600" text-anchor="middle">Camera photo</text>
 <text x="115.0" y="295.0" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">looking straight down</text>
 <rect x="250" y="230" width="170" height="96" rx="9" fill="#eaf3fe" stroke="#257de0" stroke-width="1.8"/>
-<text x="335.0" y="275.0" font-size="16" fill="#191919" font-weight="600" text-anchor="middle">Drone network</text>
+<text x="335.0" y="275.0" font-size="16" fill="#191919" font-weight="600" text-anchor="middle">Neural network</text>
 <text x="335.0" y="295.0" font-size="13.5" fill="#5a5a5a" font-weight="400" text-anchor="middle">512 numbers</text>
 <rect x="470" y="230" width="190" height="96" rx="9" fill="#eaf3fe" stroke="#257de0" stroke-width="1.8"/>
 <text x="565.0" y="266.0" font-size="16" fill="#191919" font-weight="600" text-anchor="middle">Shortlist</text>

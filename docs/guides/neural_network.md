@@ -2,7 +2,9 @@
 
 The network answers one question: **which of these map photos shows the place under the drone?** It narrows a whole map down to a few candidates. [SIFT and RANSAC](sift_and_ransac.md) then find the exact position.
 
-![Two ResNet-50 halves turn photos into 512 numbers that can be compared](../images/network.svg)
+![Drone and satellite photos go through the same small network](../images/network.svg)
+
+There are two versions. **Version 1** (ResNet-50) is still what the flight program uses by default. **Version 2** (MobileNetV4-Small, December 2026) is far better and faster in tests, but has not flown yet, even in simulation.
 
 ## Why a network at all?
 
@@ -11,78 +13,84 @@ SIFT compares small details, so checking every part of a large map is slow, and 
 ## How it works
 
 1. A photo is resized to 256 × 256 pixels.
-2. A **ResNet-50**, a well-known image network with 50 layers, turns it into 2,048 numbers.
-3. A final layer reduces those to **512 numbers**, a kind of fingerprint of the place. They are scaled so that only their direction counts.
-4. Two photos are compared by the angle between their fingerprints (cosine similarity). A smaller angle means more alike.
-
-There are two copies of the network: one for drone photos and one for satellite photos. Each learned its own weights, because the two views look so different.
+2. The network turns it into **512 numbers**, a kind of fingerprint of the place. They are scaled so that only their direction counts.
+3. Two photos are compared by the angle between their fingerprints (cosine similarity). A smaller angle means more alike.
 
 Map fingerprints are worked out before the flight and stored in a **FAISS** index. In flight, only the camera photo has to go through the network.
 
-## How it was trained
-
-- **Data:** University-1652, with 701 buildings for training. Each has 54 drone photos and one satellite photo.
-- **Task:** name the building. Both halves share the same last layer, which has one output per building. To score well, both halves must describe a building in the same way.
-- **After training:** that last layer is removed. We only need the fingerprints.
-
-| Stage | What learns | Learning rate | Passes over the data |
-|---|---|---|---|
-| 1. Warm-up | Only the building-naming layer | 0.003 | 10 |
-| 2. Fine-tuning | Everything | 0.0001 | up to 50, keeping the lowest training loss |
-
-Both halves start from ImageNet weights, so they already recognise edges, textures and shapes. The warm-up stops the untrained last layer from spoiling them.
-
-An earlier version used a smaller ResNet-18 with triplet loss: pull matching pairs together and push others apart. The code for both is in [`research/training/`](../../research/training).
-
-## How well it works
+## Results
 
 Each drone photo is compared with every satellite photo in the set. "First" means the right one came out on top. "In top 5" matters most to us, because SIFT and RANSAC check five candidates.
 
-| Buildings | Way of using it | First | In top 5 |
+| 951 places, none seen in training | First | In top 5 | Time per photo, same PC |
 |---|---|---|---|
-| **Seen in training** (701) | Both halves | 67.7% | 89.6% |
-| **New** (951 to choose from) | Both halves | **8.9%** | **25.3%** |
-| New | Drone half for both photos | **34.2%** | **54.4%** |
-| New | ImageNet network, no training by us | 8.3% | 16.9% |
-| New | Guessing | 0.1% | 0.5% |
+| Guessing | 0.1% | 0.5% | |
+| ResNet-50 with ImageNet weights, no training by us | 8.3% | 16.9% | |
+| Version 1, ResNet-50 | 8.9% | 25.3% | 57.5 ms |
+| Version 1, drone half used for both photos | 34.2% | 54.4% | 57.5 ms |
+| Version 2, MobileNetV4-Medium | 74.2% | 89.1% | 12.9 ms |
+| **Version 2, MobileNetV4-Small** | **78.8%** | **91.9%** | **3.2 ms** |
 
-These use all 37,854 training and 37,855 test photos.
+These are all 37,855 drone photos of the University-1652 test set. Times use two processor threads and no graphics card. On our Pi 5, version 1 takes 272 ms. Version 2 has not been timed there; we expect roughly 15 to 30 ms.
 
-### What this tells us
+Two smaller tests:
 
-**The network learned its training buildings much better than it learned the general skill.** On new buildings, using both halves is hardly better at naming the right one first than an ImageNet network we never trained.
+| | Version 1 | Version 2, Small |
+|---|---|---|
+| Our own paving from the air: right photo first, out of 9 | 3 of 29 | **14 of 29** |
+| Our own paving: in top 5 | 28 of 29 | **29 of 29** |
+| Four places in Hong Kong: first | 15 of 24 | 17 of 24 |
 
-**The satellite half looks like the weak part.** It saw only 701 different photos, one per building, and probably memorised them. The drone half saw 37,854. Using the drone half for *both* photos gives almost four times as many correct first answers, with no new training.
+For comparison, large published networks reach about 92 to 94% on the same test, for example [Sample4Geo](https://openaccess.thecvf.com/content/ICCV2023/papers/Deuser_Sample4Geo_Hard_Negative_Sampling_For_Cross-View_Geo-Localisation_ICCV_2023_paper.pdf) and [MobileGeo](https://arxiv.org/html/2510.22582v3). We expect them to be too slow for our Pi.
 
-We checked this on separate photos of four places in Hong Kong. Both halves got 15 of 24 right, and the drone half alone got 19 of 24. With only four places to choose from, guessing would get 6.
+## What went wrong with version 1
 
-The flight program still uses both halves. We found this in December 2026 and have not yet tested the change in flight.
+Version 1 found **67.7% of the buildings it was trained on, but only 8.9% of new ones**. It had memorised instead of learning the general skill.
 
-### What we would do next
+- **It learned the wrong task.** It was trained to name 701 buildings. Naming them doesn't require a fingerprint that works for a building it has never seen.
+- **Its satellite half saw too little.** It had separate networks for drone and satellite photos, and the satellite one saw a single photo per building. Using the drone half for both photos gave almost four times as many correct answers with no new training.
+- **We measured the wrong thing.** Training kept the version with the lowest training loss, which can't show memorising.
 
-1. Use one set of weights for both views and measure again.
-2. Vary the satellite photos during training: turn, crop and recolour them. The training code does none of this yet.
-3. Choose when to stop using buildings held back from training. Today it uses the training loss, which can't show memorising.
-4. Train on photos taken straight down. Our camera faces down, but University-1652's drone photos are taken at an angle.
+## What version 2 does differently
 
-## Why this still helps the drone
+| | Version 1 | Version 2 |
+|---|---|---|
+| Network | Two ResNet-50s | **One** MobileNetV4-Small for both views |
+| Learns to | Name the building | Match the drone photo with its satellite photo, against 95 others |
+| Satellite photos | Always the same | Turned, zoomed, shifted and recoloured each time |
+| Teacher | None | DINOv2, a large general-purpose network, first trained on this task |
+| Best version chosen by | Training loss | 70 buildings held back from training |
+
+**The teacher.** DINOv2 found 97% of the held-back buildings first time, but is far too big for the Pi. So the small network also learns to judge which places look alike in the same way DINOv2 does. This is called knowledge distillation.
+
+We can't say how much each change helped, because we made them together. We do know a bigger network wasn't the answer: Small beat Medium.
+
+**What this doesn't show.** University-1652 shows buildings from an angle. Our camera looks straight down, often at plain ground, which is harder: on our paving, the right photo came first only about half the time. We need training photos of that kind.
+
+## Why it doesn't have to be perfect
 
 The network only suggests. SIFT and RANSAC must confirm a suggestion before it becomes a position, so a wrong suggestion usually means no answer, not a wrong one. A smaller flying area also means far fewer tiles to choose between than 951.
 
-## Measure it yourself
+## Train and test it yourself
 
-You need the [dataset](../../data/README.md), trained weights (not included) and PyTorch.
+You need the [dataset](../../data/README.md), an NVIDIA graphics card, and the training packages: `pip install -e ".[train]"`. Trained weights are not included. On an RTX 3080, version 2 took about an hour and a half, including the unused Medium network.
 
 ```bash
-python tools/retrieval/evaluate_university1652.py --split test --output output/my_test.json
+python tools/retrieval/train_matcher.py cache --cache output/run/photos
+python tools/retrieval/train_matcher.py train --cache output/run/photos --output output/run/teacher --model teacher --epochs 8 --rate 5e-5
+python tools/retrieval/train_matcher.py train --cache output/run/photos --output output/run/small --model small --teacher output/run/teacher/best.pt --places 96 --epochs 12 --rate 6e-4
+python tools/retrieval/evaluate_matcher.py output/run/small/best.pt --output output/run/small/export
 ```
+
+We stopped the teacher after 3 of its 8 passes, because it had levelled off.
 
 ## Where it is in the code
 
 | What | File |
 |---|---|
-| Network and training | [`research/training/train_classifier.py`](../../research/training/train_classifier.py) |
-| Saving it for the Pi (ONNX) | [`tools/retrieval/export_encoders.py`](../../tools/retrieval/export_encoders.py) |
+| Version 2: training and testing | [`train_matcher.py`](../../tools/retrieval/train_matcher.py), [`evaluate_matcher.py`](../../tools/retrieval/evaluate_matcher.py) |
+| Version 1: training and testing | [`train_classifier.py`](../../research/training/train_classifier.py), [`evaluate_university1652.py`](../../tools/retrieval/evaluate_university1652.py) |
+| Saving version 1 for the Pi (ONNX) | [`tools/retrieval/export_encoders.py`](../../tools/retrieval/export_encoders.py) |
 | Building the map index | [`tools/retrieval/build_local_index.py`](../../tools/retrieval/build_local_index.py) |
 | Searching in flight | [`localnav/retrieval.py`](../../localnav/retrieval.py) |
 | The full flight loop | [`localnav/runtime.py`](../../localnav/runtime.py) |

@@ -34,7 +34,7 @@ async def run(args):
     try:
         await link.connect(args.address)
         await link.verify_parameters()
-        vision = VisionRuntime(link,config,args.known_pad_bootstrap)
+        vision = VisionRuntime(link,config,args.known_pad_bootstrap,matcher=args.matcher)
         await link.origin(vision.spec["ekf_origin"])
         vision_task = asyncio.create_task(vision.run())
         await wait_until(lambda:link.fresh("LOCAL_POSITION_NED") is not None,30,"EKF local position unavailable")
@@ -137,6 +137,7 @@ def main():
     p.add_argument("--camera",choices=["pi_cam3","oak_d"],default="pi_cam3")
     p.add_argument("--source",choices=["gazebo","v4l2","oak"])
     p.add_argument("--altitude",type=float,default=5.)
+    p.add_argument("--matcher",choices=["original","verified"],default="original",help="Which map matcher to fly")
     p.add_argument("--known-pad-bootstrap",action="store_true",help="Use the surveyed origin only for initial vertical takeoff in SITL")
     args = p.parse_args()
     if args.address.startswith("serial://"):

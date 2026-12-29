@@ -65,7 +65,7 @@ For each drone point, find the photo point with the closest descriptor. Paving r
 - **Ratio test.** Keep a pair only if the best match is clearly closer than the second best (less than 0.8 of its distance). If two places fit about equally well, we can't tell which is right.
 - **Both ways.** Keep a pair only if each point is the other's best match.
 
-FLANN, a fast approximate search, does the looking up.
+The original matcher uses FLANN, a fast approximate search. The improved one multiplies the two lists of descriptors together, which compares every pair at once and turned out faster at this size.
 
 ## 4. RANSAC: find what most pairs agree on
 
@@ -147,6 +147,21 @@ We tried the matcher on 165 frames from a flight on 17 November 2026, comparing 
 
 Both used the same minimum inlier count, share and coverage. The improved one adds the changes above and MAGSAC, a newer form of RANSAC that depends less on the exact pixel limit.
 
+We then built the improved matcher into the flight program as a separate version. It gives the same 16 of 29 with none wrong, and checks five candidates in about 150 ms on a PC, against 190 ms for the original.
+
+### RANSAC also tells right from wrong
+
+We compared all 29 frames with all 9 photos, before applying the limits:
+
+| | Right place | Wrong place |
+|---|---|---|
+| Comparisons | 29 | 232 |
+| Enough pairs to run RANSAC | 24 | 2 |
+| Share of pairs that agreed | 60 to 99% | 31 to 33% |
+| Most inliers | 206 | 5 |
+
+So the neural network doesn't have to be right first time. It only has to get the right place onto the shortlist, and RANSAC picks it out.
+
 **Keep in mind:** this was worked out on a computer after the flight, not used to fly. We developed the matcher on this same flight, so a new flight may score lower. The other 13 marked frames got no answer.
 
 ## Where it goes wrong
@@ -172,10 +187,12 @@ To use your own photos, replace the three in [`docs/images/sift_ransac/`](../ima
 | What | File |
 |---|---|
 | Matching a camera image to the map in flight | [`localnav/registration.py`](../../localnav/registration.py) |
-| CLAHE, RootSIFT and matching both ways | [`localnav/field_registration.py`](../../localnav/field_registration.py), [`feature_matching.py`](../../localnav/feature_matching.py) |
+| The improved version for flight, with every step in this guide | [`localnav/registration_verified.py`](../../localnav/registration_verified.py) |
+| The same steps for recorded flights | [`localnav/field_registration.py`](../../localnav/field_registration.py) |
+| Comparing both on marked frames | [`tools/retrieval/compare_matchers.py`](../../tools/retrieval/compare_matchers.py) |
 | The flight comparison | [`tools/retrieval/compare_verification_policies.py`](../../tools/retrieval/compare_verification_policies.py) |
 
-The live matcher still uses plain SIFT. The improved version is used for studying recorded flights.
+The flight program still uses the original matcher by default. Choose the improved one with `--matcher verified` in simulation. It has not flown yet.
 
 ## Read more
 
