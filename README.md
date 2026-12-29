@@ -14,9 +14,9 @@ This is a university capstone project, still in progress. It has flown this way 
 
 ![The matching network](docs/images/network.svg)
 
-A small network, MobileNetV4, turns every photo into 512 numbers. Photos of the same place get similar numbers, so finding a place becomes a quick search for the closest match.
+A small network, MobileNetV4 or the newer HGNetV2, turns every photo into 512 numbers. Photos of the same place get similar numbers, so finding a place becomes a quick search for the closest match.
 
-A much larger network, DINOv2, taught it which places look alike. On buildings it had never seen, it picks the right satellite photo out of 951 **78.8% of the time**, and has it in the top five 91.9% of the time. Our first version, a ResNet-50, managed 8.9%.
+A much larger network, DINOv2, taught it which places look alike. On buildings it had never seen, our best one picks the right satellite photo out of 951 **84.5% of the time**, and has it in the top five 94.7% of the time. Our first version, a ResNet-50, managed 8.9%.
 
 **[How the network works, and what went wrong first →](docs/guides/neural_network.md)**
 
@@ -36,7 +36,7 @@ Matching to the map takes time, so between matches the drone tracks how the grou
 
 ### 4. A filter joins them
 
-Optical flow follows small movements 20 times a second, but drifts. Map matches don't drift, but come late. An extended Kalman filter joins the two. So far it has only been tested on rendered flights.
+Optical flow follows small movements 20 times a second, but drifts. Map matches don't drift, but come late. An extended Kalman filter joins the two. It has passed seven simulated flights, but has not flown on the real drone.
 
 **[How the filter works →](docs/guides/sensor_fusion.md)** · **[Learn how the whole project works →](docs/guides/learning_path.md)**
 
@@ -46,13 +46,14 @@ Optical flow follows small movements 20 times a second, but drifts. Map matches 
 |---|---|---|
 | Fly a 2 m square using map matching, GPS off | Simulation | Waypoint error up to 0.38 m |
 | Hold still for 60 s using optical flow, five flights | Simulation | Largest drift 0.04 to 0.16 m |
+| Same hold with map matching added, seven flights, six with a fault such as wrong height or lost vision | Simulation | Largest drift 0.07 to 0.10 m |
 | Match drone frames to phone photos of the ground | Recorded real flight | 16 of 29 checked frames matched, none to the wrong place |
-| Pick the right satellite photo out of 951, new buildings | University-1652 test photos | **78.8%** right first time (first version: 8.9%) |
+| Pick the right satellite photo out of 951, new buildings | University-1652 test photos | **84.5%** right first time (first version: 8.9%) |
 | Same, out of four places in Hong Kong | 24 photos | 17 of 24 (first version: 15) |
 | Track the ground live | Real Pi 5 on a desk | 20 photos a second |
 | Navigate by camera | **Real flight** | **Not tested yet** |
 
-The new network and the improved matcher have not flown yet, even in simulation: the flight program still uses the first versions by default. The simulations had no wind and an ideal lens, and the simulated map matched the ground exactly. The matcher was developed on the same recorded flight it was tested on. More detail: [network](docs/guides/neural_network.md#results), [matching](docs/guides/sift_and_ransac.md#how-it-did-on-a-real-flight), [optical flow](docs/optical_flow_hold.md#results-so-far).
+The new networks, the improved matcher and the filter have not run on the Pi or the real drone. MobileNetV4, the matcher and the filter have flown in simulation; HGNetV2 has not. The map-only flight program still uses the first versions by default. The simulations had no wind and an ideal lens, and the simulated map matched the ground exactly. The matcher was developed on the same recorded flight it was tested on. More detail: [network](docs/guides/neural_network.md#results), [matching](docs/guides/sift_and_ransac.md#how-it-did-on-a-real-flight), [optical flow](docs/optical_flow_hold.md#results-so-far).
 
 ## What we learned
 
@@ -130,7 +131,7 @@ This code can arm motors and fly a real drone. Test with the propellers off, kee
 
 ## Next
 
-1. Fly the new network and matcher in simulation, then time them on the Pi.
+1. Fly a longer route in simulation with and without the map, then time everything on the Pi.
 2. Calibrate the real camera, then test optical flow along a measured path.
 3. Hold position by camera in a real flight.
 4. Build a map while flying (SLAM).

@@ -74,7 +74,25 @@ So the filter tells the matcher which pieces are nearby. The network is only nee
 
 Errors are measured from the starting point. In the last row the map was first found after 12 s, once flow had already drifted. That early drift stays in the distance from the start, but the position on the map was right to about 1 cm.
 
-**These are rendered pictures, not flights.** The map was made from the same ground, only blurred, relit and with noise added, so real errors will be larger. It has not run in the flight simulator, on the Pi or on the drone.
+**These are rendered pictures, not flights.** The map was made from the same ground, only blurred, relit and with noise added, so real errors will be larger.
+
+### In the flight simulator
+
+The same code flew 60 s holds at 1.5 m in Gazebo with ArduCopter 4.7.2, using MobileNetV4-Small. Drift is measured from the simulator's true position. The limit is 0.5 m.
+
+| Hold on flow and map | Largest true drift |
+|---|---|
+| No fault | 0.08 m |
+| Height reads 10% high | 0.08 m |
+| Camera turned 5° | 0.07 m |
+| Images 100 ms late | 0.08 m |
+| GPS jumps 33 m | 0.10 m |
+| Vision lost for 1 s | 0.07 m |
+| Vision lost for good after 20 s | 0.07 m, then back to GPS and landed |
+
+In the six full-length flights about 94% of photos were matched, typically within 7 mm of the true position and never more than 2.2 cm off. Matches were about 0.4 s old on a PC.
+
+A hover barely drifts, so flow alone passes these holds too. The map should matter on longer routes, which have not been simulated yet. There was no wind, and the map again came from the same ground. None of this has run on the Pi or the drone.
 
 ## Where it is in the code
 

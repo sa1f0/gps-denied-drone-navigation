@@ -192,7 +192,7 @@ To use your own photos, replace the three in [`docs/images/sift_ransac/`](../ima
 | Comparing both on marked frames | [`tools/retrieval/compare_matchers.py`](../../tools/retrieval/compare_matchers.py) |
 | The flight comparison | [`tools/retrieval/compare_verification_policies.py`](../../tools/retrieval/compare_verification_policies.py) |
 
-The flight program still uses the original matcher by default. Choose the improved one with `--matcher verified` in simulation. It has not flown yet.
+The flight program still uses the original matcher by default. Choose the improved one with `--matcher verified` in simulation. It has flown in simulation as part of [the filter](sensor_fusion.md), but not on the real drone.
 
 ## Read more
 

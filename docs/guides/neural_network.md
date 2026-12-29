@@ -4,7 +4,7 @@ The network answers one question: **which of these map photos shows the place un
 
 ![Drone and satellite photos go through the same small network](../images/network.svg)
 
-There are two versions. **Version 1** (ResNet-50) is still what the flight program uses by default. **Version 2** (MobileNetV4-Small, December 2026) is far better and faster in tests, but has not flown yet, even in simulation.
+There are two versions. **Version 1** (ResNet-50) is still what the flight program uses by default. **Version 2** (December 2026) is far better and faster in tests. Its MobileNetV4-Small has flown in simulation as part of [the filter](sensor_fusion.md), but not on the real drone. Its HGNetV2-B0 is the most accurate so far, and has not flown at all.
 
 ## Why a network at all?
 
@@ -29,17 +29,18 @@ Each drone photo is compared with every satellite photo in the set. "First" mean
 | Version 1, ResNet-50 | 8.9% | 25.3% | 57.5 ms |
 | Version 1, drone half used for both photos | 34.2% | 54.4% | 57.5 ms |
 | Version 2, MobileNetV4-Medium | 74.2% | 89.1% | 12.9 ms |
-| **Version 2, MobileNetV4-Small** | **78.8%** | **91.9%** | **3.2 ms** |
+| Version 2, MobileNetV4-Small | 78.8% | 91.9% | **3.2 ms** |
+| **Version 2, HGNetV2-B0** | **84.5%** | **94.7%** | about 5 ms |
 
-These are all 37,855 drone photos of the University-1652 test set. Times use two processor threads and no graphics card. On our Pi 5, version 1 takes 272 ms. Version 2 has not been timed there; we expect roughly 15 to 30 ms.
+These are all 37,855 drone photos of the University-1652 test set. Times use two processor threads and no graphics card. On our Pi 5, version 1 takes 272 ms. Version 2 has not been timed there; we expect roughly 15 to 30 ms for Small and up to twice that for HGNetV2-B0.
 
 Two smaller tests:
 
-| | Version 1 | Version 2, Small |
-|---|---|---|
-| Our own paving from the air: right photo first, out of 9 | 3 of 29 | **14 of 29** |
-| Our own paving: in top 5 | 28 of 29 | **29 of 29** |
-| Four places in Hong Kong: first | 15 of 24 | 17 of 24 |
+| | Version 1 | Version 2, Small | Version 2, HGNetV2-B0 |
+|---|---|---|---|
+| Our own paving from the air: right photo first, out of 9 | 3 of 29 | **14 of 29** | 10 of 29 |
+| Our own paving: in top 5 | 28 of 29 | 29 of 29 | 29 of 29 |
+| Four places in Hong Kong: first | 15 of 24 | 17 of 24 | 17 of 24 |
 
 For comparison, large published networks reach about 92 to 94% on the same test, for example [Sample4Geo](https://openaccess.thecvf.com/content/ICCV2023/papers/Deuser_Sample4Geo_Hard_Negative_Sampling_For_Cross-View_Geo-Localisation_ICCV_2023_paper.pdf) and [MobileGeo](https://arxiv.org/html/2510.22582v3). We expect them to be too slow for our Pi.
 
@@ -55,7 +56,7 @@ Version 1 found **67.7% of the buildings it was trained on, but only 8.9% of new
 
 | | Version 1 | Version 2 |
 |---|---|---|
-| Network | Two ResNet-50s | **One** MobileNetV4-Small for both views |
+| Network | Two ResNet-50s | **One** small network for both views |
 | Learns to | Name the building | Match the drone photo with its satellite photo, against 95 others |
 | Satellite photos | Always the same | Turned, zoomed, shifted and recoloured each time |
 | Teacher | None | DINOv2, a large general-purpose network, first trained on this task |
@@ -63,9 +64,9 @@ Version 1 found **67.7% of the buildings it was trained on, but only 8.9% of new
 
 **The teacher.** DINOv2 found 97% of the held-back buildings first time, but is far too big for the Pi. So the small network also learns to judge which places look alike in the same way DINOv2 does. This is called knowledge distillation.
 
-We can't say how much each change helped, because we made them together. We do know a bigger network wasn't the answer: Small beat Medium.
+We can't say how much each change helped, because we made them together. We do know size alone isn't the answer: Small beat Medium. The choice of network does matter: HGNetV2-B0, trained in exactly the same way as Small, did clearly better on buildings.
 
-**What this doesn't show.** University-1652 shows buildings from an angle. Our camera looks straight down, often at plain ground, which is harder: on our paving, the right photo came first only about half the time. We need training photos of that kind.
+**What this doesn't show.** University-1652 shows buildings from an angle. Our camera looks straight down, often at plain ground, which is harder: on our paving, the right photo came first at most half the time, and the best network for buildings was not the best there. We need training photos of that kind.
 
 ## Why it doesn't have to be perfect
 
