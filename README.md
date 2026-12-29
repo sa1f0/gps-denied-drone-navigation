@@ -30,6 +30,12 @@ SIFT finds small, recognisable details in both photos. RANSAC finds the one alig
 
 **[SIFT and RANSAC, step by step →](docs/guides/sift_and_ransac.md)**
 
+### Joining it with optical flow
+
+Optical flow follows small movements 20 times a second, but drifts. Map matches don't drift, but come late. An extended Kalman filter joins the two. So far it has only been tested on rendered flights.
+
+**[How the filter works →](docs/guides/sensor_fusion.md)** · **[Learn how the whole project works →](docs/guides/learning_path.md)**
+
 ### 3. Optical flow fills the gaps
 
 Matching to the map takes time, so between matches the drone tracks how the ground moves from photo to photo. The same idea can also hold position in a new place with no map at all. **[Optical flow hold →](docs/optical_flow_hold.md)**

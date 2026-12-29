@@ -27,6 +27,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 import cv2
 import numpy as np
 
+from localnav.fused_runtime import FusedPipeline, FusedRuntime, map_process, match_photo
 from localnav.flow_hold import HandOver, HoldSettings, VisionLost, drift
 from localnav.flow_pipeline import FlowPipeline, PipelineConfig
 from localnav.flow_runtime import STREAMS as FLOW_STREAMS, FlowRuntime, Recorder, check_vision_parameters
@@ -197,7 +198,7 @@ def grounded(link):
     return bool(beat) and not beat["base_mode"] & 128
 
 
-async def fly(name, fault, binary, folder, hold_s):
+async def fly(name, fault, binary, folder, hold_s, encoders=None):
     result = dict(case=name, fault={k: str(v) for k, v in fault.items()}, engine="Gazebo Iris, ArduCopter SITL",
                   phase="start", legs=[], passed=False)
     tasks, armed = [], False
@@ -212,7 +213,16 @@ async def fly(name, fault, binary, folder, hold_s):
                                 range_frd=RANGE_FRD)
         recorder = Recorder(folder / "session", clock(), dict(case=name, simulation=True))
         stack.callback(recorder.close)
-        runtime = FlowRuntime(FlowPipeline(config), recorder=recorder, clock=clock)
+        if encoders:
+            from tools.flow.fusion_bench import make_map
+            make_map(cv2.imread(str(folder / "ground.png"), cv2.IMREAD_GRAYSCALE), folder, encoders, seed=4)
+            pool = map_process(map_path=folder / "map.json", index_dir=folder / "index", encoder=encoders / "drone.onnx",
+                               config=config)
+            stack.callback(pool.shutdown, wait=False, cancel_futures=True)
+            runtime = FusedRuntime(FusedPipeline(config), lambda *photo: pool.submit(match_photo, *photo),
+                                   recorder=recorder, clock=clock)
+        else:
+            runtime = FlowRuntime(FlowPipeline(config), recorder=recorder, clock=clock)
         hand = None
         started = []
 
@@ -360,6 +370,7 @@ async def main():
     parser.add_argument("cases", nargs="*", default=["clean"], help=f"Any of {', '.join(CASES)}")
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--hold-s", type=float, default=60.)
+    parser.add_argument("--map-encoders", type=Path, help="also match a map, with the networks in this folder")
     args = parser.parse_args()
     if sys.platform != "linux" or set(args.cases) - set(CASES):
         parser.error(f"Run in the Ubuntu VM with cases from: {', '.join(CASES)}")
@@ -374,7 +385,8 @@ async def main():
                 folder.mkdir()
                 binary = firmware_binary(folder)
                 try:
-                    result = await fly(case, CASES[case], binary, folder, args.hold_s)
+                    result = await fly(case, CASES[case], binary, folder, args.hold_s,
+                                       args.map_encoders and args.map_encoders.resolve())
                 except Exception as error:
                     result = dict(case=case, passed=False, error=f"{type(error).__name__}: {error}")
                 (folder / "result.json").write_text(json.dumps(result, indent=2, default=str))

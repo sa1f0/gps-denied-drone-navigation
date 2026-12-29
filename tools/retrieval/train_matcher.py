@@ -28,7 +28,10 @@ SIZE = 256
 IMAGES = {".jpg", ".jpeg", ".png"}
 MODELS = dict(teacher="vit_base_patch14_dinov2.lvd142m",
               medium="mobilenetv4_conv_medium.e250_r384_in12k_ft_in1k",
-              small="mobilenetv4_conv_small.e2400_r224_in1k")
+              small="mobilenetv4_conv_small.e2400_r224_in1k",
+              hgnet_b0="hgnetv2_b0.ssld_stage2_ft_in1k",
+              hgnet_b1="hgnetv2_b1.ssld_stage2_ft_in1k",
+              repvit="repvit_m0_9.dist_300e_in1k")
 MEAN, STD = (.485, .456, .406), (.229, .224, .225)
 
 

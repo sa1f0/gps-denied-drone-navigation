@@ -114,6 +114,21 @@ class Pairs(unittest.TestCase):
             self.assertEqual(len(two_way_pairs(np.ones((n, 128), np.float32), np.ones((m, 128), np.float32))[0]), 0)
 
 
+class NoAgreement(unittest.TestCase):
+    def test_a_transform_without_any_agreeing_point_is_refused(self):
+        rng = np.random.default_rng(1)
+        image = cv2.GaussianBlur(rng.integers(0, 255, (300, 300, 3), np.uint8), (0, 0), 1.5)
+        with tempfile.TemporaryDirectory() as folder:
+            cv2.imwrite(folder + "/tile.png", image)
+            tile = dict(id="a", image="tile.png", pixel_transform=[0, 0, 1, 1])
+            spec = dict(geometry=dict(width_px=300, height_px=300, width_m=3., height_m=3.))
+            for kind in (Registrar, VerifiedRegistrar):
+                registrar = kind(spec, [tile], Path(folder))
+                empty = lambda a, *_, **__: (np.eye(3), np.zeros((len(a), 1), np.uint8))
+                with patch("cv2.findHomography", empty):
+                    self.assertIsNone(registrar.match(image, tile, 2., dict(hfov_deg=73., lever_frd_m=[0, 0, 0])))
+
+
 class Choice(unittest.TestCase):
     def test_original_stays_the_default(self):
         with tempfile.TemporaryDirectory() as folder:

@@ -122,6 +122,10 @@ class VerifiedRegistrar(Registrar):
         """The best accepted candidate, or None if nothing fits or two places fit about equally well."""
         features = self.describe(frame)
         fixes = [self.match(frame, tile, altitude, camera, attitude, features) for tile, _ in candidates]
+        return self.choose(fixes)
+
+    @staticmethod
+    def choose(fixes):
         fixes = sorted((f for f in fixes if f), key=lambda f: f.inliers * f.coverage, reverse=True)
         if not fixes:
             return None

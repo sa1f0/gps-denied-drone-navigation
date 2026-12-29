@@ -52,9 +52,11 @@ class Registrar:
             return None
         accepted = mask.ravel().astype(bool)
         inliers = int(accepted.sum())
+        if inliers < 16:   # RANSAC can return a transform that no point agrees with.
+            return None
         ratio = inliers / len(matches)
         coverage = cv2.contourArea(cv2.convexHull(source[accepted])) / (w * h)
-        if inliers < 16 or ratio < .45 or coverage < .12:
+        if ratio < .45 or coverage < .12:
             return None
         def project(points):
             return cv2.perspectiveTransform(np.float32(points).reshape(-1, 1, 2), H).reshape(-1, 2)
