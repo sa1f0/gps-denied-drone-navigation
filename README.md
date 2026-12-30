@@ -28,7 +28,9 @@ A much larger network, DINOv2, taught it which places look alike. On buildings i
 
 SIFT finds small, recognisable details in both photos. RANSAC finds the one alignment most of them agree on (blue) and ignores the false pairs (orange). If the evidence is weak, the drone reports no position instead of a wrong one.
 
-**[SIFT and RANSAC, step by step →](docs/guides/sift_and_ransac.md)**
+![Matches voting for one alignment](docs/images/steps/ransac.gif)
+
+**[SIFT and RANSAC, step by step →](docs/guides/sift_and_ransac.md)** · **[All 34 animations →](docs/guides/step_by_step.md)**
 
 ### 3. Optical flow fills the gaps
 
@@ -56,6 +58,16 @@ The Pi camera on our X500 can do it too. Left is the map above, right is the sam
 
 **[How the map is made →](docs/guides/mapping.md)**
 
+### 6. Or it draws the map while flying
+
+![The map growing photo by photo](docs/images/steps/slam_map.gif)
+
+*Our live map, drawn from photos of a real flight.*
+
+This is **SLAM**. No map, markers or GPS are needed beforehand. When the drone recognises ground it has seen before, it corrects its position and the map together. It has corrected a drone's position in simulation, not yet on the real one.
+
+**[How SLAM works →](docs/guides/slam.md)** · **[Test results →](docs/results/slam.md)**
+
 ## Results so far
 
 ![Results in six charts](docs/images/results.png)
@@ -76,6 +88,7 @@ The Pi camera on our X500 can do it too. Left is the map above, right is the sam
 | Pick the right 3 m piece of that map for a photo, on ground the network never saw | Recorded real flights, PC | In the top 5 for 62 to 65% after training on our own ground, 37 to 41% before |
 | Find the X500's position on the 12-day-old map, given a rough position | Recorded real flight, PC | 43 of 80 found with 4 s of photos (34 of 40 west, 9 of 40 east), typically within 10 cm, none wrong |
 | Draw a map live from pictures alone (SLAM) | Recorded real flight, accuracy on a PC, speed on the Pi 5 | Never lost, typically 7 to 13 cm off, 20 photos a second. [More](docs/results/slam.md) |
+| Correct optical flow with SLAM on an 80 m route, four cases | Simulation | Safe, but no better than flow alone: corner error 0.19 to 0.66 m, against 0.13 to 0.77 m. A 5° heading error failed the 0.5 m limit both ways. [More](docs/results/slam.md#correcting-the-drone-in-flight-in-simulation) |
 | Match drone frames to phone photos of the ground | Recorded real flight | 16 of 29 checked frames matched, none to the wrong place |
 | Pick the right satellite photo out of 951, new buildings | University-1652 test photos | **84.5%** right first time (first version: 8.9%) |
 | Same, out of four places in Hong Kong | 24 photos | 17 of 24 (first version: 15) |
@@ -163,7 +176,8 @@ This code can arm motors and fly a real drone. Test with the propellers off, kee
 1. Get a height sensor that works above 1 m, and put the strip matcher in the flight program.
 2. Calibrate the real camera and fix its focus, then map a place with it and test optical flow along a measured path.
 3. Hold position by camera in a real flight.
-4. Let the live map (SLAM) correct the drone's position in flight, first in simulation.
+4. Let the live map (SLAM) correct the real drone's position. It does so in simulation.
+5. Fly higher, and tie the live map to a satellite map. [What changes at 30 to 100 m](docs/results/high_altitude.md).
 
 ## Licence
 

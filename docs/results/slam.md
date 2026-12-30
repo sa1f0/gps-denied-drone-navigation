@@ -2,7 +2,7 @@
 
 30 December 2026. This is the new live map: it follows the camera, draws the ground and corrects itself when it recognises a place. [How SLAM works](../guides/slam.md). [How to run it](../guides/mapping.md#watch-the-map-being-drawn).
 
-**It has never steered a drone, not even in simulation.** Each table says whether the pictures come from a real flight or were drawn by a computer.
+**It has corrected a drone's position in simulation, never on the real drone.** Each table says whether the pictures come from a real flight or were drawn by a computer.
 
 ## Mapping a new place
 
@@ -18,7 +18,34 @@ Our real X500 flight of 17 November, Pi camera, about 1 to 2 m high, worked out 
 
 This used **pictures only**. The size, direction and starting point were then fitted to the true positions, because pictures alone don't give those.
 
-With the Pixhawk's tilt and the true height and heading, the map isn't fitted: typically 0.12 and 0.13 m, 95% within 0.40 and 0.28 m. Optical flow alone gave 0.11 and 0.23 m, 95% within 0.39 and 0.72 m. **So SLAM helped clearly in the second pass and not in the first.** In simulated flights that kept returning to the same ground, it was about as good as flow.
+With the Pixhawk's tilt and the true height and heading, the map isn't fitted: typically 0.12 and 0.07 m, 95% within 0.40 and 0.23 m. Optical flow alone gave 0.11 and 0.23 m, 95% within 0.39 and 0.72 m. **So SLAM helped clearly in the second pass and not in the first.**
+
+## Correcting the drone in flight, in simulation
+
+Optical flow steers. SLAM runs beside it and slowly pulls the position back when it recognises ground. The drone flew an 80 m route on the camera, four times around the same square. One flight each, limit 0.5 m.
+
+| Fault | Largest corner error, flow alone | With SLAM |
+|---|---|---|
+| None | 0.13 m | 0.19 m |
+| Heading 5° wrong | **0.77 m, failed** | **0.66 m, failed** |
+| Height reads 10% high | 0.43 m | 0.49 m |
+| Camera 3° crooked | 0.41 m | 0.46 m |
+
+**On this route SLAM was safe, but it didn't help.** It came out 5 or 6 cm worse in three cases and 11 cm better in one. With one flight each, that can be chance. Two reasons:
+
+- Flow drifts little over ground this good, so there was little to correct.
+- A wrong heading or height bends the map in the same way as the path. SLAM then agrees with the mistake. Only something from outside can show it, such as a satellite map.
+
+**When SLAM goes wrong, the drone keeps flying.** Two flights with the map code from just before the fix below:
+
+| What happened | Largest corner error with SLAM |
+|---|---|
+| SLAM's program was killed after 40 s | 0.19 m, flow carried on |
+| Vision lost for 1 s | 0.16 m |
+
+In a replay of a recorded simulated flight, every fifth SLAM answer was made wrong on purpose. All of those were refused. An answer is about 0.2 s old when it arrives, and it corrects the position at no more than 0.2 m/s.
+
+**A mistake these tests found.** With a camera mounted slightly crooked, the map bent and SLAM made flow worse. The map now allows for a small lean it wasn't told about. In a drawn 6 m pass with 3° of lean, the error fell from 0.75 m to under 0.15 m.
 
 ## Moving fast
 
@@ -50,7 +77,7 @@ Why it is better:
 | 40 s of the flight recording at real speed | 20 of 20 | 99.8% | 46% |
 | Same, with the flight's own optical flow as well | 20 of 20 | 99.8% | 63% |
 
-One map step takes 66 ms, 88 ms with the flow beside it. The flow then drops from 20 to 16.6 positions per second. The hottest reading was 67 °C.
+One map step takes 66 ms, 88 ms with the flow beside it. In the same program, SLAM slowed the flow to 16.6 positions per second. **In a program of its own it no longer does:** flow gave 18.1 per second with and without it, on a recorded flight. The processor went from 32% to 46%, and the hottest reading was 63 °C. SLAM's answers were typically 0.25 s old.
 
 ## When the ground has changed
 
@@ -96,7 +123,8 @@ When the normal method fails, the program now lines two photos up, removes the p
 ```bash
 python tools/mapping/slam_bench.py --help
 python tools/mapping/change_bench.py --help
-python -m unittest tests.test_slam tests.test_station_tools
+python scripts/run_flow_hold_sitl.py clean yaw5 height10 lean3 --laps 4 --slam   # needs the simulator
+python -m unittest tests.test_slam tests.test_slam_runtime tests.test_station_tools
 ```
 
-The code: [`slam_map.py`](../../localnav/slam_map.py) (the map), [`slam_tracker.py`](../../localnav/slam_tracker.py) (following the camera), [`moving_things.py`](../../localnav/moving_things.py) (leaves).
+The code: [`slam_map.py`](../../localnav/slam_map.py) (the map), [`slam_tracker.py`](../../localnav/slam_tracker.py) (following the camera), [`slam_runtime.py`](../../localnav/slam_runtime.py) (correcting the drone), [`moving_things.py`](../../localnav/moving_things.py) (leaves).

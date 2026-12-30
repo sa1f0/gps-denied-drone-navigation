@@ -75,8 +75,10 @@ class SlamConfig:
     max_keyframes: int = 600
     max_stretch: float = 1.6
     pixel_sigma: float = 1.5
-    height_sigma: float = .04         # How far a measured height and heading are trusted.
-    heading_sigma: float = math.radians(6)
+    height_sigma: float = .02         # How far a measured height and heading are trusted.
+    heading_sigma: float = math.radians(2)
+    lean_sigma: float = .03           # With a Pixhawk: how far the camera may lean from what is believed, in radians,
+    warp_sigma: float = .01           # and any other false turn or growth between two photos.
     steady_sigma: float = .15         # Hand-held: how much the height usually varies.
     refuse_px: float = 12.
     gate: float = 4.                  # A loop may not disagree with flow by more than this many sigmas...
@@ -234,29 +236,33 @@ class SlamMap:
         """
         c, n = self.config, len(self.keyframes)
         normal, right = np.zeros((2 * n, 2 * n), complex), np.zeros(2 * n, complex)
+        real, real_right = np.zeros((4 * n, 4 * n)), np.zeros(4 * n)
         for l in self.links:
             ratio, away = between((self.a[l.a], self.b[l.a]), (self.a[l.b], self.b[l.b]))
             if l.step is None:
-                # Points of one picture share their errors, so 40 of them don't count as 40 measurements.
-                weight = 1 / (c.pixel_sigma * max(self.keyframes[l.a].pixel, self.keyframes[l.b].pixel) * math.sqrt(len(l.first) / 6))
-                turned = ratio * l.second
-                one = np.ones(len(turned))
-                rows = weight * np.column_stack([-(turned + away), -one, turned, ratio * one])
-                error = weight * (turned + away - l.first)
+                pixel = max(self.keyframes[l.a].pixel, self.keyframes[l.b].pixel)
+                rows, error, weight, turned = self._photo_rows(ratio, away, l.first, l.second, pixel)
             else:
                 turn, far = ratio / (l.step[0] * l.sigma[0]), 1 / l.sigma[1]
                 rows = np.array([[-turn, 0, turn, 0], [-away * far, -far, 0, ratio * far]])
                 error = np.array([turn - 1 / l.sigma[0], (away - l.step[1]) * far])
             where = np.array([2 * l.a, 2 * l.a + 1, 2 * l.b, 2 * l.b + 1])
+            if self.metric and l.step is None:
+                block, side = self._leaning(rows, error, weight, turned, away, pixel)
+                places = (2 * where[:, None] + [0, 1]).ravel()
+                real[np.ix_(places, places)] += block
+                real_right[places] -= side
+                continue
             normal[np.ix_(where, where)] += rows.conj().T @ rows
             right[where] -= rows.conj().T @ error
         if not (self.metric or self.steady):
             return normal, right
         # Height and heading are trusted differently, so real and imaginary parts are solved separately.
-        real = np.zeros((4 * n, 4 * n))
-        real[::2, ::2] = real[1::2, 1::2] = normal.real
-        real[1::2, ::2], real[::2, 1::2] = normal.imag, -normal.imag
-        right = np.column_stack([right.real, right.imag]).ravel()
+        real[::2, ::2] += normal.real
+        real[1::2, 1::2] += normal.real
+        real[1::2, ::2] += normal.imag
+        real[::2, 1::2] -= normal.imag
+        right = real_right + np.column_stack([right.real, right.imag]).ravel()
         log, sigma = np.log(self.a), np.array([c.height_sigma, c.heading_sigma]) if self.metric else np.array([c.steady_sigma, np.inf])
         error = np.column_stack([log.real, log.imag])
         # A reading that is far off, such as from a height sensor out of reach, counts less.
@@ -266,6 +272,59 @@ class SlamMap:
         real[at, at] += weights
         right[at] -= weights * error
         return real, right
+
+    def _photo_rows(self, ratio, away, first, second, pixel):
+        # Points of one picture share their errors, so 40 of them don't count as 40 measurements.
+        weight = 1 / (self.config.pixel_sigma * pixel * math.sqrt(len(first) / 6))
+        turned, one = ratio * second, np.ones(len(first))
+        rows = weight * np.column_stack([-(turned + away), -one, turned, ratio * one])
+        return rows, weight * (turned + away - first), weight, turned
+
+    def _leaning(self, rows, error, weight, turned, away, pixel):
+        """A photo link as real numbers, when the camera may lean a little more than believed.
+
+        Ground at c, measured from halfway between the two photos, then seems to move by ((c.o) d + (d.o) c) / height,
+        with d the way flown and o the lean. That looks like turning and climbing. Without allowing for it every link
+        adds the same small false turn, and the whole path bends.
+        """
+        c, middle = self.config, turned + away / 2
+        height = .8 * self.size[0] * pixel     # Good enough here.
+        ways = np.column_stack([(middle.real * away + away.real * middle) * c.lean_sigma / height,
+                                (middle.imag * away + away.imag * middle) * c.lean_sigma / height,
+                                middle * c.warp_sigma, 1j * middle * c.warp_sigma]) * weight
+        flat = lambda z: np.stack([z.real, z.imag], 1).reshape(2 * len(z), *z.shape[1:])
+        full = np.empty((2 * len(rows), 8))
+        full[:, ::2], full[:, 1::2] = flat(rows), flat(1j * rows)
+        ways, error = flat(ways), flat(error)
+        # Take out what those four effects could explain, as far as they are likely.
+        inner = np.linalg.solve(np.eye(4) + ways.T @ ways, ways.T @ np.column_stack([full, error]))
+        rest = np.column_stack([full, error]) - ways @ inner
+        return full.T @ rest[:, :8], full.T @ rest[:, 8]
+
+    def _settle(self, i, found):
+        """The new picture's place, from its match with keyframe i. With a Pixhawk, heading and height have a say too.
+
+        Taken straight from the match, a small false turn would add up until the next solve.
+        """
+        c, base = self.config, (self.a[i], self.b[i])
+        a, b = compose(base, (found.a, found.b))
+        if not self.metric:
+            return a, b
+        keep, pixel = spread(found.inliers), max(self.keyframes[i].pixel, self.pixel_now)
+        sigma = np.array([c.height_sigma if self.height_known else 1e3, c.heading_sigma])
+        for _ in range(4):
+            ratio, away = between(base, (a, b))
+            rows, error, weight, turned = self._photo_rows(ratio, away, found.first[keep], found.second[keep], pixel)
+            block, side = self._leaning(rows, error, weight, turned, away, pixel)
+            block, side, off = block[4:, 4:], side[4:], np.array([np.log(a).real, np.log(a).imag])
+            trust = np.minimum(1, 2 * sigma / np.maximum(abs(off), 1e-9)) / sigma ** 2
+            block[[0, 1], [0, 1]] += trust
+            side[:2] += trust * off
+            u = -np.linalg.solve(block, side)
+            a, b = a * np.exp(np.clip(u[0], -.5, .5) + 1j * u[1]), b + a * complex(u[2], u[3])
+            if abs(u).max() < 1e-5:
+                break
+        return a, b
 
     def _free(self):
         """Which unknowns may change. The first picture of a piece holds everything that isn't measured."""
@@ -431,7 +490,7 @@ class SlamMap:
             found = self._compare(self.keyframes[i], view[2], view[3], self.pixel_now)
             if not found:
                 continue
-            place = compose((self.a[i], self.b[i]), (found.a, found.b))
+            place = self._settle(i, found)
             if guess is None:
                 if found.inliers >= c.sure_inliers:
                     break
@@ -450,6 +509,8 @@ class SlamMap:
             keep = spread(found.inliers)
             i, old = self._add(view, place, [Link(i, n, found.first[keep], found.second[keep])]), i
             loops = self._loops(i, view, [old])
+            if self.metric and not loops:
+                self._solve()         # Shares out small false turns before they add up.
             place, piece, state = (self.a[i], self.b[i]), int(self.piece[i]), "new keyframe"
         return Place(state, complex(place[0]), complex(place[1]), found.inliers, i, piece, loops)
 

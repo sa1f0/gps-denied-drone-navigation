@@ -56,6 +56,8 @@ Those are examples. **Measure your own with a ruler.** In a simulation, leaving 
 
 ## Clocks
 
+![A photo taken between two Pixhawk messages](../images/steps/clocks.gif)
+
 A photo from 12:00:00.000 must be used with the tilt from 12:00:00.000. If the drone tilts at 40° a second and the times are 50 ms apart, the tilt is wrong by 2°, which is 5 cm of false movement at 1.5 m. It comes and goes with every tilt, which looks like jitter.
 
 The Pi and the Pixhawk each have a clock, started at different moments. We line them up like this:
@@ -71,6 +73,8 @@ This is `ClockMap` and `History` in [`flow_inputs.py`](../../localnav/flow_input
 The other way round has the same problem: the position reaches the Pixhawk 50 to 100 ms after the photo was taken. The message carries the photo's time, so EKF3 can apply it to the right moment. [How the Pixhawk learns the delay →](../optical_flow_hold.md#how-the-fc-learns-the-camera-delay)
 
 ## Height
+
+![Distance sensor readings with a gap bridged by air pressure](../images/steps/height.gif)
 
 Height decides the size of everything, so it is worth understanding each source:
 

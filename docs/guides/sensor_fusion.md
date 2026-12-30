@@ -12,6 +12,8 @@ The drone has two ways to know where it is. Each is weak where the other is stro
 
 An **extended Kalman filter** joins them. Flow keeps the position up to date, and every map match pulls it back to the truth.
 
+![Photos flowing through the quick and the slow path](../images/steps/whole.gif)
+
 ```text
 camera ─┬─ optical flow, every photo ─────────────┐
         │                                         ├─ filter ─ position ─ Pixhawk (adds its own IMU)
@@ -33,6 +35,8 @@ The last two are the useful trick. Flow drifts mostly because the height is a li
 It is an *extended* Kalman filter because turning and stretching a movement isn't linear. The filter uses the slope at the current estimate instead.
 
 ## Two steps, over and over
+
+![A growing and shrinking circle of doubt around the drone](../images/steps/fusion.gif)
 
 **1. Predict**, for every photo. Turn and stretch the flow movement by the current corrections, then add it to the position. The filter becomes a little less sure.
 

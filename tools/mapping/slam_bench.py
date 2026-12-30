@@ -153,7 +153,8 @@ def main():
     for e, v, k in product(a.exposure_ms, a.speeds, ("old", "new")):
         r = [x for x in rows if (x["exposure_ms"], x["speed"], x["kind"]) == (e, v, k)]
         mean = lambda key: np.mean([x[key] for x in r if x[key] is not None] or [np.nan])
-        print(f"{e:5g} ms {v:4g} m/s  {k:7s}{100 * mean('lost'):5.1f}%  {mean('pieces'):5.1f}  {mean('typical_m'):.3f} m  {mean('p95_m'):.3f} m{"  warned" * bool(mean('warned') > .5)}")
+        warned = "  warned" if mean("warned") > .5 else ""
+        print(f"{e:5g} ms {v:4g} m/s  {k:7s}{100 * mean('lost'):5.1f}%  {mean('pieces'):5.1f}  {mean('typical_m'):.3f} m  {mean('p95_m'):.3f} m{warned}")
     if a.output:
         a.output.mkdir(parents=True, exist_ok=False)
         (a.output / "result.json").write_text(json.dumps(rows, indent=1))

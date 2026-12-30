@@ -6,6 +6,8 @@ A camera only gives pixels. To say "the drone moved 30 cm north" we need three m
 
 ## One pixel in metres
 
+![A pixel, the lens and the ground as two triangles](../images/steps/camera.gif)
+
 Light travels in straight lines through the lens. So the ground in view and the image are two triangles with the same shape:
 
 ```text
@@ -61,6 +63,8 @@ K turns a direction into a pixel. Its inverse turns a pixel into a direction, ca
 
 ## Tilt
 
+![A leaning drone looks at a different spot](../images/steps/tilt.gif)
+
 A drone tilts to move. A tilted camera looks at a different spot without having moved:
 
 | Tilt at 1.5 m height | The view shifts by |
@@ -74,6 +78,8 @@ A gimbal removes most of the tilt, but then the *gimbal's* angle has to be known
 
 ## Homography: from one photo of flat ground to another
 
+![A photo shifting, turning, shrinking and slanting](../images/steps/homography.gif)
+
 If the ground is flat, a single 3 × 3 matrix moves every pixel of one photo to its place in another photo, whatever the height, tilt and heading. It is called a **homography**. We use it in three places:
 
 - optical flow warps the old photo to look like the new one before comparing
@@ -83,6 +89,8 @@ If the ground is flat, a single 3 × 3 matrix moves every pixel of one photo to 
 It only works for **flat** ground. A chair or a wall breaks the rule, which is why they look smeared on our maps.
 
 ## Real lenses bend lines
+
+![A bent grid being straightened](../images/steps/lens.gif)
 
 A real lens is not perfect. Straight lines near the edges of the picture come out slightly curved. This is **distortion**, and it moves pixels by a few to tens of pixels at the edge.
 

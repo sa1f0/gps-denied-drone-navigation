@@ -16,6 +16,8 @@ Map matching needs a map. Satellite pictures are too coarse at 1 to 3 m height, 
 
 **3. Solve everything together.** Following the photos one by one adds up small errors, so the end of a loop doesn't meet its start. Instead, all photo positions, heights, headings and tilts are adjusted at once until matching points land on the same spot. This is **bundle adjustment**, here for flat ground.
 
+![Photos laid out and pulled together into one map](../images/steps/mapping.gif)
+
 **4. Throw out wrong pairs.** A wrong pair disagrees with all the others once they are solved together. It is removed and the map is solved again.
 
 **5. Draw the map.** Each spot is taken from the photo that looked at it most directly.

@@ -40,7 +40,17 @@ sift = cv2.SIFT_create(nfeatures=4000, contrastThreshold=.015)
 points, words = sift.detectAndCompute(gray, None)
 ```
 
+The same two changes on another photo from our drone:
+
+![More SIFT points after boosting contrast](../images/steps/contrast.gif)
+
+How SIFT finds the points:
+
+![Blurring, subtracting and finding points](../images/steps/sift_points.gif)
+
 ## 2. Describe each point with 128 numbers
+
+![A patch of ground turned into 128 numbers](../images/steps/sift_words.gif)
 
 SIFT places a 4 × 4 grid over each point, turned to match the point's direction. In each square it measures how strongly the brightness changes in 8 directions. That gives 4 × 4 × 8 = 128 numbers, called a **descriptor**.
 
@@ -59,6 +69,8 @@ words = np.sqrt(words / (words.sum(axis=1, keepdims=True) + 1e-12))
 The usual distance between two RootSIFT descriptors is the same as comparing the originals with the Hellinger distance, which suits lists of counts like these.
 
 ## 3. Pair the points up
+
+![Comparing points between two photos](../images/steps/matching.gif)
 
 For each drone point, find the photo point with the closest descriptor. Paving repeats, so many of these pairs are wrong. Two tests remove most of the bad ones:
 
@@ -81,6 +93,10 @@ It works like this:
 Pairs that agree are **inliers**. The rest are **outliers** and are dropped.
 
 ![141 pairs agree on one alignment, 42 do not](../images/sift_ransac/ransac_matches.jpg)
+
+The same thing in motion, on two photos taken half a second apart:
+
+![Matches voting for one alignment](../images/steps/ransac.gif)
 
 ### Why 4 pairs?
 
@@ -109,7 +125,13 @@ H, mask = cv2.findHomography(source, target, cv2.RANSAC, 3., maxIters=5000, conf
 
 ## 5. Decide whether to trust it
 
-RANSAC nearly always returns *something*, even for photos of two different places. A wrong position is worse than none, because the drone would act on it. The live matcher in [`registration.py`](../../localnav/registration.py) says no unless all of these hold:
+RANSAC nearly always returns *something*, even for photos of two different places. A wrong position is worse than none, because the drone would act on it.
+
+![Two matches checked against the same rules](../images/steps/trust.gif)
+
+*The animation uses the three rules of our live SLAM map, which are looser than the ones below.*
+
+ The live matcher in [`registration.py`](../../localnav/registration.py) says no unless all of these hold:
 
 | Check | Limit | What it catches |
 |---|---|---|

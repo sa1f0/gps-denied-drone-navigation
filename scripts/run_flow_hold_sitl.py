@@ -28,6 +28,8 @@ import cv2
 import numpy as np
 
 from localnav.fused_runtime import FusedPipeline, FusedRuntime, map_process, match_photo
+from localnav.geometry import body_to_ned
+from localnav.slam_runtime import SlamPipeline, SlamRuntime, map_photo, save_map, slam_process
 from localnav.flow_hold import HandOver, HoldSettings, VisionLost, drift
 from localnav.flow_pipeline import FlowPipeline, PipelineConfig
 from localnav.flow_runtime import STREAMS as FLOW_STREAMS, FlowRuntime, Recorder, check_vision_parameters
@@ -42,10 +44,12 @@ CASES = {
     "delay100": dict(frame_delay_s=.1),
     "height10": dict(range_scale=1.1),
     "yaw5": dict(camera_yaw_deg=5.),
+    "lean3": dict(camera_lean_deg=3.),     # A crooked mount the program knows nothing about, sideways and forward.
     "loss1s": dict(blank=(20., 21.), grace=3.),
     "gps_jump": dict(gps_jump=(15., 40.)),
     "loss_long": dict(blank=(20., math.inf)),
     "pi_stops": dict(stop_at=20.),
+    "slam_dies": dict(kill_slam=40.),      # Only with --slam: its process is killed in mid-flight.
 }
 ALTITUDE, LEG_M, LIMIT_M = 1.5, 2., .5
 UDP_PORT, RC_PORT = 14558, 15558
@@ -198,7 +202,7 @@ def grounded(link):
     return bool(beat) and not beat["base_mode"] & 128
 
 
-async def fly(name, fault, binary, folder, hold_s, encoders=None, laps=0, own_map=None):
+async def fly(name, fault, binary, folder, hold_s, encoders=None, laps=0, own_map=None, slam=False):
     result = dict(case=name, fault={k: str(v) for k, v in fault.items()}, engine="Gazebo Iris, ArduCopter SITL",
                   phase="start", legs=[], passed=False)
     tasks, armed = [], False
@@ -228,8 +232,14 @@ async def fly(name, fault, binary, folder, hold_s, encoders=None, laps=0, own_ma
             stack.callback(pool.shutdown, wait=False, cancel_futures=True)
             runtime = FusedRuntime(FusedPipeline(config), lambda *photo: pool.submit(match_photo, *photo),
                                    recorder=recorder, clock=clock)
+        elif slam:
+            pool = slam_process(config=config)
+            stack.callback(pool.shutdown, wait=False, cancel_futures=True)
+            runtime = SlamRuntime(SlamPipeline(config), lambda *photo: pool.submit(map_photo, *photo), recorder=recorder, clock=clock)
         else:
             runtime = FlowRuntime(FlowPipeline(config), recorder=recorder, clock=clock)
+        lean = math.radians(fault.get("camera_lean_deg", 0.))
+        runtime.pipeline.mount = body_to_ned(lean, lean, 0.) @ runtime.pipeline.mount
         hand = None
         started = []
 
@@ -312,6 +322,15 @@ async def fly(name, fault, binary, folder, hold_s, encoders=None, laps=0, own_ma
                         await link.system.param.set_param_float("SIM_GPS1_GLTCH_X", degrees)
                         recorder.add("events", dict(t=clock(), event=f"gps_offset_{degrees}"))
                 tasks.append(asyncio.create_task(jump()))
+            if slam and "kill_slam" in fault:
+                async def kill():
+                    await until(lambda: started, 90, "The hold never began")
+                    while clock() < started[0] + fault["kill_slam"]:
+                        await asyncio.sleep(.05)
+                    for child in list(pool._processes.values()):
+                        child.kill()
+                    recorder.add("events", dict(t=clock(), event="slam_killed"))
+                tasks.append(asyncio.create_task(kill()))
             if "stop_at" in fault:
                 while not holding.done() and not (started and clock() >= started[0] + fault["stop_at"]):
                     await asyncio.sleep(.02)
@@ -348,6 +367,11 @@ async def fly(name, fault, binary, folder, hold_s, encoders=None, laps=0, own_ma
                     result["emergency_landed"] = True
                 except Exception as error:
                     result["landing_error"] = str(error)
+            if slam and "kill_slam" not in fault:
+                try:
+                    result["slam_map"] = await asyncio.wait_for(asyncio.wrap_future(pool.submit(save_map, folder)), 30)
+                except Exception as error:
+                    result["slam_map_error"] = repr(error)
             for job in tasks:
                 job.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
@@ -424,7 +448,10 @@ async def main():
     parser.add_argument("--laps", type=int, default=0, help="fly this many 20 m loops on vision instead of a hold")
     parser.add_argument("--map-encoders", type=Path, help="also match a map, with the networks in this folder")
     parser.add_argument("--map", type=Path, help="folder from build_ground_map.py, used instead of a copy of the ground")
+    parser.add_argument("--slam", action="store_true", help="correct flow with a map drawn during the flight")
     args = parser.parse_args()
+    if args.slam and args.map_encoders:
+        parser.error("Use either --slam or --map-encoders")
     if args.map and not args.map_encoders:
         parser.error("--map also needs --map-encoders")
     if sys.platform != "linux" or set(args.cases) - set(CASES):
@@ -442,7 +469,7 @@ async def main():
                 try:
                     result = await fly(case, CASES[case], binary, folder, args.hold_s,
                                        args.map_encoders and args.map_encoders.resolve(), args.laps,
-                                       args.map and args.map.resolve())
+                                       args.map and args.map.resolve(), args.slam)
                 except Exception as error:
                     result = dict(case=case, passed=False, error=f"{type(error).__name__}: {error}")
                 (folder / "result.json").write_text(json.dumps(result, indent=2, default=str))

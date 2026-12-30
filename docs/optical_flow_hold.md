@@ -84,7 +84,10 @@ python3 scripts/run_flow_hold_sitl.py clean --repeat 5
 python3 scripts/run_flow_hold_sitl.py gps_jump delay100 height10 yaw5 loss1s loss_long pi_stops
 python3 scripts/run_flow_hold_sitl.py clean --map-encoders weights/onnx_v2_small   # with map matching
 python3 scripts/run_flow_hold_sitl.py clean yaw5 --laps 2                          # a 40 m route instead of a hold
+python3 scripts/run_flow_hold_sitl.py clean lean3 slam_dies --laps 4 --slam        # 80 m, corrected by SLAM
 ```
+
+![Takeoff on GPS, holding on the camera, landing](images/steps/flight.gif)
 
 The simulated drone takes off on GPS, flies 2 m, compares vision with GPS for 5 s, switches to vision, holds, switches back and lands. Results go to a new `output/flow_hold_<time>/` folder.
 

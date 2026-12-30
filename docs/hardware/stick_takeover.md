@@ -8,6 +8,8 @@ The Pi already hands you the drone when you move a stick. If the Pi crashes or i
 
 While the Pi flies the drone (Guided mode, and the landing after it), moving any stick by 15% switches to **Alt Hold**. In every other mode it does nothing. If the drone was holding on vision, it also puts the position source back on GPS.
 
+![A stick moves and the pilot takes over](../images/steps/takeover.gif)
+
 Your mode switch still works as before, and stays the first thing to reach for.
 
 | Simulated flight | Result |

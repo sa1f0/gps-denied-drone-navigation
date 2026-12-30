@@ -4,6 +4,10 @@ Part of [GPS-denied drone navigation](../../README.md). Read [optical flow](opti
 
 **SLAM** means *simultaneous localisation and mapping*: find out where you are and draw the map at the same time. It sounds impossible, since you need a map to know where you are, and need to know where you are to draw a map. The way out is to do both roughly, then fix both together.
 
+![The map growing photo by photo](../images/steps/slam_map.gif)
+
+*Our live map, drawn from photos of a real flight.*
+
 ## You already have most of it
 
 | Part of SLAM | What it does | In this project |
@@ -14,13 +18,15 @@ Part of [GPS-denied drone navigation](../../README.md). Read [optical flow](opti
 | **Back end** | Moves all photos until everything agrees | Bundle adjustment in the mapper |
 | **Relocalisation** | Finds itself again after getting lost | The network, SIFT and RANSAC |
 
-The [live map](mapping.md#watch-the-map-being-drawn) does all of this on the Pi while the camera moves. [Test results](../results/slam.md). It doesn't steer the drone yet.
+The [live map](mapping.md#watch-the-map-being-drawn) does all of this on the Pi while the camera moves. [Test results](../results/slam.md). In simulation it also corrects the drone's position while flying. On the real drone it doesn't yet.
 
 ## Loop closure, the important part
 
 You walk around a building with your eyes on your feet and count steps. When you are back at the door, your count says you are 2 m away from it. You know you are at the door, so the count is wrong. But where did the error happen? Probably a little everywhere. So you share the 2 m out over the whole walk, and **every** position on the way improves, not only the last one.
 
 ## The back end: a net of springs
+
+![A chain of springs pulling itself straight](../images/steps/springs.gif)
 
 Think of each photo as a ring lying on a table. Each match between two photos is a spring between their rings, with the length the match says. Flow gives springs between neighbours. A loop closure is a spring from the last ring to the first.
 
@@ -79,8 +85,15 @@ A sensible order, from easy to hard:
 
 1. **Finish the hold on optical flow.** Everything else rests on it.
 2. **Map first, then fly on it.** This works in simulation today, and suits an area we can fly over beforehand.
-3. **Close loops during the flight.** The live map already does this with a small pose graph, beside the flow. The next step is to let it correct the drone's position, first in simulation.
-4. **Use a depth camera** for places that aren't flat, with a ready-made system.
+3. **Close loops during the flight.** The live map already does this with a small pose graph, beside the flow. In simulation it now corrects the drone's position too, [with these results](../results/slam.md#correcting-the-drone-in-flight-in-simulation). Next is the real drone.
+4. **Tie it to a satellite map** for flying high. SLAM can't notice that everything is 5% too long. [Why](../results/high_altitude.md).
+5. **Use a depth camera** for places that aren't flat, with a ready-made system.
+
+![SLAM pulling a drifting path back, and wrong answers refused](../images/steps/correction.gif)
+
+When the camera loses its place, it looks through every photo it kept:
+
+![A photo compared with all kept photos](../images/steps/unlost.gif)
 
 Ready-made systems are worth trying on recorded data before writing our own. All need a calibrated camera, and the ones with an IMU need good timing.
 

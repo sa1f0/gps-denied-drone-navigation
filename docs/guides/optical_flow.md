@@ -14,6 +14,8 @@ movement = how far the ground slid in pixels × height ÷ focal length
 
 ## Step by step
 
+![Points followed through a video, and the path that comes out](../images/steps/optical_flow.gif)
+
 This is what [`flow_odometry.py`](../../localnav/flow_odometry.py) does for every photo.
 
 **1. Pick points worth following.** A plain patch looks the same after a small shift, and so does a straight edge if you slide along it. Only a **corner** changes in every direction. We pick up to about 350, separately in 24 parts of the picture, so one bright sheet of paper can't take them all.
@@ -23,6 +25,10 @@ This is what [`flow_odometry.py`](../../localnav/flow_odometry.py) does for ever
 **3. Follow each point.** The **Lucas–Kanade** method takes a 31 × 31 pixel window around each point and asks which small shift makes both photos agree. It uses the slope of the brightness: if the picture gets brighter to the right and this pixel just became brighter, the ground moved left. Many pixels together give the answer for both directions.
 
 That only works for small shifts. So it starts on a tiny copy of the photo, where a large movement is only a pixel or two, and refines the answer on larger copies. This is an **image pyramid**.
+
+![A window sliding to its best fit in the next photo](../images/steps/lucas_kanade.gif)
+
+![A large movement found on a tiny copy first](../images/steps/pyramid.gif)
 
 **4. Follow it back.** Every point is also followed from the new photo to the old one. If it doesn't return to within one pixel of where it began, it is thrown out.
 
@@ -41,6 +47,8 @@ Only neighbours:   1 → 2 → 3 → 4 → 5 → 6     six small errors
 With a keyframe:   1 ─────────────────► 6     one small error
 ```
 
+![Adding up errors against measuring from one kept photo](../images/steps/keyframes.gif)
+
 In a hover the same keyframe stays in use the whole time, so **a hover hardly drifts**. In simulation, 60-second holds stayed within 4 to 16 cm. On a long route new keyframes are needed, and drift grows with distance. Only a map can remove it, which is what [the filter](sensor_fusion.md) is for.
 
 ## What goes wrong
@@ -53,6 +61,10 @@ In a hover the same keyframe stays in use the whole time, so **a hover hardly dr
 | Plain or shiny floor | Too few points | Fly somewhere else, or higher |
 | Own shadow | Points that move with the drone | Time of day. RANSAC helps if the shadow is small |
 | Tilt and photo not from the same moment | Jumps whenever the drone tilts | [Matching the clocks](pixhawk_and_time.md) |
+
+**Leaves blown by the propellers** can be taken out before measuring. This is written and tested on drawn pictures, but still switched off in flight ([results](../results/slam.md#leaves-and-dust-blown-about-by-the-propellers)):
+
+![Moving leaves marked and removed](../images/steps/leaves.gif)
 
 **Blur in numbers.** At 1.5 m and 1280 pixels, one pixel is 1.5 mm. At 0.5 m/s with a 2 ms exposure the ground moves 1 mm, less than a pixel. With 20 ms it moves 10 mm, almost 7 pixels, and fine details are gone. Turning blurs even more, because it moves the picture without moving the drone.
 

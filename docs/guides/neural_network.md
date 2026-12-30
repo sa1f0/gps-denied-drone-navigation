@@ -16,6 +16,12 @@ SIFT compares small details, so checking every part of a large map is slow, and 
 2. The network turns it into **512 numbers**, a kind of fingerprint of the place. They are scaled so that only their direction counts.
 3. Two photos are compared by the angle between their fingerprints (cosine similarity). A smaller angle means more alike.
 
+![A photo passing through the network and being compared with map pieces](../images/steps/network.gif)
+
+*In this example the favourite was wrong, and SIFT and RANSAC picked the right one.*
+
+![Arrows compared by direction](../images/steps/search.gif)
+
 Map fingerprints are worked out before the flight and stored in a **FAISS** index. In flight, only the camera photo has to go through the network.
 
 ## Results
@@ -66,7 +72,11 @@ Version 1 found **67.7% of the buildings it was trained on, but only 8.9% of new
 | Teacher | None | DINOv2, a large general-purpose network, first trained on this task |
 | Best version chosen by | Training loss | 70 buildings held back from training |
 
+![Photos of the same place moving together](../images/steps/training.gif)
+
 **The teacher.** DINOv2 found 97% of the held-back buildings first time, but is far too big for the Pi. So the small network also learns to judge which places look alike in the same way DINOv2 does. This is called knowledge distillation.
+
+![A small network copying what a large one thinks](../images/steps/teacher.gif)
 
 We can't say how much each change helped, because we made them together. We do know size alone isn't the answer: Small beat Medium. The choice of network does matter: HGNetV2-B0, trained in exactly the same way as Small, did clearly better on buildings.
 

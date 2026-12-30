@@ -94,6 +94,16 @@ class SlamTest(unittest.TestCase):
             place = t.update(i / 10, self.look(s), SimpleNamespace(rotation=rotation, height=s[2] if s[2] < 1.3 else None))
         self.assertLess(abs(place.b - 2.45), .15)
 
+    def test_a_lean_the_pixhawk_does_not_know_of_does_not_bend_the_path(self):
+        """A crooked mount makes flying forward look like turning. That must not add up from photo to photo."""
+        lean = math.radians(3)
+        spots = [(-3. + .08 * i, 0., 1.2, 0., lean) for i in range(75)]
+        t, level = self.new(metric=True), np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1.]])
+        places = [t.update(i / 10, self.look(s), SimpleNamespace(rotation=level, height=1.2)) for i, s in enumerate(spots)]
+        self.assertTrue(all(p.known for p in places))
+        self.assertLess(self.errors(places, spots).max(), .15)
+        self.assertLess(max(abs(np.angle(p.a)) for p in places), math.radians(4))
+
     def test_map_jobs_may_run_beside_flow(self):
         spots = ring()
         with ThreadPoolExecutor(1) as pool:
