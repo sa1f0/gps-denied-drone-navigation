@@ -6,7 +6,7 @@ Part of [GPS-denied drone navigation](../../README.md). Read [optical flow](opti
 
 ![The map growing photo by photo](../images/steps/slam_map.gif)
 
-*Our live map, drawn from photos of a real flight.*
+*Our live SLAM on a simulated flight over an aerial photo ([LGL, www.lgl-bw.de](../images/steps/photos/README.md)).*
 
 ## You already have most of it
 

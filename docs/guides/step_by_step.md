@@ -2,7 +2,7 @@
 
 Part of [GPS-denied drone navigation](../../README.md). One short animation for every process, 34 in all.
 
-**Where the pictures come from.** Photos of a gate and a street in Amman are by [Malkawi99, from Wikimedia Commons](../images/steps/photos/README.md), because their details are much easier to see than on our floor tiles. They were not taken by the drone. Photos of the ground are from one flight of our X500 with its Pi camera, on 17 November 2026. The points, matches and votes on all of them are what our own code found. Animations that use a simulated flight, a drawn picture or made-up numbers say so.
+**Where the pictures come from.** Wherever the camera moves, it is a made-up camera flying over an official aerial photo of Heidelberg by [LGL, www.lgl-bw.de](../images/steps/photos/README.md), because roofs, streets and trees are much easier to see than our floor tiles. Photos of a gate in Amman are by [Malkawi99, from Wikimedia Commons](../images/steps/photos/README.md). Neither was taken by our drone. The points, matches, votes and maps on them are what our own code found. Animations that use a drawn picture or made-up numbers say so. For real flights, see the [results](../results/).
 
 [The whole thing](#the-whole-thing) · [From pixels to metres](#from-pixels-to-metres) · [Recognising the ground](#recognising-the-ground) · [Following the movement](#following-the-movement) · [Finding the place on a map](#finding-the-place-on-a-map) · [Making the map](#making-the-map) · [Flying](#flying)
 
@@ -82,11 +82,13 @@ The best match has to be clearly better than the second best. Most points fail t
 
 Wrong matches all disagree with each other. Right ones agree. So the largest group that agrees wins.
 
+Here the matching test was made less strict on purpose, to let wrong matches through. The left picture is the aerial photo itself, slanted, darkened and with noise added.
+
 ### 14. Alignment
 
 ![One photo laid over the other](../images/steps/alignment.gif)
 
-This only fits things on one flat surface, here the sign. For the drone that surface is the ground.
+This only fits things on one flat surface. For the drone that surface is the ground. Real roofs and trees stick out of it, so they never fit quite as well as here.
 
 ### 15. Deciding whether to trust it
 
@@ -114,7 +116,7 @@ The green box follows the method's own steps. The second picture is the first on
 
 This is much faster than SIFT, because a point has hardly moved since the last photo. But every small error stays in the path.
 
-The path uses a fixed height of 1.5 m, because the height sensor didn't work on this flight. So its size is only roughly right.
+The flight is simulated, so the picture is cleaner than a real one: no blur, no shaking and no change of light.
 
 ### 19. Keyframes
 
@@ -134,9 +136,9 @@ Tested on drawn pictures only, and still switched off in flight.
 
 ![A photo passing through the network and being compared with map pieces](../images/steps/network.gif)
 
-Here the network's favourite was **wrong**, and its second choice was right. SIFT and RANSAC noticed: 21 points agreed on the second piece and none on the first. That is why both are needed.
+Here the network's favourite was **wrong**, and its second choice was right. SIFT and RANSAC noticed: 233 points agreed on the second piece and none on the first. That is why both are needed.
 
-The map pieces come from the same flight, so this shows how it works, not how well.
+The photo and the map come from the same aerial picture, so this shows how it works, not how well.
 
 ### 22. Training it
 
@@ -164,13 +166,13 @@ The map pieces come from the same flight, so this shows how it works, not how we
 
 ![Photos laid out and pulled together into one map](../images/steps/mapping.gif)
 
-The photos come from a simulated flight, over a drawn floor.
+The photos come from a simulated flight. The camera leans a little without telling the program, which is why the first try doesn't fit.
 
 ### 27. SLAM: drawing it live
 
 ![The map growing photo by photo](../images/steps/slam_map.gif)
 
-Our live map, drawn from the photos alone. Its far end looks smaller than it should: nothing there had been seen before, so nothing could correct the size.
+Drawn by our live SLAM from the photos of a simulated flight alone.
 
 ### 28. Closing the loop
 
@@ -221,4 +223,4 @@ python tools/figures/make_step_gifs.py --output output/my_steps
 python tools/figures/make_process_gifs.py --output output/my_steps
 ```
 
-Both draw the ones that need no recording. For the rest, give the first your recording's folder, and the second `--session`, `--flight` and `--route`. The photo numbers at the top of [`make_step_gifs.py`](../../tools/figures/make_step_gifs.py) have to fit your recording. The drawing tool is [`anim.py`](../../tools/figures/anim.py). The style is borrowed from [3Blue1Brown](https://www.3blue1brown.com/).
+They use the open photos. Only `flight` needs more: give the second program a simulated flight with `--flight`. To see your own recording instead, give the first its folder, and the second `--session` and `--route`. The photo numbers at the top of [`make_step_gifs.py`](../../tools/figures/make_step_gifs.py) have to fit your recording. The drawing tool is [`anim.py`](../../tools/figures/anim.py). The style is borrowed from [3Blue1Brown](https://www.3blue1brown.com/).

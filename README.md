@@ -30,7 +30,7 @@ SIFT finds small, recognisable details in both photos. RANSAC finds the one alig
 
 ![Matches voting for one alignment](docs/images/steps/ransac.gif)
 
-*Two photos of a gate in Amman, by [Malkawi99, Wikimedia Commons](docs/images/steps/photos/README.md).*
+*The left view is simulated from the aerial photo on the right, by [LGL, www.lgl-bw.de](docs/images/steps/photos/README.md).*
 
 **[SIFT and RANSAC, step by step →](docs/guides/sift_and_ransac.md)** · **[All 34 animations →](docs/guides/step_by_step.md)**
 
@@ -64,7 +64,7 @@ The Pi camera on our X500 can do it too. Left is the map above, right is the sam
 
 ![The map growing photo by photo](docs/images/steps/slam_map.gif)
 
-*Our live map, drawn from photos of a real flight.*
+*Our live SLAM on a simulated flight over an aerial photo ([LGL, www.lgl-bw.de](docs/images/steps/photos/README.md)).*
 
 This is **SLAM**. No map, markers or GPS are needed beforehand. When the drone recognises ground it has seen before, it corrects its position and the map together. It has corrected a drone's position in simulation, not yet on the real one.
 
@@ -191,4 +191,4 @@ This code can arm motors and fly a real drone. Test with the propellers off, kee
 
 ## Licence
 
-[MIT](LICENSE). The animations made from [Wikimedia Commons photos](docs/images/steps/photos/README.md) are CC BY-SA 4.0. Datasets, map images and third-party software keep their own licences.
+[MIT](LICENSE). The photos used in the animations, and the animations made from them, have [their own licences](docs/images/steps/photos/README.md). Datasets, map images and third-party software keep their own licences.

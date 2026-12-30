@@ -1,6 +1,6 @@
 """Draw the second set of animations for docs/guides/step_by_step.md: one for every other process in the project.
 
-Scenes in REAL use open photos, RECORDED needs a recorded flight, FLOWN and ROUTE need simulated ones. The others only explain an idea with made-up numbers.
+Scenes in REAL and ROUTE use open photos unless a recording is given, FLOWN needs a simulated hold. The others only explain an idea with made-up numbers.
 
     python tools/figures/make_process_gifs.py --session SESSION --flight output/flow_hold_.../clean_1 --output docs/images/steps
 """
@@ -19,7 +19,7 @@ import cv2
 import numpy as np
 
 from anim import BLUE, DIM, GREEN, GREY, ORANGE, RED, TEAL, WHITE, YELLOW, Canvas, mix, save, smooth, step
-from make_step_gifs import PAIR, Flight, Gate, Park, credit, grey, sift
+from make_step_gifs import PAIR, SLAM, Above, Flight, Gate, Park, Town, credit, grey, sift
 
 MADE_UP = "made-up numbers"
 
@@ -492,7 +492,7 @@ def altitude():
 # --- from recorded photos -----------------------------------------------------------------------
 
 def homography(flight):
-    photo = flight.photo(PAIR[0])
+    photo = flight.photo(OVER if isinstance(flight, Above) else PAIR[0])
     w, h = 640, 360
     s = .6
     centre = np.array([[1, 0, 400], [0, 1, 222], [0, 0, 1.]])
@@ -500,7 +500,7 @@ def homography(flight):
 
     def draw(c, t):
         c.title("Homography: four ways a flat photo can change")
-        credit(c, 402)
+        credit(c, 402, flight)
         wave = lambda b: math.sin(math.pi * min(1, max(0, (t - b) / 1.9)))
         shift, turn, size, lean = wave(.6), wave(2.7), wave(4.8), wave(6.9)
         a = .5 * turn
@@ -548,7 +548,7 @@ OVER = 2420                  # The flying camera's photo used to explain followi
 
 
 def lucas_kanade(flight):
-    old = grey(flight.photo(OVER if isinstance(flight, Park) else PAIR[0]))
+    old = grey(flight.photo(OVER if isinstance(flight, Above) else PAIR[0]))
     new = cv2.warpAffine(old, np.float32([[1, 0, -8.4], [0, 1, -6.2]]), (640, 360), borderMode=cv2.BORDER_REPLICATE)
     from localnav.flow_odometry import ground_points
     spots = ground_points(old, 200)[:, 0]
@@ -611,7 +611,7 @@ def lucas_kanade(flight):
 
 def pyramid(flight):
     p, move = np.array([198., 223.]), np.array([33., -23.])
-    new = cv2.warpAffine(flight.photo(OVER if isinstance(flight, Park) else PAIR[0]), np.float32([[1, 0, move[0]], [0, 1, move[1]]]), (640, 360), borderMode=cv2.BORDER_REFLECT)
+    new = cv2.warpAffine(flight.photo(OVER if isinstance(flight, Above) else PAIR[0]), np.float32([[1, 0, move[0]], [0, 1, move[1]]]), (640, 360), borderMode=cv2.BORDER_REFLECT)
     q = p + move
     far = float(np.linalg.norm(q - p))
     sizes = [(80, 60), (160, 180), (320, 400)]
@@ -651,10 +651,12 @@ def trust(gate):
     def closer(number):          # The rules want points over a good part of the photo, so the sign has to be large.
         x, y = {PAIR[0]: (100, 150), PAIR[1]: (240, 60)}.get(number, (250, 270))
         return cv2.resize(gate.photo(number, 1280)[2 * y:2 * y + 360, 2 * x - 100:2 * x + 540], (640, 360))
-    now = closer(PAIR[0])
+    if isinstance(gate, Above):
+        now, *others = (cv2.resize(i, (640, 360), interpolation=cv2.INTER_AREA) for i in (*gate.pair(), gate.elsewhere()))
+    else:
+        now, *others = (closer(number) for number in (*PAIR, None))
     tests = []
-    for number in (PAIR[1], None):
-        other = closer(number)
+    for other in others:
         p, q = _matches(now, other)
         H, mask = cv2.findHomography(p, q, cv2.USAC_MAGSAC, 3., maxIters=5000, confidence=.999) if len(p) > 7 else (None, None)
         good = mask.ravel() > 0 if H is not None else np.zeros(len(p), bool)
@@ -664,7 +666,7 @@ def trust(gate):
 
     def draw(c, t):
         c.title("Deciding whether to trust a match")
-        credit(c)
+        credit(c, source=gate)
         for k, (other, p, q, good, hull) in enumerate(tests):
             begin, end = (.2, 5) if k == 0 else (5.2, 99)
             on = step(t, begin, .5) * (1 - step(t, end - .4, .4))
@@ -701,6 +703,11 @@ def _second_pass(flight):
     from localnav.slam_tracker import SlamTracker
     f = 320 / math.tan(math.radians(33))
     t = SlamTracker(np.array([[f, 0, 319.5], [0, f, 179.5], [0, 0, 1.]]), height_m=1.5, steady=True, every_s=.19)
+    if isinstance(flight, Above):
+        numbers = flight.between(*SLAM, every=2)
+        for n in numbers:
+            t.update(flight.seconds(n), flight.photo(n))
+        return t.map, numbers
     times = {n: flight.seconds(n) for n in flight.between(min(flight.rows), max(flight.rows))}
     start = min(times.values())
     numbers = [n for n, s in times.items() if 232 < s - start < 285][::2]
@@ -714,9 +721,14 @@ def mapping(folder):
     from localnav.slam_tracker import SlamTracker
     f = 320 / math.tan(math.radians(33))
     tracker = SlamTracker(np.array([[f, 0, 319.5], [0, f, 179.5], [0, 0, 1.]]), height_m=1.5, steady=True, every_s=.19)
-    route = Flight(Path(folder) / "session")
-    numbers = sorted(route.rows)
-    for n in numbers[len(numbers) // 4:len(numbers) * 3 // 4:2]:
+    if folder:
+        route = Flight(Path(folder) / "session")
+        numbers = sorted(route.rows)
+        numbers = numbers[len(numbers) // 4:len(numbers) * 3 // 4:2]
+    else:
+        route = Town(lanes=True, wobble_deg=1.5)
+        numbers = route.between(*SLAM, every=2)
+    for n in numbers:
         tracker.update(route.seconds(n), route.photo(n))
     m = tracker.map
     here = [int(i) for i in np.flatnonzero(m.piece == np.bincount(m.piece).argmax())]
@@ -762,6 +774,8 @@ def mapping(folder):
         c.box(0, 404, 800, 46, None, fill=(0, 0, 0))
         c.caption(t, [(.2, "Lay each photo onto the one before. Small errors add up."), (4.2, "Red: photos that show the same ground, but don't lie on it yet."),
                       (6, "Move all of them at once until every pair agrees."), (8.4, "The same photos, now one map. (Photos from a simulated flight.)")])
+        if not folder:
+            credit(c, 62, route)
     return draw, 10
 
 
@@ -793,6 +807,8 @@ def unlost(flight):
 
     def draw(c, t):
         c.title("Lost? Compare with every photo kept")
+        if isinstance(flight, Above):
+            credit(c, source=flight)
         c.picture(photo, 30, 60, 200, show=step(t, .2, .5))
         c.box(30, 60, 200, 112.5, RED if t < 7.4 else GREEN, 3, step(t, .4, .4))
         c.text(250, 84, "where am I?" if t < 7.4 else "found", 24, RED if t < 7.4 else GREEN, 1, anchor="lm")
@@ -884,7 +900,6 @@ def flight_sim(folder):
 IDEAS = dict(camera=camera, tilt=tilt, lens=lens, height=height, clocks=clocks, keyframes=keyframes, training=training, teacher=teacher, search=search,
              correction=correction, hold=hold, takeover=takeover, whole=whole, altitude=altitude, leaves=leaves)
 REAL = dict(homography=homography, contrast=contrast, lucas_kanade=lucas_kanade, pyramid=pyramid, trust=trust, unlost=unlost)
-RECORDED = ("unlost",)
 FLOWN = dict(flight=flight_sim)
 ROUTE = dict(mapping=mapping)
 SCENES = [*IDEAS, *REAL, *FLOWN, *ROUTE]
@@ -892,7 +907,7 @@ SCENES = [*IDEAS, *REAL, *FLOWN, *ROUTE]
 
 def make(name, session, flown, route, output, stills, park=False):
     cv2.setNumThreads(1)
-    draw, seconds = IDEAS[name]() if name in IDEAS else REAL[name](Flight(session) if name in RECORDED else Park() if park else Gate()) if name in REAL else FLOWN[name](flown) if name in FLOWN else ROUTE[name](route)
+    draw, seconds = IDEAS[name]() if name in IDEAS else REAL[name](Park() if park else Flight(session) if session else Gate() if name == "contrast" else Town()) if name in REAL else FLOWN[name](flown) if name in FLOWN else ROUTE[name](route)
     if not stills:
         return save(draw, seconds, output / f"{name}.gif", 64 if name == "homography" else 128)
     shots = []
@@ -914,7 +929,7 @@ def main():
     p.add_argument("--park", action="store_true", help="use the Kowloon Park images (keep the results private, see Park)")
     p.add_argument("--jobs", type=int, default=4)
     a = p.parse_args()
-    names = a.only or [n for n in SCENES if (n not in RECORDED or a.session) and (n not in FLOWN or a.flight) and (n not in ROUTE or a.route)]
+    names = a.only or [n for n in SCENES if n not in FLOWN or a.flight]
     a.output.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(a.jobs) as pool:
         jobs = {n: pool.submit(partial(make, n, a.session, a.flight, a.route, a.output, a.stills, a.park)) for n in names}

@@ -57,41 +57,37 @@ class Gate:
         return cv2.resize(cv2.imread(str(self.folder / f"{name}.jpg")), (width, width * 9 // 16), interpolation=cv2.INTER_AREA)
 
 
-class Park:
-    """A drone view and an overhead image of one park, for matching. `photo` also flies a made-up camera over the overhead image.
+class Above:
+    """A made-up camera that flies over one overhead image, looking straight down. It stands in for a recorded flight."""
+    follow = FOLLOW
+    credit, view = "", 640          # `view`: width of its photo in pixels of the overhead image.
 
-    The images are not in the repository. Animations made from them must not be published before their licence is clear.
-    """
-    folder = ROOT / "data/hong_kong/images"
-    credit = "Kowloon Park, Hong Kong"
-    view = 330                  # Width of the flying camera's photo in pixels of the overhead image.
-
-    def __init__(self):
-        self.above = cv2.imread(str(self.folder / "satelite/kowloon park/kowloon park 1.png"))
-        self.side = cv2.imread(str(self.folder / "drone perspective/kowloon park/kowloon park1.png"))
-        if self.above is None or self.side is None:
-            raise SystemExit(f"Needs the pictures in {self.folder}")
-        half = np.array([self.view, self.view * 9 / 16]) / 2 + 4
+    def __init__(self, lanes=False, wobble_deg=0.):
+        self.wobble = math.radians(wobble_deg)
+        half = np.array([self.view, self.view * 9 / 16]) / 2 + 4 + self.view * self.wobble * 1.2
         low, high = half, np.array(self.above.shape[1::-1]) - half
-        # Around the edge of the image, a little past the start, so SLAM sees the first places again.
-        corners = np.array([low, (high[0], low[1]), high, (low[0], high[1]), low, (high[0], low[1])])
-        fine = np.concatenate([np.linspace(a, b, 60, endpoint=False) for a, b in zip(corners, corners[1:])])[:270]
+        if lanes:
+            rows = np.linspace(low[1], high[1], 5)
+            corners = np.array([((low, high)[(k + e) % 2][0], y) for k, y in enumerate(rows) for e in (0, 1)])
+        else:                       # Around the edge, a little past the start, so SLAM sees the first places again.
+            corners = np.array([low, (high[0], low[1]), high, (low[0], high[1]), low, (low[0] * .6 + high[0] * .4, low[1])])
+        fine = np.concatenate([np.linspace(a, b, max(2, int(np.linalg.norm(b - a) / self.view * 60)), endpoint=False) for a, b in zip(corners, corners[1:])])
         kernel = np.hanning(33) / np.hanning(33).sum()
         self.way = np.stack([np.convolve(np.pad(fine[:, k], 16, "edge"), kernel, "valid") for k in (0, 1)], 1)
         steps = np.r_[0, np.cumsum(np.linalg.norm(np.diff(self.way, axis=0), axis=1))]
         self.along = steps / steps[-1]
 
-    def pair(self):
-        """The part both images show, 1000 pixels wide."""
-        cut = lambda image, y: cv2.resize(image, (1000, 1000), interpolation=cv2.INTER_CUBIC)[y:y + 562]
-        return cut(self.side, 110), cut(self.above, 290)
-
     def photo(self, number, width=640):
         x = (number - SLAM[0]) / (SLAM[1] - SLAM[0])
         centre = [np.interp(x, self.along, self.way[:, k]) for k in (0, 1)]
         k = width / self.view
-        m = np.array([[k, 0, width / 2 - k * centre[0]], [0, k, width * 9 / 32 - k * centre[1]]])
-        return cv2.warpAffine(self.above, m, (width, width * 9 // 16), flags=cv2.INTER_CUBIC)
+        m = np.array([[k, 0, width / 2 - k * centre[0]], [0, k, width * 9 / 32 - k * centre[1]], [0, 0, 1.]])
+        if self.wobble:             # The camera leans a little, and nothing tells the program.
+            a, b = self.wobble * math.sin(number / 23), self.wobble * math.sin(number / 31 + 1)
+            f, turn = width / 2 / math.tan(math.radians(33)), cv2.Rodrigues(np.array([a, b, 0.]))[0]
+            lens = np.array([[f, 0, width / 2], [0, f, width * 9 / 32], [0, 0, 1.]])
+            m = lens @ turn @ np.linalg.inv(lens) @ m
+        return cv2.warpPerspective(self.above, m, (width, width * 9 // 16), flags=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC)
 
     def between(self, first, last, every=1):
         return list(range(first, last + 1, every))
@@ -102,6 +98,56 @@ class Park:
     def attitude(self, first, last):
         for i in range(int((first - 1) * 50), int((last + 1) * 50)):
             yield dict(message="ATTITUDE", fields=dict(roll=0., pitch=0., yaw=0., time_boot_ms=i * 20), received_monotonic_ns=i * 20_000_000)
+
+
+class Town(Above):
+    """The old town of Heidelberg, 20 cm per pixel. See docs/images/steps/photos/README.md for source and licence."""
+    credit = "photo: LGL, www.lgl-bw.de"
+    follow = 2726, 2876             # With a turn in it.
+    second, fits = "a simulated drone view", "Now both lie on each other, seen through one another."
+
+    def __init__(self, **options):
+        self.above = cv2.imread(str(ROOT / "docs/images/steps/photos/heidelberg.jpg"))
+        super().__init__(**options)
+
+    def pair(self):
+        """What a leaning, turned drone would see in duller light, and the photo from straight above. 1000 pixels wide."""
+        x, y = 560, 520
+        flat = self.above[y:y + 562, x:x + 1000]
+        corners = np.float32([[70, -60], [1010, 90], [1130, 640], [-130, 520]]) + np.float32([x, y])
+        m = cv2.getPerspectiveTransform(corners, np.float32([[0, 0], [1000, 0], [1000, 562], [0, 562]]))
+        view = cv2.GaussianBlur(cv2.warpPerspective(self.above, m, (1000, 562), flags=cv2.INTER_AREA), (0, 0), 1.2)
+        noise = np.random.default_rng(1).normal(0, 7, view.shape)
+        return np.uint8(np.clip(view * .75 + 22 + noise, 0, 255)), flat
+
+    def elsewhere(self):
+        return cv2.resize(self.above[:438, 1200:1980], (1000, 562), interpolation=cv2.INTER_CUBIC)
+
+
+class Park(Above):
+    """A drone view and an overhead image of one park.
+
+    The images are not in the repository. Animations made from them must not be published before their licence is clear.
+    """
+    folder = ROOT / "data/hong_kong/images"
+    credit, view, second = "Kowloon Park, Hong Kong", 330, "from the drone"
+    fits = "The path meets. Tall trees don't quite: only flat things fit."
+
+    def __init__(self, **options):
+        self.above = cv2.imread(str(self.folder / "satelite/kowloon park/kowloon park 1.png"))
+        self.side = cv2.imread(str(self.folder / "drone perspective/kowloon park/kowloon park1.png"))
+        if self.above is None or self.side is None:
+            raise SystemExit(f"Needs the pictures in {self.folder}")
+        super().__init__(**options)
+
+    def pair(self):
+        """The part both images show, 1000 pixels wide."""
+        cut = lambda image, y: cv2.resize(image, (1000, 1000), interpolation=cv2.INTER_CUBIC)[y:y + 562]
+        return cut(self.side, 110), cut(self.above, 290)
+
+    def elsewhere(self):
+        other = cv2.imread(str(self.folder / "satelite/peak park/peak park 4.png"))
+        return cv2.resize(other, (1000, 1000), interpolation=cv2.INTER_CUBIC)[200:762]
 
 
 def credit(c, y=54, source=None):
@@ -120,7 +166,7 @@ def sift(image, count=700):
 def pairs(flight):
     """Points, best and second-best matches both ways, and what MAGSAC makes of them."""
     a, b = (flight.photo(n) for n in PAIR)
-    if isinstance(flight, Park):        # So different views need more, fainter points.
+    if isinstance(flight, Above):        # So different views need more, fainter points.
         from localnav.field_registration import root_features
         (pa, wa), (pb, wb) = (root_features(i, cv2.SIFT_create(6000, contrastThreshold=.01)) for i in flight.pair())
         a, b = (cv2.resize(i, (640, 360), interpolation=cv2.INTER_AREA) for i in flight.pair())
@@ -321,8 +367,8 @@ def matching(flight):
         c.title("Matching: which point is which?")
         credit(c, 52, flight)
         _two(c, a, b)
-        c.text(204, 74, "from the drone" if isinstance(flight, Park) else "from here", 16, GREY)
-        c.text(596, 74, "straight from above" if isinstance(flight, Park) else "from over there", 16, GREY)
+        c.text(204, 74, flight.second if isinstance(flight, Above) else "from here", 16, GREY)
+        c.text(596, 74, "straight from above" if isinstance(flight, Above) else "from over there", 16, GREY)
         first, all_, weak = step(t, .6, .5) * (1 - step(t, 6.4, .5)), step(t, 6.6, .4), step(t, 9.2, .8)
         for begin, end, i in ((.6, 3.4, star), (3.6, 6.4, unsure)):
             on = step(t, begin, .5) * (1 - step(t, end, .3))
@@ -362,8 +408,15 @@ def _gate_pairs(gate):
     return a, b, xa[use], xb[best[use]]
 
 
+def _careless_pairs(town):
+    """Every point's best match, unless the second is just as good. Repeated roofs and windows then give many wrong ones."""
+    a, b, xa, xb, best, _, ratio, *_ = pairs(town)
+    use = np.random.default_rng(3).permutation(np.flatnonzero(ratio < .96))[:260]
+    return a, b, xa[use], xb[best[use]]
+
+
 def ransac(gate):
-    a, b, p, q = _gate_pairs(gate)
+    a, b, p, q = _careless_pairs(gate) if isinstance(gate, Town) else _gate_pairs(gate)
     H, _ = cv2.findHomography(p, q, cv2.USAC_MAGSAC, 3., maxIters=20000, confidence=.9999)
     right = _agree(p, q, H)
     print("ransac:", len(p), "matches,", int(right.sum()), "agree")
@@ -413,7 +466,7 @@ def ransac(gate):
             c.box(130 + i * 37, 398 - high * on, 26, max(1, high * on), None, fill=colour, show=on)
             c.text(143 + i * 37, 392 - high * on, str(n), 13, WHITE, on)
         c.text(66, 380, "votes", 16, GREY, step(t, 2, .5))
-        c.caption(t, [(.2, f"{len(p)} matches. {'Most are wrong: one tree looks like another.' if isinstance(gate, Park) else 'Some are wrong: leaves and stones look alike.'}"), (1.8, "Pick 4 at random. They fix one way to lay photo on photo."),
+        c.caption(t, [(.2, f"{len(p)} matches. {'Many are wrong: one roof or tree looks like another.' if isinstance(gate, Above) else 'Some are wrong: leaves and stones look alike.'}"), (1.8, "Pick 4 at random. They fix one way to lay photo on photo."),
                       (3.4, "How many others agree with it? Try again, and again."), (end, "Keep the try with the most votes."),
                       (end + 1.6, f"{int(right.sum())} agree. {int((~right).sum())} wrong ones are gone.")])
     return draw, end + 3.6
@@ -422,9 +475,9 @@ def ransac(gate):
 def alignment(flight):
     a, b, p, q = _gate_pairs(flight)
     H, _ = cv2.findHomography(q, p, cv2.USAC_MAGSAC, 3., maxIters=20000, confidence=.9999)
-    k = .56
-    place = np.array([[k, 0, 60], [0, k, 66], [0, 0, 1.]])
-    begin = np.array([[k, 0, 425], [0, k, 66], [0, 0, 1.]])
+    k, y = (.52, 98) if isinstance(flight, Town) else (.56, 66)      # Room for a corner that sticks out.
+    place = np.array([[k, 0, 60], [0, k, y], [0, 0, 1.]])
+    begin = np.array([[k, 0, 425], [0, k, y], [0, 0, 1.]])
     target = place @ H
     box = np.float32([[0, 0], [640, 0], [640, 360], [0, 360]])
     start, goal = (cv2.perspectiveTransform(box[None], m)[0] for m in (begin, target))
@@ -447,14 +500,14 @@ def alignment(flight):
         c.dot(*u, 6, BLUE, step(t, 6.8, .4))
         c.arrow(u, np.asarray(mix(u, v, move)), YELLOW, 4, move, 12)
         c.caption(t, [(.2, "Blue: the first photo. Yellow: the second, from another spot."), (1.6, "The winning vote says how to shift, turn and stretch it."),
-                      (4.4, "The path meets. Tall trees don't quite: only flat things fit." if isinstance(flight, Park) else "The sign meets exactly. The trees don't: only flat things fit."), (6.8, "Now the shift is known in pixels. For a drone, the height turns it into metres.")])
+                      (4.4, flight.fits if isinstance(flight, Above) else "The sign meets exactly. The trees don't: only flat things fit."), (6.8, "Now the shift is known in pixels. For a drone, the height turns it into metres.")])
     return draw, 10
 
 
 def optical_flow(flight):
     from localnav.flow_odometry import FlowOdometry, ground_points
     from localnav.flow_pipeline import FlowPipeline, PipelineConfig
-    numbers, made_up = flight.between(*FOLLOW), isinstance(flight, Park)
+    numbers, made_up = flight.between(*getattr(flight, "follow", FOLLOW)), isinstance(flight, Above)
     frames = [flight.photo(n) for n in numbers]
     greys = [grey(f) for f in frames]
     # The points shown are followed by the same method as in flight: Lucas-Kanade, checked forwards and backwards.
@@ -554,8 +607,9 @@ def slam_map(flight):
         wide, high = high, wide
     zoom = min(760 / wide, 330 / high)
     mid = complex((corners.real.max() + corners.real.min()) / 2, (corners.imag.max() + corners.imag.min()) / 2)
-    basis = np.array([[zoom, 0, 400 - mid.real * zoom], [0, zoom, 224 - mid.imag * zoom], [0, 0, 1.]]) if turned else \
-        np.array([[0, zoom, 400 - mid.imag * zoom], [-zoom, 0, 224 + mid.real * zoom], [0, 0, 1.]])
+    across = 270 if isinstance(flight, Above) else 400       # The text goes beside it.
+    basis = np.array([[zoom, 0, across - mid.real * zoom], [0, zoom, 224 - mid.imag * zoom], [0, 0, 1.]]) if turned else \
+        np.array([[0, zoom, across - mid.imag * zoom], [-zoom, 0, 224 + mid.real * zoom], [0, 0, 1.]])
     photos = [cv2.imdecode(np.frombuffer(k.jpeg, np.uint8), 1) for k in m.keyframes]
     spot = lambda z: tuple((basis @ [z.real, z.imag, 1])[:2])
     seconds = 13.5
@@ -587,7 +641,7 @@ def slam_map(flight):
         c.title("SLAM: draw the map while using it")
         c.text(786, 60, f"{len(a)} photos kept, {len(links)} places recognised", 15, WHITE, anchor="rm")
         c.box(0, 404, WIDTH, 46, None, fill=(0, 0, 0))
-        if isinstance(flight, Park):
+        if isinstance(flight, Above):
             credit(c, 76, flight)
             return c.caption(t, [(.2, "Simulated flight over an image. Yellow frame: what the camera sees."), (3.4, "Each new view is added to the map."),
                                  (6.4, "The blue path and the map come from the same photos."), (10, "Back at the start: it knows this place, and corrects the map.")])
@@ -689,12 +743,16 @@ def network(flight, encoders=ROOT / "weights/onnx_v2_small_ground"):
     import onnx
     import onnxruntime
     from localnav.retrieval import Encoder, preprocess
+    if isinstance(flight, Town):        # A map without a hole in the middle.
+        flight = Town(lanes=True)
     query = flight.photo(PAIR[0])
+    if isinstance(flight, Above):       # Turned and in duller light, so it isn't simply a copy of the map.
+        query = np.uint8(cv2.rotate(query, cv2.ROTATE_180) * .75 + 22)
     tracker, _ = slam_data(flight)
     drawn, scale, _ = tracker.map.picture((1500, 1500), place=None)
     # Pieces of the drone's own map about as large as one photo, cut only where the map is complete.
     size = int(1.35 / scale)
-    whole = drawn.min(2) > 34
+    whole = (drawn != 32).any(2)         # Where nothing was drawn it is this grey.
     spots = [(y, x) for y in range(0, drawn.shape[0] - size, size // 2) for x in range(0, drawn.shape[1] - size, size // 2)
              if whole[y:y + size, x:x + size].mean() > .97]
     tiles = [drawn[y:y + size, x:x + size] for y, x in spots]
@@ -739,6 +797,8 @@ def network(flight, encoders=ROOT / "weights/onnx_v2_small_ground"):
     def draw(c, t):
         c.title("The neural network: a photo becomes a point in space")
         away = step(t, 6.4, .8)
+        if isinstance(flight, Above):
+            credit(c, 54, flight)
         c.picture(query, 20, 66, 190, show=step(t, .2, .5))
         for i, sheet in enumerate(sheets):
             edge = (118, 96, 78, 62)[i]
@@ -769,15 +829,13 @@ def network(flight, encoders=ROOT / "weights/onnx_v2_small_ground"):
 SCENES = dict(pixels=pixels, sift_points=sift_points, sift_words=sift_words, matching=matching, ransac=ransac, alignment=alignment,
               optical_flow=optical_flow, network=network, slam_map=slam_map, springs=springs, fusion=fusion)
 
-OPEN = ("pixels", "sift_points", "sift_words", "matching", "ransac", "alignment")     # Need no recording.
-
-PARK = ("matching", "ransac", "alignment", "optical_flow", "slam_map")
+PARK = ("matching", "ransac", "alignment", "optical_flow", "slam_map", "network")     # Scenes about a moving camera.
 
 
 def make(job):
     name, session, output, still, park = job
     cv2.setNumThreads(1)
-    draw, seconds = SCENES[name](Park() if park else Gate() if name in OPEN else Flight(session))
+    draw, seconds = SCENES[name](Park() if park else Flight(session) if session else Town() if name in PARK else Gate())
     if still:
         from anim import Canvas
         shots = []
@@ -794,14 +852,14 @@ def make(job):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("session", type=Path, nargs="?", help="a recorded flight, for the scenes with movement")
+    p.add_argument("session", type=Path, nargs="?", help="a recorded flight, instead of the open photos")
     p.add_argument("--output", type=Path, default=Path("docs/images/steps"))
     p.add_argument("--only", nargs="+", choices=SCENES)
     p.add_argument("--stills", action="store_true", help="save six moments of each scene as one PNG, for checking")
     p.add_argument("--park", action="store_true", help="use the Kowloon Park images (keep the results private, see Park)")
     p.add_argument("--jobs", type=int, default=4)
     a = p.parse_args()
-    a.only = a.only or (list(PARK) if a.park else list(SCENES) if a.session else list(OPEN))
+    a.only = a.only or (list(PARK) if a.park else list(SCENES))
     a.output.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(a.jobs) as pool:
         for job in [pool.submit(make, (name, a.session, a.output, a.stills, a.park)) for name in a.only]:

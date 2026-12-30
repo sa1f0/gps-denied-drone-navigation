@@ -94,11 +94,11 @@ Pairs that agree are **inliers**. The rest are **outliers** and are dropped.
 
 ![141 pairs agree on one alignment, 42 do not](../images/sift_ransac/ransac_matches.jpg)
 
-The same thing in motion, on two photos taken half a second apart:
+The same thing in motion. The left view is made from the right one: slanted, darkened and with noise added. The matching test was made less strict, so that many wrong pairs get through:
 
 ![Matches voting for one alignment](../images/steps/ransac.gif)
 
-*Photos: [Malkawi99, Wikimedia Commons](../images/steps/photos/README.md), CC BY-SA 4.0 and CC BY 3.0.*
+*Photo: [LGL, www.lgl-bw.de](../images/steps/photos/README.md), dl-de/by-2-0, changed.*
 
 ### Why 4 pairs?
 
