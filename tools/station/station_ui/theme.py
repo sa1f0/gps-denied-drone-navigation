@@ -56,6 +56,9 @@ QPushButton#primary:hover {{ background: #2670b8; }}
 QPushButton#primary:disabled {{ background: {PANEL}; border-color: {LINE}; color: {FAINT}; }}
 QPushButton#land {{ background: #a92f33; border-color: {BAD}; font-size: 17px; font-weight: 700; padding: 12px 26px; }}
 QPushButton#land:hover {{ background: #c4383c; }}
+QPushButton#mode {{ background: transparent; border-color: transparent; text-align: left; padding: 6px 10px; }}
+QPushButton#mode:hover {{ background: {RAISED}; }}
+QPushButton#mode:checked {{ background: {ACCENT_DARK}; border-color: {ACCENT}; }}
 QPushButton#rail {{ background: transparent; border: none; border-radius: 9px; padding: 0; color: {MUTED}; }}
 QPushButton#rail:hover {{ background: {RAISED}; }}
 QPushButton#rail:checked {{ background: {RAISED}; color: {TEXT}; }}

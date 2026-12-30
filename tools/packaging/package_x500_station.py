@@ -13,12 +13,13 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 ROOT = Path(__file__).resolve().parents[2]
 BUILD = ROOT / "output/x500_station_build"
 NAME = "X500 Station"
+PAGES = "https://github.com/sa1f0/gps-denied-drone-navigation/blob/main/docs"
 PI = ("localnav/__init__.py", "localnav/mavlink.py", "localnav/x500_preflight.py", "localnav/x500_guided.py",
       "localnav/guided_camera.py", "localnav/companion.py", "localnav/dataset.py", "localnav/live_camera.py",
       "localnav/geometry.py", "localnav/field_replay.py", "localnav/field_registration.py", "localnav/feature_matching.py",
       "localnav/retrieval.py", "localnav/tiling.py", "localnav/flow_odometry.py", "localnav/flow_inputs.py",
       "localnav/flow_pipeline.py", "localnav/flow_runtime.py", "localnav/flow_hold.py", "localnav/flow_mission.py",
-      "localnav/flow_station.py", "tools/station/flow_station_agent.py")
+      "localnav/flow_station.py", "localnav/flight_modes.py", "tools/station/flow_station_agent.py")
 
 
 def payload():
@@ -53,13 +54,17 @@ def main():
     if args.payload_only:
         return print(package)
     subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--windowed", "--onedir", "--name", NAME,
-        "--icon", str(icon()), "--paths", str(ROOT / "tools/station"), "--add-data", f"{package};.",
+        "--icon", str(icon()), "--paths", str(ROOT / "tools/station"), "--paths", str(ROOT), "--add-data", f"{package};.",
         "--add-data", f"{BUILD / 'station.ico'};.", "--exclude-module", "matplotlib", "--exclude-module", "tkinter",
         "--specpath", str(BUILD), "--distpath", str(BUILD / "dist"), "--workpath", str(BUILD / "work"),
         str(ROOT / "tools/station/x500_station.py")], check=True, cwd=ROOT)
     target = BUILD / "dist" / NAME
-    shutil.copyfile(ROOT / "docs/hardware/x500_station.md", target / "GUIDE.md")
+    guide = (ROOT / "docs/hardware/x500_station.md").read_text(encoding="utf-8")
+    (target / "GUIDE.md").write_text(guide.replace("](../images/", f"]({PAGES}/images/".replace("/blob/", "/raw/")).replace("](../", f"]({PAGES}/")
+                                    .replace("](tag_tiles.md)", f"]({PAGES}/hardware/tag_tiles.md)"), encoding="utf-8")
     print(target / f"{NAME}.exe")
+    laptop = BUILD / f"{NAME} for laptop"
+    print(shutil.make_archive(str(laptop), "zip", BUILD / "dist", NAME))
 
 
 if __name__ == "__main__":

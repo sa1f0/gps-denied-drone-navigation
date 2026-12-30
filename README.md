@@ -97,7 +97,7 @@ The new networks, the improved matchers and the filter now run on the Pi, but ha
 - Raspberry Pi 5 with Camera Module 3, facing down
 - Downward rangefinder for height
 
-The project also has its own desktop app for watching the camera, telemetry and flight modes:
+The project also has its own desktop app for the camera, telemetry, flight modes and missions. [Walkthrough with pictures](docs/hardware/x500_station.md).
 
 ![The X500 Station app](docs/images/station_hold.png)
 

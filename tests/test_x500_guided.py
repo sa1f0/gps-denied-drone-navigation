@@ -174,6 +174,68 @@ class PilotTakeoverTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(self.pilot.requested)
         self.assertEqual(self.vehicle.commands, [])
 
+    async def moves(self, **channels):
+        """Rest for a moment, move the given channels, and return which sticks were noticed."""
+        async def leg():
+            for step in range(9):
+                if step == 3:
+                    self.radio.update(channels)
+                await asyncio.sleep(.03)
+                self.radio["time_boot_ms"] += 30
+
+        async def handoff(intent):
+            raise guided.MissionStopped(",".join(intent["axes"]))
+        self.pilot.handoff = handoff
+        self.pilot.throttle_rest = -.04
+        self.radio.update(chan1_raw=1500, chan2_raw=1500, chan3_raw=1480, chan4_raw=1510)
+        self.pilot.calibration = {"roll": (4, 1020, 1510, 2000), "pitch": (2, 1000, 1500, 1880),
+                                  "yaw": (1, 1000, 1500, 2000), "throttle": (3, 1000, 1500, 2000)}
+        try:
+            await self.pilot.supervise(leg())
+        except guided.MissionStopped as error:
+            return str(error)
+        return None
+
+    async def test_any_stick_takes_over_and_resting_sticks_do_not(self):
+        self.assertIsNone(await self.moves(chan1_raw=1540, chan3_raw=1510, chan4_raw=1480))
+        self.assertEqual(await self.moves(chan4_raw=1420), "roll")
+        self.assertEqual(await self.moves(chan2_raw=1580), "pitch")
+        self.assertEqual(await self.moves(chan1_raw=1600), "yaw")
+        self.assertEqual(await self.moves(chan3_raw=1390), "throttle")
+
+    async def test_during_our_landing_sticks_count_until_touchdown(self):
+        self.vehicle.mode = guided.LAND
+        read, state = self.vehicle.fresh, {"landed_state": 4}
+        self.vehicle.fresh = lambda name, age: state if name == "EXTENDED_SYS_STATE" else read(name, age)
+        self.assertIsNone(await self.moves(chan2_raw=1700))      # Someone else chose LAND: leave it alone.
+        self.pilot.landing = True
+        self.assertEqual(await self.moves(chan2_raw=1700), "pitch")
+        self.assertIsNone(await self.moves(chan3_raw=1000))      # Lowering the throttle while landing is normal.
+        self.assertEqual(await self.moves(chan3_raw=1700), "throttle")
+        state["landed_state"] = 1
+        self.assertIsNone(await self.moves(chan2_raw=1700))
+
+    async def test_raising_the_throttle_at_takeoff_is_not_a_takeover(self):
+        notice = lambda value, stamp, landing=False: self.pilot.moved({"throttle": value}, landing, stamp)
+        for step in range(40):                                    # Down, slowly up, a pause just below the middle.
+            self.assertEqual(notice(min(-.15, -1 + .05 * step), step * 50), {})
+        self.assertAlmostEqual(self.pilot.throttle_rest, -.15)
+        self.assertEqual(notice(.02, 3000), {})                   # Settling into the middle.
+        self.assertEqual(notice(-.5, 3050), {"throttle": -.35})
+        self.assertEqual(notice(-.5, 3050, landing=True), {})
+
+    async def test_launch_needs_centred_sticks(self):
+        self.pilot.calibration["throttle"] = (3, 1000, 1500, 2000)
+        self.radio["chan3_raw"] = 1500
+        with self.assertRaisesRegex(guided.MissionStopped, "throttle"):
+            self.pilot.require_neutral()
+        self.pilot.require_neutral(armed=True)       # Already being raised to the middle.
+        self.radio["chan3_raw"] = 1000
+        self.pilot.require_neutral()
+        self.radio["chan2_raw"] = 1600
+        with self.assertRaisesRegex(guided.MissionStopped, "Let go"):
+            self.pilot.require_neutral()
+
     async def test_existing_rtl_is_left_under_flight_controller_control(self):
         self.vehicle.mode = 6
         with self.assertRaisesRegex(guided.MissionStopped, "transmitter"):

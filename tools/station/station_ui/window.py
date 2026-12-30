@@ -1,4 +1,4 @@
-"""The main window and its four pages."""
+"""The main window and its pages."""
 import base64
 from datetime import datetime
 import json
@@ -13,7 +13,10 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBo
                                QInputDialog, QLineEdit, QListWidget, QMainWindow, QMessageBox, QPlainTextEdit, QScrollArea, QSlider,
                                QStackedWidget, QVBoxLayout, QWidget)
 
+from localnav import flight_modes
+
 from . import logic
+from .modes import ModesPage
 from .theme import BAD, FAINT, GOOD, WARN
 from .widgets import (Attitude, CheckRow, Histogram, Indicator, Meter, PathView, RailButton, Reading, SlideToLaunch, Video, button,
                       card, label)
@@ -121,7 +124,7 @@ class Window(QMainWindow):
         side = QVBoxLayout(rail)
         side.setContentsMargins(6, 12, 6, 12)
         self.pages, self.group = QStackedWidget(), QButtonGroup(self)
-        for index, (icon, text, page) in enumerate((("fly", "Fly", self.build_fly()), ("camera", "Camera", self.build_camera()),
+        for index, (icon, text, page) in enumerate((("fly", "Fly", self.build_fly()), ("mode", "Modes", self.build_modes()), ("camera", "Camera", self.build_camera()),
                                                     ("logs", "Logs", self.build_logs()), ("setup", "Setup", self.build_setup()))):
             tab = RailButton(icon, text)
             tab.setChecked(index == 0)
@@ -139,8 +142,13 @@ class Window(QMainWindow):
 
     def show_page(self, index):
         self.pages.setCurrentIndex(index)
-        if index == 2 and self.connected and not self.state.get("mission"):
+        if self.pages.currentWidget() is self.logs_page and self.connected and not self.state.get("mission"):
             self.backend.list_sessions()
+
+    def build_modes(self):
+        self.modes = ModesPage(lambda action, **fields: self.backend.send(action, **fields),
+                               None if self.backend.demo else self.state_dir / "my_mode_defaults.json")
+        return self.modes
 
     def build_bar(self):
         bar = QWidget(objectName="bar")
@@ -249,8 +257,10 @@ class Window(QMainWindow):
             inner.addWidget(self.check_rows[name])
         inner.addStretch()
         self.mode_box = QComboBox()
-        self.mode_box.addItems(["GUIDED", "LOITER", "ALTHOLD", "STABILIZE"])
-        self.mode_button = button("Set mode", lambda: self.backend.send("mode", name=self.mode_box.currentText()),
+        for mode in sorted(flight_modes.MODES.values(), key=lambda m: m.name != "GUIDED"):
+            self.mode_box.addItem(mode.title, mode.name)
+            self.mode_box.setItemData(self.mode_box.count() - 1, mode.text, Qt.ItemDataRole.ToolTipRole)
+        self.mode_button = button("Set mode", lambda: self.backend.send("mode", name=self.mode_box.currentData()),
                                   tip="Only while disarmed. In the air, use the transmitter.")
         inner.addLayout(row(self.mode_box, self.mode_button, stretch=0))
         self.side_stack.addWidget(panel)
@@ -360,7 +370,7 @@ class Window(QMainWindow):
         return page
 
     def build_logs(self):
-        page = QWidget()
+        page = self.logs_page = QWidget()
         layout = QHBoxLayout(page)
         layout.setContentsMargins(14, 14, 14, 14)
         layout.setSpacing(12)
@@ -583,6 +593,7 @@ class Window(QMainWindow):
         self.telemetry, self.telemetry_at, self.state, self.token = {}, None, {}, None
         self.connect_button.setEnabled(True)
         self.connect_button.setText("Connect")
+        self.modes.forget()
         self.device_box.clear()
         for video in (self.video, self.tune_video):
             video.clear()
@@ -615,6 +626,8 @@ class Window(QMainWindow):
             self.show_frame(event)
         elif kind == "state":
             self.state = event
+            if not event.get("fc"):
+                self.modes.forget()
             if event.get("camera_settings") is None:
                 for video in (self.video, self.tune_video):
                     video.clear()
@@ -634,7 +647,7 @@ class Window(QMainWindow):
                 self.path.hold = self.path.fc[-1] if self.path.fc else None
         elif kind == "confirm":
             self.token, self.confirm_until = event["token"], time.monotonic() + event["seconds"]
-            self.phase_words.setText(logic.plan_words(event["plan"]) + ". Launch only if the area is clear and the pilot is holding the transmitter.")
+            self.phase_words.setText(logic.plan_words(event["plan"]) + ". Launch only if the area is clear and the pilot is holding the transmitter with the throttle stick all the way down.")
             self.slide.reset()
         elif kind == "focus":
             self.auto_button.setEnabled(True)
@@ -656,9 +669,19 @@ class Window(QMainWindow):
         elif kind == "error":
             self.log(f"Problem: {event['text']}")
             self.notify(event["text"])
+            if event.get("action") in ("mode_settings", "save_mode_settings"):
+                self.modes.failed()
             if event.get("action") == "autofocus":
                 self.auto_button.setEnabled(True)
                 self.auto_button.setText("Focus once and lock")
+        elif kind == "mode_settings":
+            self.modes.set_values(event["values"])
+        elif kind == "mode_saved":
+            for name, value in event["saved"].items():
+                self.log(f"Pixhawk setting {name}: {event['before'][name]:g} → {value:g}")
+            self.log(f"The old values are on the Pi in output/pixhawk_settings/{event['backup']}")
+            if not event.get("failure"):
+                self.notify(f"Saved to the Pixhawk: {len(event['saved'])} setting{'s' * (len(event['saved']) != 1)}")
         elif kind == "log":
             self.log(event["text"])
         if kind not in ("frame", "log"):
@@ -743,13 +766,16 @@ class Window(QMainWindow):
             elif phase == "preflight":
                 self.phase_words.setText("Keep the drone still. This takes at least 5 seconds.")
             elif flying:
-                self.phase_words.setText("The pilot can take over with the sticks at any time.")
+                self.phase_words.setText("Raise the throttle stick to the middle now." if phase in ("takeoff", "waiting for the throttle stick")
+                                         else "Move any stick to take over in Alt Hold.")
         elif not self.connected:
             self.path.reset()
 
         idle = self.connected and not self.state.get("mission")
         self.prepare_button.setEnabled(idle and all(ok for _, ok, _ in rows))
         self.mode_button.setEnabled(idle and live and not flying)
+        self.modes.update_state(live and self.connected, flying, bool(self.state.get("mission")), shown.get("switch"),
+                                self.pages.currentWidget() is self.modes)
         for control in (self.camera_button, self.rescan, self.device_box):
             control.setEnabled(idle)
         camera = bool(self.state.get("camera"))

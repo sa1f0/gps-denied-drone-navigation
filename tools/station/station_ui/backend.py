@@ -12,6 +12,7 @@ import cv2
 import numpy as np
 from PySide6.QtCore import QObject, QTimer, Signal
 
+from localnav import flight_modes
 from x500_gcs_transport import StationLink
 
 
@@ -92,6 +93,13 @@ class Backend(QObject):
         self._background(lambda: str(self.link.download(kind, name, Path(folder), note)), self.copied)
 
 
+# Example settings for the demo, not read from any drone.
+DEMO_SETTINGS = dict(ATC_ANGLE_MAX=30, PILOT_SPD_UP=2.5, PILOT_SPD_DN=0, PILOT_Y_RATE=202.5, LOIT_SPEED_MS=12.5, LOIT_BRK_ACC_M=2.5,
+    LOIT_BRK_DELAY=1, PHLD_BRK_ANGLE=30, WP_SPD=10, WP_SPD_UP=2.5, WP_SPD_DN=1.5, RTL_ALT_M=15, RTL_SPEED_MS=0, RTL_LOIT_TIME=5000,
+    SRTL_ACCURACY=2, LAND_SPD_MS=.5, LAND_ALT_LOW_M=10, CIRCLE_RADIUS_M=10, CIRCLE_RATE=20, FLTMODE1=0, FLTMODE2=0, FLTMODE3=0,
+    FLTMODE4=2, FLTMODE5=0, FLTMODE6=5, FLTMODE_CH=5, RC7_OPTION=31, RC8_OPTION=4)
+
+
 class DemoBackend(QObject):
     """No Pi, camera or drone. Every value here is invented so the app can be explored."""
     event = Signal(dict)
@@ -114,6 +122,7 @@ class DemoBackend(QObject):
         self.ground = np.clip(ground, 0, 255).astype(np.uint8)
         self.settings, self.camera, self.fc, self.vision, self.mode = dict(lens_position=.67), False, False, False, "ALTHOLD"
         self.plan = self.token = None
+        self.values = {n: DEMO_SETTINGS.get(n, 0.) for n in flight_modes.READ}
         self.phase, self.since, self.height, self.north, self.east, self.wander = None, 0., .2, 0., 0., (0., 0.)
         self.recording, self.sequence, self.timer = None, 0, QTimer(self)
         self.timer.timeout.connect(self.tick)
@@ -144,6 +153,13 @@ class DemoBackend(QObject):
             self.fc = bool(f.get("device"))
         elif action == "mode":
             self.mode = f["name"]
+        elif action == "mode_settings":
+            self.event.emit(dict(kind="mode_settings", values=dict(self.values)))
+        elif action == "save_mode_settings":
+            before = {n: self.values[n] for n in f["changes"]}
+            self.values.update(f["changes"])
+            self.event.emit(dict(kind="mode_settings", values=dict(self.values)))
+            self.event.emit(dict(kind="mode_saved", saved=f["changes"], before=before, failure=None, backup="demo.json"))
         elif action == "vision":
             self.vision, self.recording = f["on"], time.monotonic() if f["on"] and f.get("record") else None
         elif action == "prepare":
@@ -207,7 +223,7 @@ class DemoBackend(QObject):
                       recording_s=round(now - self.recording) if self.recording else None)
         if self.fc:
             values.update(heartbeat_age_s=.3, mode=self.mode, armed=flying or self.phase in ("takeoff", "landing"), gps_fix=3, sats=16,
-                hdop=.8, ekf_ok=True, prearm=True, home=True, rc_ok=True, altitude=round(self.height - .2, 2), range=round(self.height, 2),
+                hdop=.8, ekf_ok=True, prearm=True, home=True, rc_ok=True, switch=4, altitude=round(self.height - .2, 2), range=round(self.height, 2),
                 speed=.45 if self.phase in ("leg 1", "leg 2") else .02, climb=.7 if self.phase == "takeoff" else 0., north=north, east=east,
                 roll=1.6 * math.sin(now), pitch=1.2 * math.sin(now * .8) - (3 if self.phase == "leg 1" else 0), yaw=(34 + math.sin(now * .3)) % 360,
                 battery_v=16.1, battery_pct=78)

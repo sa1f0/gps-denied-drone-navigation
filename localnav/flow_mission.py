@@ -20,6 +20,7 @@ PATTERNS = ("hover", "line", "square", "flow_hold")
 SAFETY = ("AHRS_EKF_TYPE", "EK3_ENABLE", "EK3_SRC1_POSXY", "GPS_HDOP_GOOD", "ARMING_SKIPCHK", "FS_THR_ENABLE",
           "GUID_OPTIONS", "FS_EKF_ACTION")
 MIN_IMAGE_HZ = 10.
+THROTTLE_WAIT_S = 15.
 
 
 @dataclass(frozen=True)
@@ -108,11 +109,27 @@ class FlowMission:
         preflight(self.link, parameters, self.pilot)
         return parameters
 
+    async def wait_for_throttle(self):
+        """Hover until the throttle stick is in the middle, so a takeover can't drop the drone. Otherwise land."""
+        if not self.pilot or self.pilot.throttle_rest is not None:
+            return
+        self.phase("waiting for the throttle stick")
+        end = time.monotonic() + THROTTLE_WAIT_S
+        while self.pilot.throttle_rest is None:
+            if time.monotonic() > end:
+                self.result["hold_problem"] = "The throttle stick was not in the middle, so the drone landed."
+                print(self.result["hold_problem"], flush=True)
+                self.land_now()
+                await asyncio.Event().wait()     # The landing cancels this.
+            self.flight.sample("hover")
+            await asyncio.sleep(.2)
+
     async def outbound(self, writer, parameters):
         plan = self.plan
         self.flight = Flight(self.link, parameters, writer, self.result, pilot=self.pilot)
         self.phase("takeoff")
         yaw, down = await self.flight.arm_and_takeoff(plan.height_m, self.baseline)
+        await self.wait_for_throttle()
         if plan.pattern == "hover":
             self.phase("hover on GPS")
             end = time.monotonic() + plan.hold_s

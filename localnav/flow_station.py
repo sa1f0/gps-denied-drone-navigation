@@ -20,6 +20,7 @@ import time
 import cv2
 import numpy as np
 
+from . import flight_modes
 from .flow_mission import FlowMission, Plan
 from .flow_pipeline import FlowPipeline, PipelineConfig
 from .flow_runtime import SILENCE_S, STREAMS as FLOW_STREAMS, FlowRuntime, Output, Recorder
@@ -28,7 +29,6 @@ from .mavlink import Link
 from .x500_guided import STREAMS as FLIGHT_STREAMS
 from .x500_preflight import MODES, RC_RECEIVER_BIT, observe, read_parameters, sensor_health, snapshot
 
-GROUND_MODES = {"GUIDED": 4, "LOITER": 5, "ALTHOLD": 2, "STABILIZE": 0, "LAND": 9}
 CONFIRM_S = 60.
 URGENT = {"land", "cancel", "go"}   # These never wait behind a slower request.
 CONFIG_KEYS = ("hfov_deg", "camera_yaw_deg", "max_range_m", "camera_frd", "range_frd")
@@ -100,6 +100,7 @@ class Station:
         self.phase, self.token, self.answer = None, None, None
         self.vision_config, self.preview_busy, self.preview_at = PipelineConfig(), False, 0.
         self.recording_since, self.last_vision = None, None
+        self.parameters = self.mode_values = None
 
     # Laptop messages -------------------------------------------------------------------
 
@@ -167,6 +168,7 @@ class Station:
             self.quiet_task = None
         if self.link:
             link, self.link = self.link, None
+            self.parameters = self.mode_values = None
             link.close()
         if address:
             link = self.make_link(message_callback=self._message)
@@ -175,7 +177,7 @@ class Station:
             except BaseException:
                 link.close()
                 raise
-            self.link = link
+            self.link, self.parameters = link, flight_modes.Parameters(link)
             await observe(link, streams())
             if (await read_parameters(link, ("VISO_TYPE",)))["VISO_TYPE"] == 1:
                 self.quiet_task = asyncio.create_task(self._stay_present(link))
@@ -197,14 +199,79 @@ class Station:
 
     async def do_mode(self, name):
         self.idle()
-        if name not in GROUND_MODES or not self.link:
+        if name not in flight_modes.MODES or not self.link:
             raise ValueError("Connect the Pixhawk and choose a listed mode.")
         beat = self.link.fresh("HEARTBEAT", 2.5)
         if beat is None:
             raise RuntimeError("No fresh Pixhawk heartbeat.")
         if beat["base_mode"] & 128 and name != "LAND":
             raise RuntimeError("The drone is armed. Change flight modes with the transmitter.")
-        await self.link.command(176, [1, GROUND_MODES[name], 0, 0, 0, 0, 0], timeout=3)
+        mode = flight_modes.MODES[name]
+        try:
+            await self.link.command(176, [1, mode.number, 0, 0, 0, 0, 0], timeout=3)
+        except RuntimeError as error:
+            why = " It only works after a takeoff with good GPS." if name == "SMART_RTL" else " It needs a good GPS position first." if mode.gps else ""
+            raise RuntimeError(f"The Pixhawk refused {mode.title}.{why}") from error
+
+    def require_disarmed(self):
+        """Settings only change on the ground, and only while a fresh heartbeat proves it."""
+        self.idle()
+        beat = self.link.fresh("HEARTBEAT", 2.5) if self.link else None
+        if beat is None:
+            raise RuntimeError("Connect the Pixhawk first. Its heartbeat is missing.")
+        if beat["base_mode"] & flight_modes.ARMED:
+            raise RuntimeError("The drone is armed. Settings can only change while it is disarmed.")
+
+    async def do_mode_settings(self):
+        """Read everything the Modes page shows. This changes nothing."""
+        self.idle()
+        if not self.link:
+            raise RuntimeError("Connect the Pixhawk first.")
+        values = await self.parameters.read(flight_modes.READ)
+        if not any(v is not None for v in values.values()):
+            raise RuntimeError("The Pixhawk didn't send its settings. Try again.")
+        self.mode_values = values
+        self.emit("mode_settings", values=values)
+
+    async def do_save_mode_settings(self, changes, expected):
+        """Write listed settings. `expected` is what the pilot saw, so nothing is overwritten unseen."""
+        self.require_disarmed()
+        if not isinstance(changes, dict) or not changes or not isinstance(expected, dict):
+            raise ValueError("There is nothing to save.")
+        for name, value in changes.items():
+            wrong = flight_modes.problem(name, value)
+            if wrong and value != expected.get(name):
+                raise ValueError(wrong)
+        now = await self.parameters.read({*changes, *flight_modes.SWITCH})
+        for name in changes:
+            if now[name] is None:
+                raise RuntimeError(f"The Pixhawk doesn't have the setting {name}.")
+            if expected.get(name) is None or not flight_modes.same(now[name], expected[name]):
+                raise RuntimeError(f"{name} changed on the Pixhawk in the meantime. Read the settings again.")
+        if any(name in flight_modes.SWITCH for name in changes):
+            wrong = flight_modes.switch_problem(now | changes)
+            if wrong:
+                raise ValueError(wrong)
+        changes = {n: v for n, v in changes.items() if not flight_modes.same(v, now[n])}
+        folder = self.output / "pixhawk_settings"
+        folder.mkdir(parents=True, exist_ok=True)
+        backup = folder / f"{datetime.now():%Y%m%d_%H%M%S_%f}.json"
+        backup.write_text(json.dumps(dict(before={n: now[n] for n in changes}, wanted=changes), indent=2), encoding="utf-8")
+        saved, failure = {}, None
+        for name, value in changes.items():
+            try:
+                self.require_disarmed()
+                saved[name] = await self.parameters.write(name, value)
+            except RuntimeError as error:
+                failure = str(error)
+                break
+        try:
+            self.mode_values = await self.parameters.read(flight_modes.READ)
+            self.emit("mode_settings", values=self.mode_values)
+        finally:
+            self.emit("mode_saved", saved=saved, before={n: now[n] for n in saved}, failure=failure, backup=backup.name)
+        if failure:
+            raise RuntimeError(f"{len(saved)} of {len(changes)} settings were saved, then it stopped: {failure}")
 
     async def do_vision(self, on, config=None, record=False, assume_level_height_m=None):
         self.idle()
@@ -323,6 +390,8 @@ class Station:
     def _message(self, name, fields, received_ns):
         # On the Pi this is the receive time. The simulation passes its own clock.
         now = received_ns / 1e9 if self.clock is time.monotonic else self.clock()
+        if self.parameters:
+            self.parameters.receive(name, fields)
         if self.runtime:
             self.runtime.receive(name, fields, now)
         if self.mission:
@@ -401,6 +470,8 @@ class Station:
                       recording_s=number(self.clock() - self.recording_since, 0) if self.recording_since else None)
         if self.link:
             values.update(fc_values(self.link))
+            channel, radio = (self.mode_values or {}).get("FLTMODE_CH"), self.link.fresh("RC_CHANNELS", 1.5) or {}
+            values["switch"] = flight_modes.switch_position(radio.get(f"chan{int(channel)}_raw")) if channel else None
         if self.runtime:
             e, recent = self.runtime.estimate, [t for t in self.runtime.done_at[-40:] if self.clock() - t < 1.]
             values["vision"] = dict(state=self.runtime.state, rate_hz=len(recent), sending=self.runtime.send is not None,

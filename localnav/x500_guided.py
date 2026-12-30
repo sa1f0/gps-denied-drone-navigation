@@ -197,26 +197,41 @@ def incident_log(directory):
     return stream, record, receive
 
 
+STICK_MOVED = .15      # Of the stick's travel. In our flight logs a resting stick stays within .02.
+STICK_CENTRED = .1
+THROTTLE_CENTRED = .2   # Many throttle sticks have no spring, so allow a little more.
+THROTTLE_STILL_MS = 700
+
+
 class PilotTakeover:
-    """Hand control to the pilot from GUIDED when real RC input is sustained."""
+    """Hand control to the pilot when any stick really moves, in GUIDED or while our own landing runs.
+
+    Roll, pitch and yaw count from their centre. The Pixhawk only arms with the throttle fully down, so
+    the pilot raises it to the middle during takeoff. Throttle counts once it has rested there. A move
+    must show in two radio messages in a row, so one bad message can't end a flight.
+    """
 
     def __init__(self, link, calibration, result, record):
         self.link, self.calibration, self.result, self.record = link, calibration, result, record
-        self.requested = False
+        self.requested = self.landing = False
+        self.throttle_rest = self.throttle_still = None
 
     @classmethod
     async def configured(cls, link, result, record):
-        mapping = await read_parameters(link, ("RCMAP_ROLL", "RCMAP_PITCH"))
+        mapping = await read_parameters(link, ("RCMAP_ROLL", "RCMAP_PITCH", "RCMAP_YAW", "RCMAP_THROTTLE"))
         channels = tuple(mapping.values())
-        if any(not isinstance(ch, int) or not 1 <= ch <= 18 for ch in channels) or len(set(channels)) != 2:
-            raise MissionStopped("Could not verify the Pixhawk roll and pitch channel assignments.")
-        limits = await read_parameters(link, tuple(f"RC{ch}_{part}" for ch in channels for part in ("MIN", "TRIM", "MAX")))
+        if any(not isinstance(ch, int) or not 1 <= ch <= 18 for ch in channels) or len(set(channels)) != 4:
+            raise MissionStopped("Could not verify which channels the Pixhawk uses for the sticks.")
+        limits = await read_parameters(link, tuple(f"RC{ch}_{part}" for ch in channels for part in ("MIN", "TRIM", "MAX", "REVERSED")))
         calibration = {}
-        for axis, channel in zip(("roll", "pitch"), channels):
+        for axis, channel in zip(("roll", "pitch", "yaw", "throttle"), channels):
             low, mid, high = (limits[f"RC{channel}_{part}"] for part in ("MIN", "TRIM", "MAX"))
+            if axis == "throttle" and None not in (low, high):
+                mid = (low + high) // 2      # Its TRIM is usually the lowest position.
             if None in (low, mid, high) or not (750 <= low <= mid - 150 and mid + 150 <= high <= 2250):
                 raise MissionStopped(f"Calibrate transmitter {axis} on the Pixhawk before running a route.")
             calibration[axis] = (channel, low, mid, high)
+        result["rc_throttle_reversed"] = bool(limits[f"RC{channels[3]}_REVERSED"])
         result["rc_calibration"] = mapping | limits
         return cls(link, calibration, result, record)
 
@@ -234,37 +249,68 @@ class PilotTakeover:
             values[axis] = (raw - mid) / (high - mid if raw >= mid else mid - low)
         return stamp, values
 
-    def require_neutral(self):
+    def require_neutral(self, armed=False):
         radio = self.radio()
         if radio is None:
             raise MissionStopped("Waiting for calibrated, healthy RC stick telemetry.")
-        if any(abs(value) > .25 for value in radio[1].values()):
-            raise MissionStopped("Center roll and pitch before arming for GUIDED.")
+        if any(abs(value) > STICK_CENTRED for axis, value in radio[1].items() if axis != "throttle"):
+            raise MissionStopped("Let go of the roll, pitch and yaw sticks before launch.")
+        if not armed and self.up(radio[1].get("throttle", -1.)) > -.9:
+            raise MissionStopped("Put the throttle stick all the way down before launch. The Pixhawk won't arm otherwise.")
+
+    def up(self, throttle):
+        return -throttle if self.result.get("rc_throttle_reversed") else throttle
+
+    def moved(self, values, landing, stamp):
+        """Which sticks the pilot has moved, with the direction of each."""
+        found = {axis: value for axis, value in values.items() if axis != "throttle" and abs(value) >= STICK_MOVED}
+        if "throttle" in values:
+            now = values["throttle"]
+            if self.throttle_rest is None:
+                if abs(now) > THROTTLE_CENTRED or self.throttle_still is None or abs(now - self.throttle_still[1]) > .03:
+                    self.throttle_still = stamp, now
+                elif (stamp - self.throttle_still[0]) % 2**32 >= THROTTLE_STILL_MS:
+                    self.throttle_rest = now
+            else:
+                change = now - self.throttle_rest
+                # Pilots lower the throttle as the drone lands. Only pushing it up means "don't land".
+                # Settling closer to the middle is not a takeover.
+                if (self.up(change) if landing else abs(change)) >= STICK_MOVED and abs(now) > abs(self.throttle_rest):
+                    found["throttle"] = change
+        return found
+
+    def steering(self, heartbeat):
+        """True while this program is flying the drone, so taking over makes sense."""
+        mode = heartbeat.get("custom_mode")
+        if mode == LAND and self.landing:
+            return (self.link.fresh("EXTENDED_SYS_STATE", 1.2) or {}).get("landed_state") != 1
+        return mode == GUIDED
 
     async def intent(self):
         previous = None
         while True:
             heartbeat = self.link.fresh("HEARTBEAT", 1.5) or {}
-            radio = self.radio() if heartbeat.get("custom_mode") == GUIDED else None
+            radio = self.radio() if self.steering(heartbeat) else None
             if radio is None or heartbeat.get("system_status") not in (3, 4):
                 previous = None
             elif previous is None or radio[0] != previous[0]:
                 stamp, values = radio
+                now = self.moved(values, heartbeat.get("custom_mode") == LAND, stamp)
                 if previous and 0 < (stamp - previous[0]) % 2**32 <= 200:
-                    axes = [axis for axis, value in values.items() if abs(value) >= .45
-                            and value * previous[1][axis] > 0 and abs(previous[1][axis]) >= .45]
+                    axes = [axis for axis, value in now.items() if value * previous[1].get(axis, 0.) > 0]
                     if axes:
                         self.requested = True
                         intent = {"axes": axes, "normalized_sticks": values, "fc_time_boot_ms": stamp}
                         self.record("pilot_stick_takeover", **intent)
                         return intent
-                previous = radio
+                previous = stamp, now
             await asyncio.sleep(.025)
 
     async def handoff(self, intent):
         summary = self.result["pilot_takeover"] = intent | {"requested_mode": "ALT_HOLD", "confirmed": False}
         heartbeat = self.link.fresh("HEARTBEAT", 1.5) or {}
-        if (heartbeat.get("custom_mode") == GUIDED and heartbeat.get("base_mode", 0) & ARMED
+        flying = heartbeat.get("custom_mode")
+        if (self.steering(heartbeat) and heartbeat.get("base_mode", 0) & ARMED
                 and heartbeat.get("system_status") in (3, 4) and self.radio() is not None):
             self.record("command_requested", command=176, target_mode=ALT_HOLD)
             try:
@@ -276,7 +322,7 @@ class PilotTakeover:
             deadline = time.monotonic() + 1.5
             while time.monotonic() < deadline:
                 observed = (self.link.fresh("HEARTBEAT", 1.5) or {}).get("custom_mode")
-                if observed is not None and observed != GUIDED:
+                if observed is not None and observed != flying:
                     summary["observed_mode"] = MODES.get(observed, observed)
                     summary["confirmed"] = observed == ALT_HOLD
                     break
@@ -377,7 +423,7 @@ class Flight:
         require_guided(self.link, armed=True)
         navigation(self.link, self.params)
         if self.pilot:
-            self.pilot.require_neutral()
+            self.pilot.require_neutral(armed=True)
         if self.on_armed:
             self.on_armed()
         self.result["phase"] = "takeoff"
@@ -453,6 +499,8 @@ class Flight:
         require_guided(self.link, armed=True)
         navigation(self.link, self.params)
         self.result["phase"] = "landing"
+        if self.pilot:
+            self.pilot.landing = True
         await self.command(21)
         deadline = time.monotonic() + 35
         while time.monotonic() < deadline:

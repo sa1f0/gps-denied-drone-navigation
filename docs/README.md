@@ -5,7 +5,7 @@
 | Topic | Pages |
 |---|---|
 | Navigating without a map | [Optical flow hold](optical_flow_hold.md) |
-| The desktop app | [X500 Station](hardware/x500_station.md) |
+| The desktop app | [X500 Station: walkthrough with pictures](hardware/x500_station.md) |
 | Camera calibration | [3D-printed tag tiles](hardware/tag_tiles.md) |
 | Raspberry Pi | [Connecting](hardware/pi_connection.md) · [Setup record](hardware/pi_runtime_setup.md) · [Speed tests](hardware/pi_workbench.md) |
 | Recording and flying | [Recording data](hardware/data_recording.md) · [Preflight card](hardware/preflight_card.md) · [Hardware checks](hardware/hardware_validation.md) · [Open field plan](hardware/open_field_plan.md) |

@@ -41,7 +41,7 @@ X500_BASELINE = {
     "RNGFND1_TYPE": 16,
 }
 MODES = {0: "STABILIZE", 2: "ALTHOLD", 3: "AUTO", 4: "GUIDED", 5: "LOITER",
-         6: "RTL", 7: "CIRCLE", 9: "LAND", 16: "POSHOLD", 20: "GUIDED_NOGPS"}
+         6: "RTL", 7: "CIRCLE", 9: "LAND", 16: "POSHOLD", 17: "BRAKE", 20: "GUIDED_NOGPS", 21: "SMART_RTL"}
 PREARM = 1 << 28
 EKF_REQUIRED = 1 | 2 | 4 | 16 | 32  # Attitude, velocity, and absolute position.
 EKF_BLOCKED = 128 | 1024 | 32768  # Constant position, uninitialized, GPS glitch.

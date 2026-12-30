@@ -94,9 +94,10 @@ class StationLink:
         with ZipFile(self.payload) as archive:
             for name in archive.namelist():
                 path = PurePosixPath(name)
-                if path.is_absolute() or ".." in path.parts or len(path.parts) != 2:
+                if path.is_absolute() or ".." in path.parts or not 2 <= len(path.parts) <= 4:
                     raise RuntimeError("Invalid Pi archive entry.")
-                self.mkdir(sftp, directory / path.parts[0])
+                for folder in reversed(path.parents[:-1]):
+                    self.mkdir(sftp, directory / folder)
                 destination = directory / path
                 partial = str(destination) + ".tmp"
                 with sftp.file(partial, "wb") as stream:
