@@ -9,6 +9,8 @@ import struct
 import cv2
 import numpy as np
 
+from .markers import marker_finder, marker_image, marker_settings
+
 FAMILY = cv2.aruco.DICT_APRILTAG_36h11
 MODULES, BORDER = 8, 1                # The tag's own cells, and white cells around it.
 GAP_MM = .15                          # Splits black cells that would only touch at a corner.
@@ -45,7 +47,7 @@ def black_rectangles(identity, tag_mm):
 def tile_grid(identity, tag_mm):
     """Uneven grid lines in mm and which of its cells are black. Rows run down from the forward edge."""
     cell, size = tag_mm / MODULES, tile_mm(tag_mm)
-    bits = cv2.aruco.generateImageMarker(cv2.aruco.getPredefinedDictionary(FAMILY), identity, MODULES) == 0
+    bits = marker_image(cv2.aruco.getPredefinedDictionary(FAMILY), identity, MODULES) == 0
     bits = np.pad(bits, BORDER)
     marks = black_rectangles(identity, tag_mm)
     inner = [i * cell + d for i in range(1, len(bits)) for d in (-GAP_MM, 0, GAP_MM)]
@@ -125,12 +127,11 @@ def tag_corners(tag_m):
 
 
 def make_detector():
-    parameters = cv2.aruco.DetectorParameters()
-    parameters.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_SUBPIX
+    parameters = marker_settings()
     parameters.cornerRefinementWinSize = 4
     parameters.cornerRefinementMaxIterations = 60
     parameters.cornerRefinementMinAccuracy = .005
-    return cv2.aruco.ArucoDetector(cv2.aruco.getPredefinedDictionary(FAMILY), parameters)
+    return marker_finder(cv2.aruco.getPredefinedDictionary(FAMILY), parameters)
 
 
 def sharpen_corners(gray, corners, samples=24):
@@ -168,7 +169,7 @@ def sharpen_corners(gray, corners, samples=24):
 
 def find_tiles(gray, detector=None, edge_px=6):
     """{tile number: 4 x 2 pixels}. Repeated numbers and tags cut by the edge are left out."""
-    corners, identities, _ = (detector or make_detector()).detectMarkers(gray)
+    corners, identities, _ = (detector or make_detector())(gray)
     if identities is None:
         return {}
     numbers, limit = identities.ravel().tolist(), np.array(gray.shape[::-1]) - 1 - edge_px

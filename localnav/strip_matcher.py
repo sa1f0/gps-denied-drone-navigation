@@ -16,6 +16,7 @@ import math
 import cv2
 import numpy as np
 
+from .fast_math import similarity
 from .field_registration import root_features
 from .ground_mapper import Solution
 
@@ -135,7 +136,7 @@ class StripMatcher:
         ground = self.map.pick(near)
         if len(ground.points) < c.min_inliers:
             return None
-        score = strip.words @ ground.words.T
+        score = similarity(strip.words, ground.words)
         turn = np.abs((strip.angles[:, None] - ground.angles[None] + 180) % 360 - 180)
         size = np.abs(np.log2(strip.sizes[:, None] / ground.sizes[None]))
         far = ((where[:, None] - ground.points[None]) ** 2).sum(2) > radius ** 2

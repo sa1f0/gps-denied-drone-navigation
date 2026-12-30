@@ -13,6 +13,7 @@ import math
 import cv2
 import numpy as np
 
+from .fast_math import similarity
 from .field_registration import root_features
 from .geometry import MapGeometry, camera_gsd, ground_point_to_vehicle
 from .registration import Fix, Registrar
@@ -26,7 +27,7 @@ def two_way_pairs(query, tile, ratio=.8):
     """
     if min(len(query), len(tile)) < 2:
         return np.empty(0, int), np.empty(0, int)
-    score, rows = query @ tile.T, np.arange(len(query))
+    score, rows = similarity(query, tile), np.arange(len(query))
     best = score.argmax(1)
     top = score[rows, best]
     score[rows, best] = -1

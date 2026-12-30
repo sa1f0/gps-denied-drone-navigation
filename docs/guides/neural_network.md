@@ -34,7 +34,7 @@ Each drone photo is compared with every satellite photo in the set. "First" mean
 | Version 2, HGNetV2-B1 | 85.6% | 95.0% | about 7 ms |
 | Version 2, RepViT-M0.9 | 85.2% | 95.2% | 12.8 ms |
 
-These are all 37,855 drone photos of the University-1652 test set. Times use two processor threads and no graphics card. On our Pi 5, version 1 takes 272 ms. Version 2 has not been timed there; we expect roughly 15 to 30 ms for Small and up to twice that for HGNetV2-B0.
+These are all 37,855 drone photos of the University-1652 test set. Times use two processor threads and no graphics card. On our Pi 5, version 1 takes 226 ms, Small 26 ms and HGNetV2-B0 37 ms ([all timings](../results/pi_and_real_flight.md)).
 
 HGNetV2-B1 and RepViT-M0.9 are about as accurate as B0. We chose B0 because it is the fastest of the three and did best on the buildings held back during training (97.1%, against 95.8% for B1 and 96.8% for RepViT), which is what we choose by, not this test. On our own paving, RepViT put the right photo first least often of the version 2 networks: 6 of 29, and 26 of 29 in the top 5.
 

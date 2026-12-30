@@ -125,14 +125,31 @@ The drone can be carried instead. Take the **propellers off**. The Pixhawk still
 python tools/mapping/build_ground_map.py SESSION --include-disarmed --camera-frd F R D --range-frd F R D --output output/my_map
 ```
 
-The rangefinder only counts up to 2 m, so stay below that. We have tested this route with a simulated recording, not yet with a carried drone.
+**Check the height reading at the height you walk.** On our real flight the sensor answered reliably only below about 0.6 m, and rarely above 1 m ([measurements](../results/pi_and_real_flight.md#the-height-sensor)). We have tested this route with a simulated recording, not yet with a carried drone.
 
 **For a good map:** lock the focus, fly slowly at one height, let neighbouring passes overlap by half, cross your own path several times, and end where you began.
+
+## Watch the map being drawn
+
+`live_map.py` draws a map while you move the camera. It uses pictures only, so no Pixhawk is needed.
+
+```bash
+python tools/mapping/live_map.py --pi pi@raspberrypi.local --key ~/.ssh/x500_pi --height-m 1.2
+```
+
+The work runs on the Pi and the window opens on your PC. On Windows, double-click `launchers/Live Map.cmd`. The Pi needs this repository in `~/geolocalization-dev`, or name another folder with `--pi-folder`. `--video` and `--webcam` also work.
+
+- **Point the camera straight at one flat surface:** a floor with texture, or a wall with posters. It must stay at the same distance and square to it. Furniture, or turning the camera around the room, breaks it, because the method assumes everything lies in one plane.
+- **Move slowly and come back over your own path.** The yellow frame shows what the camera sees now.
+- **Lost?** Go back to a part already on the map. Otherwise a new piece is started, and joined when the two meet.
+- `--height-m` only sets the size in metres. **S** saves the picture, **Esc** closes.
+
+It places each photo with a shift, a turn and a size, and ignores tilt. The code is in [`localnav/live_map.py`](../../localnav/live_map.py). [How well it did](../results/pi_and_real_flight.md#live-map).
 
 ## What it can't do
 
 - **It needs flat ground.** Chairs, poles and walls look smeared, as in the picture above.
-- **It isn't live.** A 40 m route takes a few minutes on a PC. It has not run on the Pi.
+- **The accurate map isn't live.** A 40 m route takes a few minutes on a PC. The live version below is quicker and rougher.
 - **Plain, shiny or repeating floors** give few matches, or wrong ones.
 
 ## Where it is in the code

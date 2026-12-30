@@ -58,6 +58,10 @@ The Pi camera on our X500 can do it too. Left is the map above, right is the sam
 
 ## Results so far
 
+![Results in six charts](docs/images/results.png)
+
+**[What was measured, and how →](docs/results/pi_and_real_flight.md)**
+
 | Test | Where | Result |
 |---|---|---|
 | Fly a 2 m square using map matching, GPS off | Simulation | Waypoint error up to 0.38 m |
@@ -70,14 +74,15 @@ The Pi camera on our X500 can do it too. Left is the map above, right is the sam
 | Map the same place with the X500's Pi camera, 12 days later | Recorded real flight, PC | Typically 2 to 4 cm from the first map where features matched, about 25 cm at one corner |
 | Find an earlier flight on that map | Same video | 51 of 90 photos found, the right mark all 19 times one was in view |
 | Pick the right 3 m piece of that map for a photo, on ground the network never saw | Recorded real flights, PC | In the top 5 for 62 to 65% after training on our own ground, 37 to 41% before |
-| Find the X500's position on the 12-day-old map, given a rough position | Recorded real flight, PC | 36 of 80 found, typically 6 cm off, none wrong |
+| Find the X500's position on the 12-day-old map, given a rough position | Recorded real flight, PC | 43 of 80 found with 4 s of photos (34 of 40 west, 9 of 40 east), typically within 10 cm, none wrong |
+| Draw a map live from pictures alone | Recorded real flight, Pi 5 | 10.7 photos a second. Each piece typically 5 to 8 cm off |
 | Match drone frames to phone photos of the ground | Recorded real flight | 16 of 29 checked frames matched, none to the wrong place |
 | Pick the right satellite photo out of 951, new buildings | University-1652 test photos | **84.5%** right first time (first version: 8.9%) |
 | Same, out of four places in Hong Kong | 24 photos | 17 of 24 (first version: 15) |
-| Track the ground live | Real Pi 5 on a desk | 20 photos a second |
+| Track the ground | Real Pi 5, live camera and recorded flight | 20 photos a second, 13 to 16 with map matching |
 | Navigate by camera | **Real flight** | **Not tested yet** |
 
-The new networks, the improved matchers and the filter have not run on the Pi or the real drone. They have only flown in simulation. The map-only flight program still uses the first versions by default. The simulations had no wind and an ideal lens. The real map was made afterwards on a PC, not used in flight. The matcher was developed on the same recorded flight it was tested on. More detail: [network](docs/guides/neural_network.md#results), [matching](docs/guides/sift_and_ransac.md#how-it-did-on-a-real-flight), [optical flow](docs/optical_flow_hold.md#results-so-far).
+The new networks, the improved matchers and the filter now run on the Pi, but have only flown in simulation. The map-only flight program still uses the first versions by default. The simulations had no wind and an ideal lens. The real map was made afterwards on a PC, not used in flight. The matcher was developed on the same recorded flight it was tested on. More detail: [network](docs/guides/neural_network.md#results), [matching](docs/guides/sift_and_ransac.md#how-it-did-on-a-real-flight), [optical flow](docs/optical_flow_hold.md#results-so-far).
 
 ## What we learned
 
@@ -155,7 +160,7 @@ This code can arm motors and fly a real drone. Test with the propellers off, kee
 
 ## Next
 
-1. Time everything on the Pi.
+1. Get a height sensor that works above 1 m, and put the strip matcher in the flight program.
 2. Calibrate the real camera and fix its focus, then map a place with it and test optical flow along a measured path.
 3. Hold position by camera in a real flight.
 4. Build the map during the flight instead of afterwards (SLAM).

@@ -9,6 +9,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from .markers import marker_finder, marker_image, marker_settings
+
 SHEET_M = (.210, .297)
 DPI = 300
 FAMILY = cv2.aruco.DICT_APRILTAG_36h11
@@ -45,7 +47,7 @@ def draw_sheet(identity, tag_m=.15, note=""):
     width, height = px(SHEET_M[0]), px(SHEET_M[1])
     page = np.full((height, width), 255, np.uint8)
     size = px(tag_m)
-    tag = cv2.aruco.generateImageMarker(cv2.aruco.getPredefinedDictionary(FAMILY), identity, size)
+    tag = marker_image(cv2.aruco.getPredefinedDictionary(FAMILY), identity, size)
     top, left = (height - size) // 2, (width - size) // 2
     page[top:top + size, left:left + size] = tag
     clear = size // 2 + size // 8          # Keep the tag's white border empty.
@@ -86,10 +88,8 @@ def camera_pose(gray, layout, intrinsics, rotation, max_error_m=.02):
     small sheets on flat ground, where 3 mm of tape error could move the answer by 10 cm.
     A 1 degree tilt error moves this answer by about 2.6 cm at 1.5 m.
     """
-    parameters = cv2.aruco.DetectorParameters()
-    parameters.cornerRefinementMethod = cv2.aruco.CORNER_REFINE_SUBPIX
-    detector = cv2.aruco.ArucoDetector(cv2.aruco.getPredefinedDictionary(FAMILY), parameters)
-    corners, identities, _ = detector.detectMarkers(gray)
+    find = marker_finder(cv2.aruco.getPredefinedDictionary(FAMILY), marker_settings())
+    corners, identities, _ = find(gray)
     ground, image, used = [], [], []
     for corner, identity in zip(corners, identities.ravel() if identities is not None else ()):
         if int(identity) in layout["targets"]:

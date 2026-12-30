@@ -100,7 +100,7 @@ A hover barely drifts, so flow alone passes these holds too. The map matters on 
 | Height reads 10% high | 0.28 m | **0.09 m** |
 | Camera turned 5° | **0.75 m, failed** | **0.12 m** |
 
-There was no wind, and the map was a degraded copy of the same ground. Results with a map [the drone made itself](mapping.md) are less accurate but also pass. None of this has run on the Pi or the drone.
+There was no wind, and the map was a degraded copy of the same ground. Results with a map [the drone made itself](mapping.md) are less accurate but also pass. On the Pi, flow and matcher together give 13 to 16 positions per second on a recorded flight ([timings](../results/pi_and_real_flight.md#optical-flow)). None of this has flown on the drone.
 
 ## Where it is in the code
 

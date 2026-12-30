@@ -144,6 +144,8 @@ The same `flow_station.py` and `flow_mission.py` that run on the Pi, with a simu
 
 With the app's live picture on as well: 20 images/s, 64 ms typical, 78 ms slow. When tracking is lost, the search slows it to about 15 images/s.
 
+On a recorded flight, where the picture moves, all four cores are needed for 20 images/s. The [Pi tests](results/pi_and_real_flight.md) have those numbers and show that the height sensor rarely answers above 1 m.
+
 ### Not tested yet
 
 Real flight, real ground at flying height, vibration, wind, the real rangefinder's accuracy, and the Pi connected to the Pixhawk while it processes images.
