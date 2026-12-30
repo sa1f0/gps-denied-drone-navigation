@@ -26,6 +26,10 @@ From source:
 5. Aim for 200 or more **trackable points**.
 6. **Motion tracking test:** enter the camera's height, press **Start tracking**, and slide the camera sideways while keeping it level. The orange line follows it. Without a Pixhawk the app assumes the camera is level, so tilting it looks like movement.
 
+## Record without flying
+
+Propellers off, Pi and Pixhawk connected. On **Camera**, lock the focus, tick **Record** and press **Start tracking**. The drone doesn't have to be armed. Copy the recording from **Logs**. [How to carry it and turn it into a map](../guides/mapping.md#without-flying).
+
 ## Fly
 
 The checklist must be all ticks before **Prepare flight** works. The Pi then checks the drone again, and only the slider arms it.

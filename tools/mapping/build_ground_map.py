@@ -11,7 +11,7 @@ and heading place the photos, then matches between photos correct them. Position
 and east of the start of the flight. `centre_north_east_m` in map.json says where the map's middle is.
 
 A plain video has no height or heading, so its map needs measured marks for its size and direction.
-The lens is solved from the video. marks.json has this form, with u and v in pixels of the video:
+The lens is solved from the video, unless --known-lens says that --hfov-deg is right. marks.json has this form, with u and v in pixels of the video:
 
     {"north_east_m": {"a": [0, 0], "b": [0, 8], "c": [8, 0], "d": [4, 4]},
      "fit": ["a", "b", "c"],
@@ -21,6 +21,7 @@ Marks that are not in "fit" are only used to measure the error of the finished m
 """
 import argparse
 import csv
+from dataclasses import replace
 import json
 import math
 from pathlib import Path
@@ -200,6 +201,7 @@ def main():
     p.add_argument("--spacing", type=float, default=.2, help="distance between photos, as a share of the height")
     p.add_argument("--metres-per-pixel", type=float, default=.004)
     p.add_argument("--solve-lens", action="store_true", help="also solve the lens, for an uncalibrated camera")
+    p.add_argument("--known-lens", action="store_true", help="for a video: trust --hfov-deg instead of solving the lens")
     p.add_argument("--marks", type=Path, help="measured marks, for a video")
     p.add_argument("--photos-per-s", type=float, default=4., help="for a video")
     p.add_argument("--include-disarmed", action="store_true")
@@ -213,7 +215,13 @@ def main():
                                             [m["seconds"] for m in marks["seen"]] if marks else ())
         config = MapperConfig(points=2500, min_ratio=.35, kept_points=30, tilt_sigma=math.radians(15), yaw_sigma=20.,
                               height_sigma=.7, solve_lens=True)
+        if a.known_lens:
+            camera[[0, 1], [0, 1]] = views[0].image.shape[1] / 2 / math.tan(math.radians(a.hfov_deg / 2))
+            config = replace(config, min_ratio=.3, min_inliers=15, tilt_sigma=math.radians(8), solve_lens=False)
         solution, _, report = build(views, camera, config, known_pose=False, say=say)
+        if not .5 < report["focal_change"] < 2:
+            raise SystemExit("The lens could not be solved from this video, so the map would be wrong. Give the camera's "
+                             "horizontal angle of view with --hfov-deg and add --known-lens.")
         if marks:
             to_map, errors = fit_marks(solution, marks, scale)
             report |= errors

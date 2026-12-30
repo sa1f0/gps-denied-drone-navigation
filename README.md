@@ -48,6 +48,12 @@ Optical flow follows small movements 20 times a second, but drifts. Map matches 
 
 Fly over a place once, and the video becomes a map for later flights. All photos are lined up together, so coming back to the same spot removes the drift. On this 8 × 8 m area, measured marks that were kept back as a check were typically 9 cm off, and at most 16 cm.
 
+The Pi camera on our X500 can do it too. Left is the map above, right is the same courtyard from the X500, 12 days later:
+
+![The same courtyard mapped by two cameras](docs/images/pi_camera_map.jpg)
+
+*The Pi map was made on a PC from a small replay video. Its two pieces were placed and sized using the left map.*
+
 **[How the map is made →](docs/guides/mapping.md)**
 
 ## Results so far
@@ -61,6 +67,7 @@ Fly over a place once, and the video becomes a map for later flights. All photos
 | Same routes with map matching | Simulation | Corner error 0.06 to 0.12 m |
 | Same routes, on a map the drone made itself | Simulation | Five flights, corner error 0.19 to 0.36 m |
 | Map an 8 × 8 m area from drone video | Recorded real flight, different drone | 9 cm typical error, 16 cm largest |
+| Map the same place with the X500's Pi camera, 12 days later | Recorded real flight, PC | Typically 2 to 4 cm from the first map where features matched, about 25 cm at one corner |
 | Find an earlier flight on that map | Same video | 51 of 90 photos found, the right mark all 19 times one was in view |
 | Match drone frames to phone photos of the ground | Recorded real flight | 16 of 29 checked frames matched, none to the wrong place |
 | Pick the right satellite photo out of 951, new buildings | University-1652 test photos | **84.5%** right first time (first version: 8.9%) |

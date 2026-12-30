@@ -42,7 +42,25 @@ This was worked out on a PC after the flights. The camera drone was not our X500
 
 **Blur matters less than we expected.** Ten photos from the earlier flight were blurred on purpose until they were softer than typical photos from our X500's camera. At least nine of ten were still found at every step, given roughly where to look. That is a computer test on good photos, so focusing the camera is still worth doing.
 
-**Not tested yet:** a flight on another day, with other light, dirt or leaves. Our X500 flew on 17 November, but over marks laid out in different spots, so those photos can't answer it.
+### On our X500's own camera
+
+![The same courtyard mapped by two cameras](../images/pi_camera_map.jpg)
+
+*Left: the camera drone on 5 November. Right: the Pi camera on our X500 on 17 November, 12 days later.*
+
+The X500 flew two passes while its Pi 5 recorded from a Camera Module 3. The full recording wasn't at hand, so this map comes from a 600-pixel-wide replay video, about half the original width.
+
+| | Photos joined | Difference from the other camera's map, where features matched |
+|---|---|---|
+| Pass 1, left piece | 112 of 182 | typically 2 cm, 95% within about 5 cm |
+| Pass 2, right piece | 142 of 142 | typically 3 to 4 cm |
+
+- **The shapes come only from the Pi camera.** The replay has no height, so the place, direction and size of each piece were taken from the other map.
+- **The numbers are a little flattering.** They count only matching features that agree to within 20 cm (pass 1) or 10 cm (pass 2). At the bottom corner of pass 1, where no features matched, the map is about 25 cm out.
+- **The lens had to be given.** Solving it from this video failed, so we used the camera's published 66° angle of view (`--known-lens`).
+- The tape marks differ because they were laid in new spots.
+
+The map was made on a PC, long after the flight. Nothing has been flown using it.
 
 ### In the flight simulator
 
@@ -82,6 +100,8 @@ From any video that looks straight down:
 python tools/mapping/build_ground_map.py flight.mp4 --start-s 182 --end-s 226 --marks marks.json --output output/my_map
 ```
 
+If the lens can't be solved, the program stops and says so. Give the camera's horizontal angle of view and add `--known-lens`, for example `--hfov-deg 66 --known-lens` for the Pi Camera Module 3.
+
 The first lines of the program explain `marks.json`. Then prepare the map for matching:
 
 ```bash
@@ -89,6 +109,23 @@ python tools/retrieval/build_local_index.py --map output/my_map/map.json --encod
 ```
 
 Always read `report.json`. `joined_by_matches` should be close to `photos`. If it isn't, parts of the map rest on optical flow alone.
+
+### Without flying
+
+The drone can be carried instead. Take the **propellers off**. The Pixhawk still gives heading, tilt and height, and it doesn't need to be armed.
+
+1. In [X500 Station](../hardware/x500_station.md), connect the Pi and then the Pixhawk. Check that **height** and **heading** change when you move the drone.
+2. On the **Camera** page, start the camera and hold it at the height you will walk with. Press **Focus once and lock**. Turn automatic exposure off and use about 2 ms.
+3. Tick **Record**, then press **Start tracking**.
+4. Carry the drone level, camera straight down, at 1.2 to 1.8 m, with feet and shadows out of the picture. Walk slowly, about 0.5 m/s. Overlap the passes by half, cross your own path and finish where you began.
+5. Press **Stop tracking**, then copy the recording from the **Logs** page.
+6. Build the map, adding `--include-disarmed`:
+
+```bash
+python tools/mapping/build_ground_map.py SESSION --include-disarmed --camera-frd F R D --range-frd F R D --output output/my_map
+```
+
+The rangefinder only counts up to 2 m, so stay below that. We have tested this route with a simulated recording, not yet with a carried drone.
 
 **For a good map:** lock the focus, fly slowly at one height, let neighbouring passes overlap by half, cross your own path several times, and end where you began.
 
