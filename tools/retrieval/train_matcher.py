@@ -188,6 +188,8 @@ def train(a):
         guide = Matcher(saved["model"]).to(device).eval().requires_grad_(False)
         guide.load_state_dict(saved["state"], strict=False)
     model = Matcher(a.model, pretrained=True, teacher_width=512 if guide else 0).to(device)
+    if a.save_memory:
+        model.backbone.set_grad_checkpointing()
     if a.model == "teacher":  # keep the general knowledge in the early layers
         model.backbone.requires_grad_(False)
         for block in model.backbone.blocks[-a.open_blocks:]:
@@ -267,6 +269,8 @@ def main():
     t.add_argument("--copy", type=float, default=1., help="weight on copying the teacher")
     t.add_argument("--open-blocks", type=int, default=4, help="teacher layers that may change")
     t.add_argument("--nadir-turn", type=float, default=15., help="largest random turn of drone photos, degrees")
+    t.add_argument("--save-memory", action="store_true",
+                   help="work some layers out twice instead of storing them; use it when the graphics card is full")
     t.add_argument("--held-back", type=int, default=70)
     t.add_argument("--seed", type=int, default=7)
     t.set_defaults(run=train)

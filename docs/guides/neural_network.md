@@ -32,10 +32,11 @@ Each drone photo is compared with every satellite photo in the set. "First" mean
 | Version 2, MobileNetV4-Small | 78.8% | 91.9% | **3.2 ms** |
 | **Version 2, HGNetV2-B0** | **84.5%** | **94.7%** | about 5 ms |
 | Version 2, HGNetV2-B1 | 85.6% | 95.0% | about 7 ms |
+| Version 2, RepViT-M0.9 | 85.2% | 95.2% | 12.8 ms |
 
 These are all 37,855 drone photos of the University-1652 test set. Times use two processor threads and no graphics card. On our Pi 5, version 1 takes 272 ms. Version 2 has not been timed there; we expect roughly 15 to 30 ms for Small and up to twice that for HGNetV2-B0.
 
-The larger HGNetV2-B1 is about as accurate as B0. We chose B0 because it is faster and did better on the buildings held back during training (97.1% against 95.8%), which is what we choose by, not this test.
+HGNetV2-B1 and RepViT-M0.9 are about as accurate as B0. We chose B0 because it is the fastest of the three and did best on the buildings held back during training (97.1%, against 95.8% for B1 and 96.8% for RepViT), which is what we choose by, not this test. On our own paving, RepViT put the right photo first least often of the version 2 networks: 6 of 29, and 26 of 29 in the top 5.
 
 Two smaller tests:
 
@@ -85,6 +86,8 @@ python tools/retrieval/train_matcher.py train --cache output/run/photos --output
 python tools/retrieval/train_matcher.py train --cache output/run/photos --output output/run/small --model small --teacher output/run/teacher/best.pt --places 96 --epochs 12 --rate 6e-4
 python tools/retrieval/evaluate_matcher.py output/run/small/best.pt --output output/run/small/export
 ```
+
+If training is very slow, the graphics card may be full. Add `--save-memory`: RepViT went from 33 minutes a pass to 3, with the same loss.
 
 We stopped the teacher after 3 of its 8 passes, because it had levelled off.
 
