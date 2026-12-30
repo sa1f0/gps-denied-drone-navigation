@@ -41,6 +41,13 @@ CASES = {
     "landing": dict(plan=dict(pattern="hover", height_m=3., distance_m=2., hold_s=3.), phase="landing", at=1.5, stick=(1, 1650)),
     "low_throttle": dict(plan=dict(pattern="hover", height_m=1.5, distance_m=2., hold_s=10.)),
     "modes": dict(plan=dict(pattern="hover", height_m=1.5, distance_m=2., hold_s=20.)),
+    # With the script on the Pixhawk, and the Pi's own stick takeover switched off.
+    "lua_roll": dict(plan=HOLD, at=12., lua=True),
+    "lua_throttle": dict(plan=HOLD, at=6., stick=(2, 1650), lua=True),
+    "lua_landing": dict(plan=dict(pattern="hover", height_m=3., distance_m=2., hold_s=3.), phase="landing", at=1.5, stick=(1, 1650), lua=True),
+    "lua_pi_dead": dict(plan=dict(pattern="hover", height_m=1.5, distance_m=2., hold_s=40.), phase="hover on GPS", at=4., stick=(3, 1700), lua=True),
+    "lua_pi_dead_hold": dict(plan=HOLD, at=12., stick=(0, 1650), lua=True),
+    "lua_no_move": dict(plan=HOLD | dict(hold_s=20.), lua=True),
 }
 
 PILOT = ("pilot", "yaw", "throttle", "small_roll", "landing")     # The pilot moves one stick.
@@ -104,7 +111,10 @@ async def fly(name, case, binary, folder):
     result, seen = dict(case=name, passed=False), []
     with ExitStack() as stack:
         start_gazebo(folder, stack)
-        start_arducopter(binary, folder, stack)
+        if case.get("lua"):
+            (folder / "scripts").mkdir()
+            shutil.copy(ROOT / "tools/pixhawk/stick_takeover.lua", folder / "scripts")
+        start_arducopter(binary, folder, stack, dict(SCR_ENABLE=1) if case.get("lua") else None)
         simulator = Simulator(folder / "truth.jsonl")
         stack.callback(simulator.close)
         await until(lambda: simulator.time is not None, 30, "No Gazebo pose messages")
@@ -117,8 +127,10 @@ async def fly(name, case, binary, folder):
             seen.append(dict(kind=kind, t=simulator.clock(), **fields))
             print(f"{name}: {kind} {fields.get('text') or fields.get('name') or fields.get('error') or ''}", flush=True)
 
-        station = Station(emit, folder, make_camera=lambda s, d: SimCamera(simulator, s, d), clock=simulator.clock,
+        station = Station(emit, folder, make_camera=lambda s, d: SimCamera(simulator, s, d), clock=simulator.clock, need_pilot=not case.get("lua"),
                           make_link=lambda **k: Link(server_port=50058, **k))
+        texts, inner = [], station._message
+        station._message = lambda n, f, ns: (texts.append(dict(f)) if n == "STATUSTEXT" else None, inner(n, f, ns))
         sticks = [1500, 1500, 1000, 1500]     # The Pixhawk only arms with the throttle down.
         config = dict(hfov_deg=66., camera_frd=CAMERA_FRD, range_frd=RANGE_FRD)
         first = lambda kind, **match: next((e for e in seen if e["kind"] == kind and all(e.get(k) == v for k, v in match.items())), None)
@@ -159,6 +171,14 @@ async def fly(name, case, binary, folder):
                     await station.close()
                 else:
                     stick, value = case.get("stick", (0, 1850))
+                    if name.startswith("lua_pi_dead"):      # The Pi stops in mid-air: no commands, no vision, nothing.
+                        async def silence(*_, **__):
+                            raise RuntimeError("The Pi is dead")
+                        station.link.send = station.link.command = silence      # Its cleanup can't help either.
+                        station.mission_task.cancel()
+                        await asyncio.sleep(2)
+                        result["mode_before"] = station.link.fresh("HEARTBEAT", 3)["custom_mode"]
+                        result["acted_s"] = simulator.clock()
                     sticks[stick] = value
                     await until(lambda: station.link.fresh("HEARTBEAT", 3)["custom_mode"] == 2, 10, "The pilot didn't get Alt Hold")
                     result["takeover_s"] = simulator.clock() - result["acted_s"]
@@ -166,9 +186,11 @@ async def fly(name, case, binary, folder):
                     await until(lambda: first("finished"), 30, "The station kept running")
                     sticks[2] = 1000   # The pilot descends. The FC only disarms with the throttle fully down.
             await until(lambda: first("finished"), 240, "The mission did not finish")
-            if name in PILOT:
+            if name in PILOT or name.startswith("lua") and "at" in case:
                 await until(lambda: grounded(station.link), 90, "The pilot did not land")
                 station.link.close()
+            if case.get("lua"):
+                result["source"] = [f["text"] for f in texts if "GPS" in f["text"] or "Pilot moved" in f["text"] or "takeover" in f["text"]]
         except Exception as error:
             result["error"] = f"{type(error).__name__}: {error}"
             print(f"{name}: {result['error']}", flush=True)
@@ -203,6 +225,10 @@ def judge(name, case, result, folder):
         "square": lambda: done["landed"] and len(mission["legs"]) == 4,
         "land_now": lambda: done["landed"] and mission.get("land_requested") and held < 20 and close,
         "laptop_gone": lambda: done["landed"] and held >= 20 and close,
+        "lua_no_move": lambda: done["landed"] and held >= 20 and close,
+        **dict.fromkeys([n for n, c in CASES.items() if c.get("lua") and "at" in c],
+                        lambda: not done["landed"] and result["takeover_s"] < 1. and any("Pilot moved" in t for t in result["source"])
+                        and (name != "lua_pi_dead_hold" or any("back on GPS" in t for t in result["source"]))),
         **dict.fromkeys(PILOT, lambda: not done["landed"] and mission["pilot_takeover"]["confirmed"]
                         and (name == "landing" or mission["gps_restored"]) and close),
     }[name]()

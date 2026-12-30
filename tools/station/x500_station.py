@@ -2,7 +2,7 @@
 
     python tools/station/x500_station.py          real drone
     python tools/station/x500_station.py --demo   made-up data, nothing is connected
-    python tools/station/x500_station.py --check report.json   test the Pi and camera, write a report, close
+    python tools/station/x500_station.py --check report.json   test the Pi, camera and map, write a report, close
 """
 import argparse
 import json
@@ -25,7 +25,7 @@ STATE = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "X500 Station"
 
 
 def check(app, path):
-    """Connect with the saved settings and run the camera for 5 seconds. No missions, no Pixhawk commands."""
+    """Connect with the saved settings and run the camera and the map for a few seconds. No missions, no Pixhawk commands."""
     backend = Backend(ASSETS / "STATION_PI.zip", STATE)
     window = Window(backend, STATE)
     report, events = dict(connected=False, pictures=0, problems=[]), []
@@ -50,6 +50,10 @@ def check(app, path):
         report["pictures"] = len(frames)
         if frames:
             report["last_picture"] = {k: frames[-1][k] for k in ("sharpness", "points", "brightness", "exposure_us", "gain", "lens_position")}
+        backend.send("map", on=True, config=window.vision_config(), height_m=1.)
+        wait(5)
+        places = [e for e in events if e["kind"] == "map_place"]
+        report["map"] = dict(updates=len(places), drawings=sum(e["kind"] == "map_picture" for e in events), **({k: places[-1][k] for k in ("state", "photos", "rate_hz")} if places else {}))
         backend.send("camera", on=False)
         wait(2)
         backend.close()

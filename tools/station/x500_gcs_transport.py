@@ -13,7 +13,7 @@ from zipfile import ZipFile
 import paramiko
 
 
-RESULT_KIND = frozenset(("guided", "preflight", "datasets", "lab_focus", "lab_camera", "hardware"))
+RESULT_KIND = frozenset(("guided", "preflight", "datasets", "lab_focus", "lab_camera", "hardware", "maps"))
 STAMP = re.compile(r"[0-9]{8}_[0-9]{6}_[0-9]{6}|[0-9]{8}T[0-9]{6}_[0-9]{6}Z_(?:doctor|barometer)")
 SAFE_FILE = re.compile(r"[A-Za-z0-9_.-]{1,160}")
 

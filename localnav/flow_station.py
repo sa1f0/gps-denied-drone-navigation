@@ -21,11 +21,14 @@ import cv2
 import numpy as np
 
 from . import flight_modes
+from .flight_report import make_report
 from .flow_mission import FlowMission, Plan
 from .flow_pipeline import FlowPipeline, PipelineConfig
 from .flow_runtime import SILENCE_S, STREAMS as FLOW_STREAMS, FlowRuntime, Output, Recorder
+from .lens_calibration import Collector, finish, save
 from .live_camera import LiveCamera, picture_quality
 from .mavlink import Link
+from .station_map import StationMap
 from .x500_guided import STREAMS as FLIGHT_STREAMS
 from .x500_preflight import MODES, RC_RECEIVER_BIT, observe, read_parameters, sensor_health, snapshot
 
@@ -101,6 +104,8 @@ class Station:
         self.vision_config, self.preview_busy, self.preview_at = PipelineConfig(), False, 0.
         self.recording_since, self.last_vision = None, None
         self.parameters = self.mode_values = None
+        self.map = self.collector = self.lens_result = None
+        self.board_busy, self.jobs, self.calibration_file = False, set(), Path("calibration/camera.json")
 
     # Laptop messages -------------------------------------------------------------------
 
@@ -122,7 +127,7 @@ class Station:
 
     def state(self):
         return dict(camera=self.camera is not None, vision=self.runtime is not None, fc=self.link is not None,
-                    recording=self.recorder is not None, mission=self.mission is not None, phase=self.phase,
+                    recording=self.recorder is not None, map=self.map is not None, calibrating=self.collector is not None, mission=self.mission is not None, phase=self.phase,
                     folder=str(self.folder) if self.folder else None,
                     camera_settings=self.camera.settings if self.camera else None)
 
@@ -133,6 +138,8 @@ class Station:
     async def do_camera(self, on, settings=None):
         self.idle()
         await self.stop_vision()
+        await self.stop_map()
+        self.collector = None
         if self.camera:
             camera, self.camera = self.camera, None
             await asyncio.to_thread(camera.close)
@@ -163,6 +170,7 @@ class Station:
     async def do_fc(self, address=None):
         self.idle()
         await self.stop_vision()
+        await self.stop_map()
         if self.quiet_task:
             self.quiet_task.cancel()
             self.quiet_task = None
@@ -292,6 +300,8 @@ class Station:
         if self.camera and plan.pattern == "flow_hold" and (self.camera.settings.get("lens_position") is None):
             raise RuntimeError("Set a fixed focus on the Camera page first.")
         await self.stop_vision()
+        await self.stop_map()       # In a mission, all of the Pi's time belongs to the vision that holds the drone.
+        self.collector = None
         folder = self.new_folder()
         if self.camera:
             self.start_vision(config, folder)
@@ -321,6 +331,76 @@ class Station:
                 return await self.do_cancel()
             return self.mission.land_now()
         await self.do_mode("LAND")
+
+    # Map, lens and report --------------------------------------------------------------
+
+    async def do_map(self, on, config=None, height_m=1.2):
+        """Draw a map from the camera. With a Pixhawk it uses tilt, heading and height. Nothing is sent to it."""
+        self.idle()
+        await self.stop_map()
+        if on:
+            if not self.camera:
+                raise RuntimeError("Start the camera first.")
+            if not isinstance(height_m, (int, float)) or not .1 <= height_m <= 20:
+                raise ValueError("Use a camera height of 0.1–20 m.")
+            self.map = StationMap(self.emit, self.pipeline_config(config), metric=self.link is not None, height_m=float(height_m), clock=self.clock)
+
+    async def stop_map(self):
+        drawing, self.map = self.map, None
+        if drawing:
+            await asyncio.to_thread(drawing.close)
+
+    async def do_save_map(self):
+        if not self.map:
+            raise RuntimeError("Start the map first.")
+        name, picture = await asyncio.to_thread(self.map.save, self.output / "maps")
+        self.emit("map_saved", folder=name, jpeg=base64.b64encode(picture).decode("ascii"))
+
+    async def do_calibrate(self, on, hfov_deg=66.):
+        """Collect pictures of the chessboard. The focus must stay as it is, because it changes the lens."""
+        self.idle()
+        self.collector = self.lens_result = None
+        if on:
+            if not self.camera:
+                raise RuntimeError("Start the camera first.")
+            if self.camera.settings.get("lens_position") is None:
+                raise RuntimeError("Lock the focus on the Camera page first. Calibration is only right for one focus.")
+            await self.stop_vision()
+            await self.stop_map()
+            self.collector = Collector(float(hfov_deg))
+
+    async def do_finish_calibration(self):
+        collector = self.collector
+        if not collector:
+            raise RuntimeError("Start the calibration first.")
+        self.collector = None
+        self.lens_result = await asyncio.to_thread(finish, collector.views, collector.size, collector.hfov_deg, self.camera.settings.get("lens_position"))
+        self.emit("calibrated", **{k: self.lens_result[k] for k in ("checks", "passed", "pictures")})
+
+    async def do_save_calibration(self):
+        if not self.lens_result:
+            raise RuntimeError("Finish a calibration first.")
+        kept = await asyncio.to_thread(save, self.lens_result, self.calibration_file)
+        self.emit("calibration_saved", kept=kept)
+
+    def _look_for_board(self, item, collector):
+        try:
+            gray = cv2.imdecode(np.frombuffer(item["jpeg"], np.uint8), cv2.IMREAD_GRAYSCALE)
+            report = collector.add(gray)
+            if self.collector is collector:
+                self.emit("calibration", **report)
+        except Exception as error:
+            self.emit("error", action="calibrate", text=str(error) or repr(error))
+        finally:
+            self.board_busy = False
+
+    async def do_report(self, name):
+        """Sum up a recording by its folder name."""
+        self.idle()
+        folder = self.output / "datasets" / Path(str(name)).name
+        if not folder.is_dir():
+            raise RuntimeError("That recording has no flight data.")
+        self.emit("report", **await asyncio.to_thread(make_report, folder))
 
     # Vision ----------------------------------------------------------------------------
 
@@ -394,15 +474,24 @@ class Station:
             self.parameters.receive(name, fields)
         if self.runtime:
             self.runtime.receive(name, fields, now)
+        if self.map:
+            self.map.receive(name, fields, now)
         if self.mission:
             self.mission.receive(name, fields, now)
 
     def _image(self, item):
         if self.runtime:
             self.runtime.add_frame(item)
+        if self.map:
+            job = self.loop.create_task(self.map.add(item))
+            self.jobs.add(job)
+            job.add_done_callback(self.jobs.discard)
+        if self.collector and not self.board_busy:
+            self.board_busy = True
+            self.loop.run_in_executor(None, self._look_for_board, item, self.collector)
         now = time.monotonic()
         # Fewer previews in flight, so the Pi's time goes to vision.
-        interval = .5 if self.mission and self.mission.airborne else .25 if self.runtime else .12
+        interval = .5 if self.mission and self.mission.airborne else .25 if self.runtime or self.map else .12
         if not self.preview_busy and now - self.preview_at >= interval:
             self.preview_busy, self.preview_at = True, now
             self.loop.run_in_executor(None, self._preview, item)
@@ -456,6 +545,11 @@ class Station:
             self.mission = self.mission_task = self.phase = None
             self.emit("finished", landed=landed, error=mission.result.get("error"), problem=mission.result.get("hold_problem"),
                       held_s=number(mission.result.get("held_s")), folder=mission.folder.name)
+            if mission.flight:       # It got as far as arming.
+                try:
+                    self.emit("report", **await asyncio.to_thread(make_report, mission.folder))
+                except Exception as error:
+                    self.emit("log", text=f"No flight report: {error}")
             self.emit("state", **self.state())
 
     # Telemetry -------------------------------------------------------------------------
@@ -498,6 +592,7 @@ class Station:
                 self.mission_task.cancel()
             await asyncio.gather(self.mission_task, return_exceptions=True)
         await self.stop_vision()
+        await self.stop_map()
         if self.camera:
             await asyncio.to_thread(self.camera.close)
         if self.quiet_task:

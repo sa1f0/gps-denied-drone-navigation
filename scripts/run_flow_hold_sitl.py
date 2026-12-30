@@ -164,10 +164,10 @@ def start_gazebo(folder, stack):
     raise RuntimeError("Gazebo did not start its camera. See gazebo.log")
 
 
-def start_arducopter(binary, folder, stack):
+def start_arducopter(binary, folder, stack, extra=None):
     base = folder / "base.parm"
     base.write_text("".join(f"{k} {v}\n" for k, v in {**X500_EKF, "GPS1_TYPE": 1, "GPS2_TYPE": 0, "ARMING_SKIPCHK": 0,
-                    "FS_THR_ENABLE": 1, "WP_SPD_UP": 1, "WP_SPD_DN": .7}.items()), encoding="ascii")
+                    "FS_THR_ENABLE": 1, "WP_SPD_UP": 1, "WP_SPD_DN": .7, **(extra or {})}.items()), encoding="ascii")
     files = [stock_parameters("copter.parm"), stock_parameters("gazebo-iris.parm"), base, ROOT / "config/flow_hold_sitl.parm"]
     log = stack.enter_context((folder / "arducopter.log").open("w"))
     child = subprocess.Popen([str(binary), "--model", "JSON", "--speedup", "1", "-I0", "--rc-in-port", str(RC_PORT),

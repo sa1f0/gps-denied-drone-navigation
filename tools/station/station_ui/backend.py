@@ -1,4 +1,5 @@
 """Talks to the Pi over SSH, or plays a made-up flight for the demo."""
+import asyncio
 import base64
 import json
 import math
@@ -13,6 +14,8 @@ import numpy as np
 from PySide6.QtCore import QObject, QTimer, Signal
 
 from localnav import flight_modes
+from localnav.flow_pipeline import PipelineConfig
+from localnav.station_map import StationMap
 from x500_gcs_transport import StationLink
 
 
@@ -100,6 +103,24 @@ DEMO_SETTINGS = dict(ATC_ANGLE_MAX=30, PILOT_SPD_UP=2.5, PILOT_SPD_DN=0, PILOT_Y
     FLTMODE4=2, FLTMODE5=0, FLTMODE6=5, FLTMODE_CH=5, RC7_OPTION=31, RC8_OPTION=4)
 
 
+def demo_report(name):
+    """An invented flight, to show the page."""
+    t = np.linspace(0, 80, 300)
+    north = np.clip((t - 10) * .3, 0, 2) + .06 * np.sin(t * .7)
+    east = .08 * np.sin(t * .4) + .05 * np.cos(t * .9)
+    seen = np.column_stack([north + .0025 * t * np.sin(t * .13), east + .002 * t])
+    apart = np.hypot(seen[:, 0] - north, seen[:, 1] - east)
+    return dict(folder=name, flew=True, simulated=True, seconds=80., max_height_m=1.5, distance_m=5.1,
+                gps_path=np.column_stack([north, east]).tolist(), vision_path=seen.tolist(), apart=np.column_stack([t, apart]).tolist(),
+                rows=[dict(name="Mission", value="Landed by itself", ok=True), dict(name="Held on vision", value="60 s", ok=None),
+                      dict(name="Vision gave a position", value="98% of pictures", ok=True),
+                      dict(name="Vision against GPS", value=f"{np.median(apart):.2f} m typical, {np.percentile(apart, 95):.2f} m at 95%", ok=True),
+                      dict(name="Moved during the vision hold", value="0.14 m at most, by GPS", ok=True),
+                      dict(name="Height sensor worked", value="100% of the time, longest gap 0.1 s", ok=True),
+                      dict(name="Battery", value="16.4 V at the start, 15.2 V at the lowest", ok=None), dict(name="GPS satellites", value="14–17", ok=True)],
+                warnings=["Example: 31 s: EKF3 IMU0 ground mag anomaly, yaw re-aligned"])
+
+
 class DemoBackend(QObject):
     """No Pi, camera or drone. Every value here is invented so the app can be explored."""
     event = Signal(dict)
@@ -125,6 +146,7 @@ class DemoBackend(QObject):
         self.values = {n: DEMO_SETTINGS.get(n, 0.) for n in flight_modes.READ}
         self.phase, self.since, self.height, self.north, self.east, self.wander = None, 0., .2, 0., 0., (0., 0.)
         self.recording, self.sequence, self.timer = None, 0, QTimer(self)
+        self.map, self.map_way, self.board = None, 0., None
         self.timer.timeout.connect(self.tick)
 
     def open(self, *_):
@@ -134,10 +156,11 @@ class DemoBackend(QObject):
 
     def close(self):
         self.timer.stop()
+        self.stop_map()
         self.closed.emit("")
 
     def emit_state(self):
-        self.event.emit(dict(kind="state", camera=self.camera, vision=self.vision, fc=self.fc, recording=self.recording is not None,
+        self.event.emit(dict(kind="state", camera=self.camera, vision=self.vision, fc=self.fc, map=self.map is not None, calibrating=self.board is not None, recording=self.recording is not None,
                              mission=self.plan is not None, phase=self.phase, camera_settings=self.settings if self.camera else None))
 
     def send(self, action, **f):
@@ -162,7 +185,26 @@ class DemoBackend(QObject):
             self.event.emit(dict(kind="mode_saved", saved=f["changes"], before=before, failure=None, backup="demo.json"))
         elif action == "vision":
             self.vision, self.recording = f["on"], time.monotonic() if f["on"] and f.get("record") else None
+        elif action == "map":
+            self.stop_map()
+            if f["on"]:      # The real map code, run on the made-up ground.
+                self.map = StationMap(lambda kind, **v: self.event.emit(dict(kind=kind, **v)), PipelineConfig(hfov_deg=66.), metric=False, height_m=f["height_m"])
+        elif action == "save_map":
+            self.event.emit(dict(kind="error", text="The demo saves no maps."))
+        elif action == "calibrate":
+            self.board = 0 if f["on"] else None
+        elif action == "finish_calibration":
+            self.board = None
+            self.event.emit(dict(kind="calibrated", passed=True, pictures=16, checks=[
+                dict(name="Corners fit the lens", ok=True, detail="0.31 px, needs under 0.7"),
+                dict(name="Two halves of the pictures agree", ok=True, detail="0.2% apart, needs under 1%"),
+                dict(name="View angle fits this lens", ok=True, detail="65.7°, expected about 66°")]))
+        elif action == "save_calibration":
+            self.event.emit(dict(kind="calibration_saved", kept=None))
+        elif action == "report":
+            self.event.emit(dict(kind="report", **demo_report(f["name"])))
         elif action == "prepare":
+            self.stop_map()
             self.plan, self.recording = f["plan"], time.monotonic()
             self.vision = self.camera
             self.enter("preflight")
@@ -172,6 +214,11 @@ class DemoBackend(QObject):
         elif action in ("cancel", "land") and self.plan:
             self.finish("Launch cancelled.") if self.phase in ("preflight", "confirm") else self.enter("landing")
         self.emit_state()
+
+    def stop_map(self):
+        if self.map:
+            self.map.close()
+        self.map, self.map_way = None, 0.
 
     def enter(self, phase):
         self.phase, self.since = phase, time.monotonic()
@@ -183,6 +230,8 @@ class DemoBackend(QObject):
         self.event.emit(dict(kind="finished", landed=error is None, error=error, problem=None, held_s=None, folder="demo"))
         self.plan = self.phase = self.recording = None
         self.vision = False
+        if error is None:
+            self.event.emit(dict(kind="report", **demo_report("demo")))
         self.emit_state()
 
     def fly(self):
@@ -218,6 +267,16 @@ class DemoBackend(QObject):
         flying = self.height > .25
         self.wander = (.03 * math.sin(now * .9), .04 * math.sin(now * .6 + 1)) if flying else (0., 0.)
         north, east = self.north + self.wander[0], self.east + self.wander[1]
+        if self.map:                 # Walk a loop, so there is something to map.
+            self.map_way += .05
+            north, east = 1.6 * math.sin(self.map_way), 1.6 - 1.6 * math.cos(self.map_way)
+        if self.board is not None:
+            self.board = min(self.board + 1, 160)
+            done = self.board // 10
+            cells = [[int(y * 6 + x < done * 1.6) for x in range(6)] for y in range(4)]
+            x, y = .1 + .5 * (done % 4) / 3, .1 + .4 * (done // 4 % 3) / 2
+            self.event.emit(dict(kind="calibration", words="That's enough. Press Finish." if done >= 16 else "Taken. Now bring the board into the bottom right of the picture.",
+                seen=True, photos=done, enough=16, cells=cells, tilted=6, ready=done >= 16, outline=[[x, y], [x + .3, y], [x + .3, y + .4], [x, y + .4]]))
         self.sequence += 1
         values = dict(phase=self.phase, temp_c=52.4, free_mb=83000, camera_error=None,
                       recording_s=round(now - self.recording) if self.recording else None)
@@ -234,7 +293,10 @@ class DemoBackend(QObject):
                 north=north + .015 * math.sin(now * 2) if good else None, east=east + .012 * math.cos(now * 2) if good else None, quality=100, resets=0)
         self.event.emit(dict(kind="telemetry", **values))
         if self.camera:
-            self.event.emit(dict(kind="frame", **self.picture(north, east)))
+            picture = self.picture(north, east)
+            self.event.emit(dict(kind="frame", **picture))
+            if self.map:
+                asyncio.run(self.map.add(dict(jpeg=base64.b64decode(picture["jpeg"]), host_received_monotonic_ns=time.monotonic_ns(), sensor_timestamp_ns=None)))
 
     def picture(self, north, east):
         size = int(420 + 170 * self.height)

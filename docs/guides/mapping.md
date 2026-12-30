@@ -140,16 +140,19 @@ python tools/mapping/live_map.py --pi pi@raspberrypi.local --key ~/.ssh/x500_pi 
 The work runs on the Pi and the window opens on your PC. On Windows, double-click `launchers/Live Map.cmd`. The Pi needs this repository in `~/geolocalization-dev`, or name another folder with `--pi-folder`. `--video` and `--webcam` also work.
 
 - **Point the camera straight at one flat surface:** a floor with texture, or a wall with posters. It must stay at the same distance and square to it. Furniture, or turning the camera around the room, breaks it, because the method assumes everything lies in one plane.
-- **Move slowly and come back over your own path.** The yellow frame shows what the camera sees now.
+- **Come back over your own path.** Each crossing corrects the map. The yellow frame shows what the camera sees now.
+- **Use a short shutter**, 2 to 4 ms, with more light. Blur is what loses it when you move fast.
 - **Lost?** Go back to a part already on the map. Otherwise a new piece is started, and joined when the two meet.
 - `--height-m` only sets the size in metres. **S** saves the picture, **Esc** closes.
 
-It places each photo with a shift, a turn and a size, and ignores tilt. The code is in [`localnav/live_map.py`](../../localnav/live_map.py). [How well it did](../results/pi_and_real_flight.md#live-map).
+The [flight app](../hardware/x500_station.md#4-draw-a-map) has the same map built in, and also uses the Pixhawk's tilt, heading and height when it is connected.
+
+It follows the camera with optical flow and corrects itself with SIFT and RANSAC. The code is in [`localnav/slam_tracker.py`](../../localnav/slam_tracker.py) and [`localnav/slam_map.py`](../../localnav/slam_map.py). [How well it did](../results/slam.md). The first version is still there: add `--version 1`.
 
 ## What it can't do
 
 - **It needs flat ground.** Chairs, poles and walls look smeared, as in the picture above.
-- **The accurate map isn't live.** A 40 m route takes a few minutes on a PC. The live version below is quicker and rougher.
+- **The accurate map isn't live.** A 40 m route takes a few minutes on a PC. The [live one](#watch-the-map-being-drawn) is quicker and rougher.
 - **Plain, shiny or repeating floors** give few matches, or wrong ones.
 
 ## Where it is in the code

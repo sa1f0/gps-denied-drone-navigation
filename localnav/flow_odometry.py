@@ -16,6 +16,7 @@ import cv2
 import numpy as np
 
 from .field_replay import ground_offsets
+from .moving_things import even_out, on_mask, still_mask
 
 WAITING, TRACKING, DEGRADED, LOST = "waiting", "tracking", "degraded", "lost"
 
@@ -38,6 +39,7 @@ class FlowConfig:
     distance_error: float = .04       # 3% height and 1.5 degrees of yaw combined.
     keyframe_noise_m: float = .01
     unseen_drift_m_s: float = .5
+    ignore_moving: bool = False       # Leave out leaves and grit that the propellers blow about.
 
 
 @dataclass(frozen=True)
@@ -66,6 +68,13 @@ class View:
     sigma_m: float = 0.
     index: int = -1
     descriptors: tuple | None = field(default=None, repr=False)
+    evened: tuple | None = field(default=None, repr=False)       # Picture and points with strong edges capped.
+
+    def even(self, count):
+        if self.evened is None:
+            gray = even_out(self.gray)
+            self.evened = gray, ground_points(gray, count, self.mask)
+        return self.evened
 
 
 def ground_points(gray, count, mask=None, rows=4, columns=6):
@@ -207,23 +216,53 @@ class FlowOdometry:
 
     def _track(self, source, view, displacement):
         """Displacement from `source`, the matching share and the share of it still in view."""
+        fit = self._follow(source, view, displacement, source.gray, view.gray, source.points)
+        if fit is None and self.config.ignore_moving:
+            old, points = source.even(self.config.features)
+            if points is not None:
+                fit = self._follow(source, view, displacement, old, view.even(self.config.features)[0], points, True)
+        return fit
+
+    def _follow(self, source, view, displacement, old, new, points, ignore_moving=False):
         predicted = ground_homography(source, view, displacement, self.intrinsics)
-        height, width = view.gray.shape
-        expected = cv2.perspectiveTransform(source.points.astype(np.float64), predicted).astype(np.float32)
+        height, width = new.shape
+        expected = cv2.perspectiveTransform(points.astype(np.float64), predicted).astype(np.float32)
         flat = expected.reshape(-1, 2)
         inside = ((flat > 8) & (flat < np.array([width - 9, height - 9]))).all(axis=1)
         if inside.sum() < self.config.min_inliers:
             return None
+        moving = None
+        if ignore_moving:
+            predicted, expected, inside, moving = self._leave_out_moving(old, new, predicted, expected)
+            if inside.sum() < self.config.min_inliers:
+                return None
         # Warping first leaves only a small residual, even after a turn or height change.
-        warped = cv2.warpPerspective(source.gray, predicted, (width, height), borderMode=cv2.BORDER_REPLICATE)
+        warped = cv2.warpPerspective(old, predicted, (width, height), borderMode=cv2.BORDER_REPLICATE)
         settings = dict(winSize=(31, 31), maxLevel=4)
         begin = expected[inside]
-        end, ok, _ = cv2.calcOpticalFlowPyrLK(warped, view.gray, begin, None, **settings)
-        back, back_ok, _ = cv2.calcOpticalFlowPyrLK(view.gray, warped, end, None, **settings)
+        end, ok, _ = cv2.calcOpticalFlowPyrLK(warped, new, begin, None, **settings)
+        back, back_ok, _ = cv2.calcOpticalFlowPyrLK(new, warped, end, None, **settings)
         good = ((ok.ravel() == 1) & (back_ok.ravel() == 1)
                 & (np.linalg.norm(back - begin, axis=2).ravel() < 1.))
-        fit = self._fit(source, view, source.points[inside][good], end[good])
-        return None if fit is None else (*fit, float(inside.mean()))
+        fit = self._fit(source, view, points[inside][good], end[good])
+        return None if fit is None else (*fit, float(inside.mean() if moving is None else moving))
+
+    @staticmethod
+    def _leave_out_moving(old, new, predicted, expected):
+        """Line the pictures up better, then drop points where they still differ. Keeps the share in view."""
+        height, width = new.shape
+        warp = lambda matrix: cv2.warpPerspective(old, matrix, (width, height), borderMode=cv2.BORDER_REPLICATE)
+        over, half = warp(predicted), (width // 2, height // 2)
+        a, b = (cv2.resize(i, half, interpolation=cv2.INTER_AREA).astype(np.float32) for i in (over, new))
+        (x, y), response = cv2.phaseCorrelate(a, b, cv2.createHanningWindow(half, cv2.CV_32F))
+        if response > .05:
+            x, y = 2 * x, 2 * y
+            predicted = np.array([[1., 0., x], [0., 1., y], [0., 0., 1.]]) @ predicted
+            expected = expected + np.float32([x, y])
+            over = warp(predicted)
+        flat = expected.reshape(-1, 2)
+        inside = ((flat > 8) & (flat < np.array([width - 9, height - 9]))).all(axis=1)
+        return predicted, expected, inside & on_mask(still_mask(over, new), flat), float(inside.mean())
 
     def _fit(self, source, view, first, second, min_inliers=None, min_ratio=None):
         min_inliers = min_inliers or self.config.min_inliers

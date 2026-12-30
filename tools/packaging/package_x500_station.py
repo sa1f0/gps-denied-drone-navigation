@@ -19,7 +19,9 @@ PI = ("localnav/__init__.py", "localnav/mavlink.py", "localnav/x500_preflight.py
       "localnav/geometry.py", "localnav/field_replay.py", "localnav/field_registration.py", "localnav/feature_matching.py",
       "localnav/retrieval.py", "localnav/tiling.py", "localnav/flow_odometry.py", "localnav/flow_inputs.py",
       "localnav/flow_pipeline.py", "localnav/flow_runtime.py", "localnav/flow_hold.py", "localnav/flow_mission.py",
-      "localnav/flow_station.py", "localnav/flight_modes.py", "tools/station/flow_station_agent.py")
+      "localnav/flow_station.py", "localnav/flight_modes.py", "localnav/moving_things.py", "localnav/fast_math.py",
+      "localnav/registration.py", "localnav/registration_verified.py", "localnav/slam_map.py", "localnav/slam_tracker.py", "localnav/station_map.py",
+      "localnav/lens_calibration.py", "localnav/flight_report.py", "tools/station/flow_station_agent.py")
 
 
 def payload():
@@ -49,6 +51,7 @@ def icon():
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--payload-only", action="store_true", help="Only rebuild the Pi files, for running from source")
+    parser.add_argument("--dist", default="dist", help="Folder for the app inside output/x500_station_build. Use another one while the app is open")
     args = parser.parse_args()
     package = payload()
     if args.payload_only:
@@ -56,15 +59,15 @@ def main():
     subprocess.run([sys.executable, "-m", "PyInstaller", "--noconfirm", "--windowed", "--onedir", "--name", NAME,
         "--icon", str(icon()), "--paths", str(ROOT / "tools/station"), "--paths", str(ROOT), "--add-data", f"{package};.",
         "--add-data", f"{BUILD / 'station.ico'};.", "--exclude-module", "matplotlib", "--exclude-module", "tkinter",
-        "--specpath", str(BUILD), "--distpath", str(BUILD / "dist"), "--workpath", str(BUILD / "work"),
+        "--specpath", str(BUILD), "--distpath", str(BUILD / args.dist), "--workpath", str(BUILD / "work"),
         str(ROOT / "tools/station/x500_station.py")], check=True, cwd=ROOT)
-    target = BUILD / "dist" / NAME
+    target = BUILD / args.dist / NAME
     guide = (ROOT / "docs/hardware/x500_station.md").read_text(encoding="utf-8")
     (target / "GUIDE.md").write_text(guide.replace("](../images/", f"]({PAGES}/images/".replace("/blob/", "/raw/")).replace("](../", f"]({PAGES}/")
-                                    .replace("](tag_tiles.md)", f"]({PAGES}/hardware/tag_tiles.md)"), encoding="utf-8")
+                                    .replace("](tag_tiles.md)", f"]({PAGES}/hardware/tag_tiles.md)").replace("](stick_takeover.md)", f"]({PAGES}/hardware/stick_takeover.md)"), encoding="utf-8")
     print(target / f"{NAME}.exe")
     laptop = BUILD / f"{NAME} for laptop"
-    print(shutil.make_archive(str(laptop), "zip", BUILD / "dist", NAME))
+    print(shutil.make_archive(str(laptop), "zip", BUILD / args.dist, NAME))
 
 
 if __name__ == "__main__":

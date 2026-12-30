@@ -134,7 +134,7 @@ The same `flow_station.py` and `flow_mission.py` that run on the Pi, with a simu
 | Laptop disconnects during a hold | Finished the 20 s hold and landed, 0.056 m |
 | Out and back on GPS | Landed. First try failed: with vision enabled the Pixhawk refused to arm because nothing was sending vision messages. Fixed |
 
-Flown again on 30 December 2026, after the [flight modes page](hardware/x500_station.md#4-flight-modes) was added and every stick could take over (`output/flow_station_sitl_20261230_*`). One flight each, except the hold and the out and back, which flew twice:
+Flown again on 30 December 2026, after the [flight modes page](hardware/x500_station.md#5-flight-modes) was added and every stick could take over (`output/flow_station_sitl_20261230_*`). One flight each, except the hold and the out and back, which flew twice:
 
 | Case | Result |
 |---|---|
@@ -147,6 +147,8 @@ Flown again on 30 December 2026, after the [flight modes page](hardware/x500_sta
 | Change a setting or mode during a mission | Refused |
 
 The first version of the stick takeover asked for a centred throttle before launch. The Pixhawk refused to arm like that, so the pilot now raises the throttle during takeoff.
+
+A [script on the Pixhawk](hardware/stick_takeover.md) now does the same when the Pi has stopped. Also simulation only.
 
 ### Real Pi 5 and Camera Module 3 (still scene, nothing sent to a Pixhawk)
 

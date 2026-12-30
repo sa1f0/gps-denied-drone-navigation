@@ -1,0 +1,123 @@
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+import math
+from pathlib import Path
+import sys
+from types import SimpleNamespace
+import unittest
+
+import cv2
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/mapping"))
+from localnav.slam_map import Place, plane
+from localnav.slam_tracker import SlamTracker
+from slam_bench import CAMERA, make_floor, view
+
+
+def ring(count=90, radius=1.3):
+    return [(radius * math.sin(a), radius * math.cos(a), 1.2, 0.) for a in np.linspace(0, 2 * math.pi, count)]
+
+
+class SlamTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.floor, cls.other = make_floor(1), make_floor(2)
+        cls.noise = np.random.default_rng(1)
+
+    def look(self, spot, floor=None):
+        image = view(self.floor if floor is None else floor, *spot)
+        return np.clip(image + self.noise.normal(0, 3, image.shape), 0, 255).astype(np.uint8)
+
+    def walk(self, tracker, spots, start=0., images=None):
+        return [tracker.update(start + i / 10, self.look(s) if images is None else images[i]) for i, s in enumerate(spots)]
+
+    def errors(self, places, spots):
+        found, true = np.array([p.b for p in places]), np.array([complex(s[0], s[1]) for s in spots])
+        return abs((found - found[0]) - (true - true[0]))
+
+    def new(self, **options):
+        return SlamTracker(CAMERA, height_m=1.2, **options)
+
+    def test_a_loop_closes_and_the_map_keeps_its_size(self):
+        t = self.new()
+        places = self.walk(t, ring())
+        self.assertTrue(all(p.known for p in places))
+        self.assertGreater(t.map.counts["loops"], 0)
+        self.assertLess(self.errors(places, ring()).max(), .1)
+        self.assertLess(max(abs(np.log(abs(t.map.a)))), .05)
+        self.assertLess(t.map.memory_mb() / len(t.map.keyframes), .3)
+
+    def test_blurred_pictures_are_carried_by_flow(self):
+        t, spots = self.new(), ring()[:50]
+        images = [self.look(s) for s in spots]
+        for i in range(15, 35):
+            images[i] = cv2.blur(images[i], (17, 1))
+        places = self.walk(t, spots, images=images)
+        self.assertTrue(all(p.known for p in places))
+        self.assertEqual(len(set(t.map.piece)), 1)
+        self.assertLess(self.errors(places, spots).max(), .15)
+
+    def test_found_again_after_the_camera_was_covered(self):
+        t, spots = self.new(), ring()[:40]
+        self.walk(t, spots)
+        for i in range(12):
+            covered = t.update(4 + i / 10, np.full((360, 640), 20, np.uint8))
+        self.assertFalse(covered.known)
+        place = t.update(5.5, self.look(spots[5]))
+        self.assertTrue(place.known)
+        self.assertLess(abs(place.b - complex(spots[5][0] - spots[0][0], spots[5][1] - spots[0][1])), .06)
+
+    def test_another_place_gets_its_own_piece_and_joins_only_when_seen(self):
+        t, spots = self.new(), ring()
+        self.walk(t, spots[:20])
+        self.walk(t, [], 0)
+        far = self.walk(t, spots[45:65], 10.)
+        self.assertNotEqual(far[-1].piece, 0)
+        back = self.walk(t, spots[65:] + spots[:10], 12.)
+        self.assertEqual(back[-1].piece, 0)
+        self.assertEqual(t.map.counts["joins"], 1)
+        self.assertLess(abs(back[-1].b - complex(spots[9][0] - spots[0][0], spots[9][1] - spots[0][1])), .1)
+
+    def test_another_floor_is_never_placed_on_this_map(self):
+        t = self.new()
+        self.walk(t, ring()[:40])
+        t.map.config = replace(t.map.config, max_keyframes=1)
+        for spot in ring()[:40:8]:
+            t.map.last, t.map.lost_for = Place("lost"), 0
+            self.assertFalse(t.map.add(self.look(spot, self.other), plane(CAMERA, 1.2)).known)
+
+    def test_a_missing_height_is_carried_on(self):
+        rotation = np.array([[0., -1., 0.], [1., 0., 0.], [0., 0., 1.]])
+        t, spots = self.new(metric=True), [(.05 * i, 0., 1.2 + .015 * min(i, 30), 0.) for i in range(50)]
+        for i, s in enumerate(spots):    # The sensor stops reading above 1.3 m, the drone climbs to 1.65 m.
+            place = t.update(i / 10, self.look(s), SimpleNamespace(rotation=rotation, height=s[2] if s[2] < 1.3 else None))
+        self.assertLess(abs(place.b - 2.45), .15)
+
+    def test_map_jobs_may_run_beside_flow(self):
+        spots = ring()
+        with ThreadPoolExecutor(1) as pool:
+            t = self.new(run=lambda work: pool.submit(work))
+            places = []
+            for i, s in enumerate(spots):
+                places.append(t.update(i / 10, self.look(s)))
+                if i % 3 == 2 or i == 0:
+                    t.collect(wait=True)
+            t.collect(wait=True)
+            image, metres, corner = pool.submit(t.picture, (400, 300)).result()
+        self.assertTrue(all(p.known for p in places[1:]))
+        self.assertLess(self.errors(places[1:], spots[1:]).max(), .1)
+        self.assertGreater((image != 32).any(2).mean(), .2)
+
+    def test_a_leaning_camera_is_noticed(self):
+        t = self.new(steady=True)
+        for i in range(60):
+            t.update(i / 10, view(self.floor, .05 * i - 1.5, 0., 1.2, 0., math.radians(14)))
+        self.assertTrue(t.map.tilted())
+        straight = self.new(steady=True)
+        self.walk(straight, ring()[:50])
+        self.assertFalse(straight.map.tilted())
+
+
+if __name__ == "__main__":
+    unittest.main()

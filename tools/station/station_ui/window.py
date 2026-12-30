@@ -16,7 +16,10 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBo
 from localnav import flight_modes
 
 from . import logic
+from .lens_window import LensWindow
+from .map_page import MapPage
 from .modes import ModesPage
+from .report_page import ReportPage
 from .theme import BAD, FAINT, GOOD, WARN
 from .widgets import (Attitude, CheckRow, Histogram, Indicator, Meter, PathView, RailButton, Reading, SlideToLaunch, Video, button,
                       card, label)
@@ -25,7 +28,7 @@ LEVELS = dict(good=GOOD, warn=WARN, bad=BAD, idle=FAINT)
 SIZES = {"1280 × 720": (1280, 720), "1536 × 864": (1536, 864), "960 × 540": (960, 540)}
 LENSES = {"Standard (66°)": 66., "Wide (102°)": 102.}
 SESSION_WORDS = dict(datasets="Camera and flight data", guided="GPS mission", preflight="Preflight check", lab_focus="Focus test",
-                     lab_camera="Photo or clip", hardware="Hardware check")
+                     lab_camera="Photo or clip", hardware="Hardware check", maps="Map")
 DEFAULTS = dict(host="raspberrypi.local", user="pi", project="geolocalization-dev", key="", device="", baud=115200, lens_position=None,
                 exposure_us=None, gain=1., fps=20, size="1280 × 720", lens="Standard (66°)", camera_yaw_deg=0., max_range_m=2.,
                 camera_frd=[0., 0., 0.], range_frd=[0., 0., 0.], calibration=False, height_m=1.5, distance_m=2., hold_s=60., desk_height_m=1.)
@@ -124,7 +127,8 @@ class Window(QMainWindow):
         side = QVBoxLayout(rail)
         side.setContentsMargins(6, 12, 6, 12)
         self.pages, self.group = QStackedWidget(), QButtonGroup(self)
-        for index, (icon, text, page) in enumerate((("fly", "Fly", self.build_fly()), ("mode", "Modes", self.build_modes()), ("camera", "Camera", self.build_camera()),
+        for index, (icon, text, page) in enumerate((("fly", "Fly", self.build_fly()), ("map", "Map", self.build_map()), ("mode", "Modes", self.build_modes()),
+                                                    ("camera", "Camera", self.build_camera()), ("report", "Report", self.build_report()),
                                                     ("logs", "Logs", self.build_logs()), ("setup", "Setup", self.build_setup()))):
             tab = RailButton(icon, text)
             tab.setChecked(index == 0)
@@ -142,8 +146,18 @@ class Window(QMainWindow):
 
     def show_page(self, index):
         self.pages.setCurrentIndex(index)
-        if self.pages.currentWidget() is self.logs_page and self.connected and not self.state.get("mission"):
+        if self.pages.currentWidget() in (self.logs_page, self.report) and self.connected and not self.state.get("mission"):
             self.backend.list_sessions()
+
+    def build_map(self):
+        self.map_height = number(self.settings["desk_height_m"], .3, 5, .05, " m")
+        self.map_height.valueChanged.connect(lambda v: self.change("desk_height_m", v))
+        self.map = MapPage(self.backend.send, self.vision_config, self.map_height)
+        return self.map
+
+    def build_report(self):
+        self.report = ReportPage(lambda name: self.backend.send("report", name=name), lambda: self.backend.list_sessions())
+        return self.report
 
     def build_modes(self):
         self.modes = ModesPage(lambda action, **fields: self.backend.send(action, **fields),
@@ -355,6 +369,9 @@ class Window(QMainWindow):
         inner.addLayout(row(self.size_box, self.fps_box, label("images/s", "muted"), stretch=0))
         self.points_words = label("", "muted", wrap=True)
         inner.addWidget(self.points_words)
+        self.lens_button = button("Calibrate the lens…", self.calibrate, tip="Shows a chessboard on this screen. Lock the focus first.")
+        inner.addWidget(self.lens_button)
+        self.lens_window = LensWindow(self.backend.send, lambda: LENSES[self.settings["lens"]], lambda: self.calibration.setChecked(True))
         tools.addWidget(panel)
         tools.addStretch()
         holder = QWidget()
@@ -511,6 +528,10 @@ class Window(QMainWindow):
         self.backend.send("vision", on=on, config=self.vision_config(), record=self.record_box.isChecked(),
                           assume_level_height_m=None if self.state.get("fc") else self.desk_height.value())
 
+    def calibrate(self):
+        self.lens_window.showFullScreen()
+        self.lens_window.start()
+
     def autofocus(self):
         self.auto_button.setEnabled(False)
         self.auto_button.setText("Focusing…")
@@ -578,6 +599,7 @@ class Window(QMainWindow):
             when = name[:15]
             shown = f"{when[6:8]}/{when[4:6]}/{when[:4]}  {when[9:11]}:{when[11:13]}" if when[8:9] == "_" else name
             self.session_list.addItem(f"{shown}   {SESSION_WORDS.get(kind, kind)}")
+        self.report.set_sessions([(name, self.session_list.item(i).text().split("   ")[0]) for i, (kind, name) in enumerate(found) if kind == "datasets"])
 
     # Backend events --------------------------------------------------------------------
 
@@ -594,6 +616,8 @@ class Window(QMainWindow):
         self.connect_button.setEnabled(True)
         self.connect_button.setText("Connect")
         self.modes.forget()
+        self.map.forget()
+        self.lens_window.close()
         self.device_box.clear()
         for video in (self.video, self.tune_video):
             video.clear()
@@ -631,6 +655,20 @@ class Window(QMainWindow):
             if event.get("camera_settings") is None:
                 for video in (self.video, self.tune_video):
                     video.clear()
+        elif kind in ("map_place", "map_picture"):
+            return self.map.on_event(event)
+        elif kind == "map_saved":
+            words = self.map.saved(event)
+            self.log(words)
+            self.notify(words)
+        elif kind == "report":
+            self.report.set_report(event)
+            self.log(f"Flight report ready: {event['folder']}")
+        elif kind in ("calibration", "calibrated", "calibration_saved"):
+            self.lens_window.on_event(event)
+            if kind == "calibration_saved":
+                self.log("Lens calibration saved on the Pi." + (f" The older one is kept as {event['kept']}." if event["kept"] else ""))
+                self.backend.send("devices")
         elif kind == "ready":
             self.device_box.clear()
             self.device_box.addItems(event["devices"])
@@ -671,6 +709,10 @@ class Window(QMainWindow):
             self.notify(event["text"])
             if event.get("action") in ("mode_settings", "save_mode_settings"):
                 self.modes.failed()
+            if event.get("action") == "report":
+                self.report.failed(event["text"])
+            if self.lens_window.isVisible():
+                self.lens_window.on_event(event)
             if event.get("action") == "autofocus":
                 self.auto_button.setEnabled(True)
                 self.auto_button.setText("Focus once and lock")
@@ -698,7 +740,7 @@ class Window(QMainWindow):
     def show_frame(self, event):
         self.frame_at = time.monotonic()
         data = base64.b64decode(event["jpeg"])
-        for video in (self.video, self.tune_video):
+        for video in (self.video, self.tune_video, self.lens_window.video):
             if video.isVisible():
                 video.set_jpeg(data)
         self.sharpness.set(event["sharpness"])
@@ -776,12 +818,16 @@ class Window(QMainWindow):
         self.mode_button.setEnabled(idle and live and not flying)
         self.modes.update_state(live and self.connected, flying, bool(self.state.get("mission")), shown.get("switch"),
                                 self.pages.currentWidget() is self.modes)
+        self.map.refresh(self.connected, self.state)
+        for control in (self.report.show_button, self.report.reload_button):
+            control.setEnabled(idle)
         for control in (self.camera_button, self.rescan, self.device_box):
             control.setEnabled(idle)
         camera = bool(self.state.get("camera"))
         self.camera_button.setText("Stop camera" if camera else "Start camera")
         if self.auto_button.text() != "Focusing…":
             self.auto_button.setEnabled(idle and camera)
+        self.lens_button.setEnabled(idle and camera and self.settings["lens_position"] is not None)
         self.track_button.setEnabled(idle and camera)
         self.track_button.setText("Stop tracking" if self.state.get("vision") else "Start tracking")
         self.desk_height.setEnabled(not self.state.get("fc"))
@@ -803,5 +849,6 @@ class Window(QMainWindow):
             return event.ignore()
         self.save()
         self.clock.stop()
+        self.lens_window.close()
         self.backend.close()
         event.accept()

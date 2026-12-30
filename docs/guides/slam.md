@@ -14,7 +14,7 @@ Part of [GPS-denied drone navigation](../../README.md). Read [optical flow](opti
 | **Back end** | Moves all photos until everything agrees | Bundle adjustment in the mapper |
 | **Relocalisation** | Finds itself again after getting lost | The network, SIFT and RANSAC |
 
-The missing piece is doing it **during** the flight. Today the map is made on a computer afterwards.
+The [live map](mapping.md#watch-the-map-being-drawn) does all of this on the Pi while the camera moves. [Test results](../results/slam.md). It doesn't steer the drone yet.
 
 ## Loop closure, the important part
 
@@ -79,7 +79,7 @@ A sensible order, from easy to hard:
 
 1. **Finish the hold on optical flow.** Everything else rests on it.
 2. **Map first, then fly on it.** This works in simulation today, and suits an area we can fly over beforehand.
-3. **Close loops during the flight.** Keep a keyframe about every 0.3 m. Once a second, compare the newest with old ones nearby, and solve a small pose graph. The heavy work runs beside the flow, as the map matching already does.
+3. **Close loops during the flight.** The live map already does this with a small pose graph, beside the flow. The next step is to let it correct the drone's position, first in simulation.
 4. **Use a depth camera** for places that aren't flat, with a ready-made system.
 
 Ready-made systems are worth trying on recorded data before writing our own. All need a calibrated camera, and the ones with an IMU need good timing.

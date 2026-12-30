@@ -68,6 +68,8 @@ Above about 1.2 m, the few readings that came were also far too low. The sensor 
 
 ## Live map
 
+This is the first version. The [new one](slam.md) is lost far less often.
+
 ![Live map and height map](../images/live_and_height_map.jpg)
 
 [How to run it](../guides/mapping.md#watch-the-map-being-drawn). On the Pi, with the flight recording at real speed: 10.7 photos per second, lost for 1.5% of them.

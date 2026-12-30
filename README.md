@@ -75,7 +75,7 @@ The Pi camera on our X500 can do it too. Left is the map above, right is the sam
 | Find an earlier flight on that map | Same video | 51 of 90 photos found, the right mark all 19 times one was in view |
 | Pick the right 3 m piece of that map for a photo, on ground the network never saw | Recorded real flights, PC | In the top 5 for 62 to 65% after training on our own ground, 37 to 41% before |
 | Find the X500's position on the 12-day-old map, given a rough position | Recorded real flight, PC | 43 of 80 found with 4 s of photos (34 of 40 west, 9 of 40 east), typically within 10 cm, none wrong |
-| Draw a map live from pictures alone | Recorded real flight, Pi 5 | 10.7 photos a second. Each piece typically 5 to 8 cm off |
+| Draw a map live from pictures alone (SLAM) | Recorded real flight, accuracy on a PC, speed on the Pi 5 | Never lost, typically 7 to 13 cm off, 20 photos a second. [More](docs/results/slam.md) |
 | Match drone frames to phone photos of the ground | Recorded real flight | 16 of 29 checked frames matched, none to the wrong place |
 | Pick the right satellite photo out of 951, new buildings | University-1652 test photos | **84.5%** right first time (first version: 8.9%) |
 | Same, out of four places in Hong Kong | 24 photos | 17 of 24 (first version: 15) |
@@ -163,7 +163,7 @@ This code can arm motors and fly a real drone. Test with the propellers off, kee
 1. Get a height sensor that works above 1 m, and put the strip matcher in the flight program.
 2. Calibrate the real camera and fix its focus, then map a place with it and test optical flow along a measured path.
 3. Hold position by camera in a real flight.
-4. Build the map during the flight instead of afterwards (SLAM).
+4. Let the live map (SLAM) correct the drone's position in flight, first in simulation.
 
 ## Licence
 

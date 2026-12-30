@@ -9,10 +9,15 @@ come back over your own path. The yellow frame is what the camera sees now. If t
 to a part already on the map. If you don't, a new piece of map is started and joined when you come back.
 
 --height-m is the height of the camera at the start. It only sets the size in metres. No Pixhawk is needed,
-and nothing is sent to one. The first form runs the work on the Pi and only shows the result here.
+and nothing is sent to one. Moving fast blurs the pictures, so in a dim room add light or a short exposure, such as
+--exposure-us 4000 --gain 12.
+
+Optical flow now carries the position between SIFT matches, see localnav/slam_map.py. --version 1 is the older map
+without flow. The first form runs the work on the Pi and only shows the result here.
 """
 import argparse
 import json
+import math
 from pathlib import Path
 import queue
 import shlex
@@ -27,6 +32,33 @@ import cv2
 import numpy as np
 
 from localnav.live_map import LiveMap, ground_width
+from localnav.slam_tracker import SlamTracker
+
+
+class NewMap:
+    """SLAM with flow, behind the same few names the older LiveMap has."""
+
+    def __init__(self, width, height, hfov_deg, height_m):
+        focal = width / 2 / math.tan(math.radians(hfov_deg) / 2)
+        self.tracker = SlamTracker([[focal, 0, (width - 1) / 2], [0, focal, (height - 1) / 2], [0, 0, 1]], height_m=height_m or 1.2, steady=True)
+        self.metres_per_pixel = 1. if height_m else 0.      # Its places are in metres already.
+
+    keyframes = property(lambda self: self.tracker.map.keyframes)
+    piece = property(lambda self: self.tracker.map.piece)
+    last = property(lambda self: self.tracker.place())
+    loops = property(lambda self: self.tracker.map.counts["loops"])
+    joins = property(lambda self: self.tracker.map.counts["joins"])
+    dropped = property(lambda self: self.tracker.map.counts["refused_loops"])
+
+    def add(self, image, seconds):
+        return self.tracker.update(seconds, image)
+
+    def picture(self, size):
+        image, metres, _ = self.tracker.picture(size)
+        return image, metres if self.metres_per_pixel else None
+
+    def advice(self):
+        return "Point it straight down" if self.tracker.map.tilted() else ""
 
 
 def pi_frames(args):
@@ -77,6 +109,8 @@ def compose(live, image, rate, size=(1100, 720)):
         length = next(v for v in (5, 2, 1, .5, .2, .1) if v / metres < 220 or v == .1)
         cv2.line(out, (24, size[1] - 24), (24 + round(length / metres), size[1] - 24), (255, 255, 255), 3)
         cv2.putText(out, f"{length:g} m", (24, size[1] - 34), cv2.FONT_HERSHEY_SIMPLEX, .6, (255, 255, 255), 1, cv2.LINE_AA)
+    if getattr(live, "advice", str)():
+        lines.append((live.advice(), (90, 190, 255)))
     for text, colour in lines:
         cv2.putText(out, text, (size[0] - side + 14, y), cv2.FONT_HERSHEY_SIMPLEX, .6, colour or (225, 225, 225), 1, cv2.LINE_AA)
         y += 32
@@ -90,7 +124,8 @@ def work(args, show):
     try:
         for image, seconds in frames:
             if live is None:
-                live = LiveMap(metres_per_pixel=ground_width(args.height_m, args.hfov_deg) / 480 if args.height_m else 0.)
+                live = NewMap(image.shape[1], image.shape[0], args.hfov_deg, args.height_m) if args.version == 2 else \
+                    LiveMap(metres_per_pixel=ground_width(args.height_m, args.hfov_deg) / 480 if args.height_m else 0.)
             place = live.add(image, seconds)
             times.append(place.work_ms)
             states.append(place.state)
@@ -122,7 +157,8 @@ def work(args, show):
 def remote(args, show):
     """Start this program on the Pi and show the screens it sends back."""
     folder = args.pi_folder.rstrip("/")
-    command = [f"{args.pi_python}", "-u", "tools/mapping/live_map.py", "--camera", "pi", "--stream", "--hfov-deg", str(args.hfov_deg)]
+    command = [f"{args.pi_python}", "-u", "tools/mapping/live_map.py", "--camera", "pi", "--stream", "--hfov-deg", str(args.hfov_deg),
+               "--version", str(args.version)]
     for name in ("height_m", "lens_position", "exposure_us", "gain", "seconds", "output"):
         value = getattr(args, name)
         if value:
@@ -224,6 +260,7 @@ def main():
     p.add_argument("--every", type=int, default=3, help="for a video: use every n-th picture")
     p.add_argument("--seconds", type=float)
     p.add_argument("--output", type=Path, help="folder for the finished map and the numbers")
+    p.add_argument("--version", type=int, choices=[1, 2], default=2, help="2: with optical flow. 1: the older map")
     p.add_argument("--no-window", action="store_true")
     p.add_argument("--stream", action="store_true", help=argparse.SUPPRESS)
     p.add_argument("--key", type=Path, help="SSH key for --pi")

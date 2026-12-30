@@ -1,16 +1,18 @@
 # X500 Station: the flight app
 
-A Windows app for the X500. It shows live telemetry, tunes the camera, explains and sets up the flight modes, and flies short missions. The app runs on your laptop and talks over Wi-Fi to the Raspberry Pi on the drone. The Pi talks to the Pixhawk.
+A Windows app for the X500. It shows live telemetry, tunes the camera, draws a map, explains and sets up the flight modes, flies short missions and reports on each flight. The app runs on your laptop and talks over Wi-Fi to the Raspberry Pi on the drone. The Pi talks to the Pixhawk.
 
 All pictures here come from the demo, so their numbers are made up. Changing modes and settings, every mission and the stick takeover were tested [in simulation](../optical_flow_hold.md#the-x500-station-pi-program-flown-in-gazebo) with this app's Pi program. The app has not flown the real drone yet.
 
 1. [Put it on your laptop](#1-put-it-on-your-laptop)
 2. [Connect](#2-connect)
 3. [Set up the camera](#3-set-up-the-camera)
-4. [Flight modes](#4-flight-modes)
-5. [Fly a mission](#5-fly-a-mission)
-6. [Get the recordings](#6-get-the-recordings)
-7. [Before the first vision hold](#before-the-first-vision-hold)
+4. [Draw a map](#4-draw-a-map)
+5. [Flight modes](#5-flight-modes)
+6. [Fly a mission](#6-fly-a-mission)
+7. [Read the flight report](#7-read-the-flight-report)
+8. [Get the recordings](#8-get-the-recordings)
+9. [Before the first vision hold](#before-the-first-vision-hold)
 
 ## 1. Put it on your laptop
 
@@ -49,7 +51,37 @@ The app copies its own program to the Pi and finds the Pixhawk's USB cable by it
 
 **Record without flying:** propellers off, Pi and Pixhawk connected. Tick **Record**, then press **Start tracking**. The drone doesn't have to be armed. [How to carry it and turn it into a map](../guides/mapping.md#without-flying).
 
-## 4. Flight modes
+### Calibrate the lens
+
+![Calibrating the lens](../images/station_lens.png)
+
+Every lens bends the picture a little. This measures how much, using a chessboard on your laptop's screen. No printer needed.
+
+1. Lock the focus where it will be in flight.
+2. On **Camera**, press **Calibrate the lens…** and turn the screen's brightness up.
+3. Hold the camera 0.4 to 1 m from the screen and follow the green text. Hold still at each place. It takes a photo by itself.
+4. After 16 photos press **Finish**. It passes only if all three checks pass.
+5. Press **Save on the Pi and use it**. An older calibration is kept beside the new one.
+
+Do it again if you change the focus, the picture size or the lens. If the board looks blurred at this distance, use a bigger screen from farther away, so that the focus can stay where it is.
+
+This has been tested with drawn pictures of a known lens, not yet with the real camera.
+
+## 4. Draw a map
+
+![The Map page](../images/station_map.png)
+
+1. Start the camera, then press **Start map** on the **Map** page. The Pixhawk is optional.
+2. Point the camera **straight down** and move over the ground. The yellow frame is what the camera sees now.
+3. Cross your own path now and then. Each crossing corrects the map.
+4. If it says it is lost, go back to a place already on the map.
+5. **Save map…** stores the picture on the Pi and on your laptop.
+
+With a Pixhawk connected it uses its tilt, heading and height, so the map is in metres and north is up. Without one, it assumes the camera stays level at the height you entered.
+
+The map never steers the drone, and it stops when you prepare a mission. [How well it works](../results/slam.md).
+
+## 5. Flight modes
 
 ![The Modes page](../images/station_modes.png)
 
@@ -100,7 +132,7 @@ The app won't save a switch that has no mode you can fly by hand.
 
 **Use this mode** and **Set mode** only work while the drone is disarmed. In the air, use the transmitter. If the switch moves, the Pixhawk follows the switch.
 
-## 5. Fly a mission
+## 6. Fly a mission
 
 ![Ready to fly](../images/station_ready.png)
 
@@ -125,11 +157,24 @@ The app won't save a switch that has no mode you can fly by hand.
 - **LAND** ends any mission. A vision hold goes back to GPS first.
 - **Taking over: move any stick.** A move of 15% on roll, pitch, yaw or throttle ends the mission and gives you the drone in Alt Hold. This also works while a mission is landing, except that lowering the throttle then counts as normal.
 - **Why the throttle must be in the middle:** Alt Hold uses it to climb and descend. If you take over with the throttle down, for example during the climb, the drone descends at once.
-- **The Pi does the stick takeover.** If the Pi stops or its cable comes loose, the sticks can't end Guided mode. Then **use the mode switch**, which always works because it goes straight to the Pixhawk. Keep a thumb near it.
+- **The Pi does the stick takeover.** If the Pi stops or its cable comes loose, the sticks can't end Guided mode. Then **use the mode switch**, which goes straight to the Pixhawk. Keep a thumb near it. A [small script for the Pixhawk](stick_takeover.md) closes this gap, so far tested only in simulation.
 - **Laptop disconnects:** the Pi finishes the mission and lands.
 - **Pi stops during a vision hold:** in simulation the Pixhawk took about 8 s to notice, and the drone drifted 3.7 m before it landed. **The pilot must take over at once.** Keep at least 5 m clear on every side.
 
-## 6. Get the recordings
+## 7. Read the flight report
+
+![The Report page](../images/station_report.png)
+
+After each mission, open **Report**: the newest flight is already there. For an older one, choose it and press **Show report**. It shows:
+
+- the path by the Pixhawk and by the camera, and how far apart they were
+- how long it held on vision and how far it moved
+- how often the height sensor answered, and its longest gap
+- battery, satellites and the Pixhawk's warnings
+
+GPS itself drifts by a metre or more, so a large difference isn't always the camera's fault.
+
+## 8. Get the recordings
 
 ![The Logs page](../images/station_logs.png)
 
@@ -138,7 +183,7 @@ Every mission is recorded on the Pi if the camera is on. On **Logs**, choose a r
 ## Before the first vision hold
 
 - **Height sensor:** in our real flight it answered 99% of the time below 0.6 m, but only 27% between 1.0 and 1.2 m and less above that. The vision hold flies at 1.5 m or higher, so this must be fixed or the sensor replaced first. [The measurements](../results/pi_and_real_flight.md).
-- Calibration file made at flight focus and image size, saved on the Pi as `calibration/camera.json`. The [3D-printed tiles](tag_tiles.md) make one.
+- Calibration file made at flight focus and image size, saved on the Pi as `calibration/camera.json`. [Calibrate the lens](#calibrate-the-lens) makes one, and so do the [3D-printed tiles](tag_tiles.md).
 - Camera and height sensor positions measured and entered in **Setup**.
 - Vision parameters set on the Pixhawk (see `config/flow_hold_sitl.parm`). They have not been applied. The app checks them and refuses to start a vision hold if they are wrong.
 - With `VISO_TYPE` set to 1, the Pixhawk **won't arm in any mode unless the Pi is running and connected in this app**. Set it back to 0 to fly without the Pi.
@@ -149,6 +194,8 @@ Every mission is recorded on the Pi if the camera is on. On **Logs**, choose a r
 ```powershell
 & "$HOME\venvs\x500_station\Scripts\python.exe" tools/packaging/package_x500_station.py
 ```
+
+If the app is open, Windows won't let it be replaced. Close it, or add `--dist dist_new`.
 
 Use a python.org Python with PySide6-Essentials, paramiko, opencv-python-headless, numpy, pillow and pyinstaller. Anaconda's Python can't load the current Qt.
 
@@ -170,5 +217,8 @@ To run from source instead, make the Pi files once, then start the app:
 | Pi program | `tools/station/flow_station_agent.py`, `localnav/flow_station.py` |
 | Flight modes and their settings | `localnav/flight_modes.py`, `tools/station/station_ui/modes.py` |
 | Missions | `localnav/flow_mission.py` |
+| Map | `localnav/station_map.py`, `localnav/slam_tracker.py`, `localnav/slam_map.py` |
+| Lens calibration, flight report | `localnav/lens_calibration.py`, `localnav/flight_report.py` |
+| Stick takeover on the Pixhawk | `tools/pixhawk/stick_takeover.lua` |
 | Camera | `localnav/live_camera.py` |
 | Gazebo test of the Pi program | `scripts/run_flow_station_sitl.py` |
