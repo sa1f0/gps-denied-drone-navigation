@@ -139,11 +139,11 @@ class Simulator:
             self.truth.close()
 
 
-def start_gazebo(folder, stack):
+def start_gazebo(folder, stack, ground=ground_texture):
     plugins = Path.home() / "ardupilot_gazebo"
     if not (plugins / "build/libArduPilotPlugin.so").is_file() or not shutil.which("gz"):
         raise RuntimeError("Run this in the Ubuntu VM with Gazebo and ardupilot_gazebo")
-    ground_texture(folder / "ground.png")
+    ground(folder / "ground.png")
     world = folder / "world.sdf"
     world.write_text((ROOT / "worlds/flow_hold.sdf").read_text(encoding="utf-8").replace(
         "<albedo_map>TEXTURE<", f"<albedo_map>{folder / 'ground.png'}<"), encoding="utf-8")

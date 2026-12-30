@@ -19,7 +19,7 @@ import cv2
 import numpy as np
 
 from anim import BLUE, DIM, GREEN, GREY, ORANGE, RED, TEAL, WHITE, YELLOW, Canvas, mix, save, smooth, step
-from make_step_gifs import PAIR, Flight, Gate, credit, grey, sift
+from make_step_gifs import PAIR, Flight, Gate, Park, credit, grey, sift
 
 MADE_UP = "made-up numbers"
 
@@ -544,8 +544,11 @@ def contrast(gate):
     return draw, 8
 
 
+OVER = 2420                  # The flying camera's photo used to explain following a patch.
+
+
 def lucas_kanade(flight):
-    old = grey(flight.photo(PAIR[0]))
+    old = grey(flight.photo(OVER if isinstance(flight, Park) else PAIR[0]))
     new = cv2.warpAffine(old, np.float32([[1, 0, -8.4], [0, 1, -6.2]]), (640, 360), borderMode=cv2.BORDER_REPLICATE)
     from localnav.flow_odometry import ground_points
     spots = ground_points(old, 200)[:, 0]
@@ -578,7 +581,7 @@ def lucas_kanade(flight):
 
     def draw(c, t):
         c.title("Lucas–Kanade: where did this patch go?")
-        credit(c)
+        credit(c, source=flight)
         c.picture(region(old), 24, 96, side, show=step(t, .2, .5))
         c.picture(region(new), 294, 96, side, show=step(t, 1.2, .5))
         c.text(129, 80, "photo", 16, GREY)
@@ -608,14 +611,14 @@ def lucas_kanade(flight):
 
 def pyramid(flight):
     p, move = np.array([198., 223.]), np.array([33., -23.])
-    new = cv2.warpAffine(flight.photo(PAIR[0]), np.float32([[1, 0, move[0]], [0, 1, move[1]]]), (640, 360), borderMode=cv2.BORDER_REFLECT)
+    new = cv2.warpAffine(flight.photo(OVER if isinstance(flight, Park) else PAIR[0]), np.float32([[1, 0, move[0]], [0, 1, move[1]]]), (640, 360), borderMode=cv2.BORDER_REFLECT)
     q = p + move
     far = float(np.linalg.norm(q - p))
     sizes = [(80, 60), (160, 180), (320, 400)]
 
     def draw(c, t):
         c.title("Image pyramid: big steps on small photos")
-        credit(c)
+        credit(c, source=flight)
         for i, (w, x) in enumerate(sizes):
             on = step(t, .3 + .5 * (2 - i), .6)
             small = cv2.resize(new, (w, w * 9 // 16), interpolation=cv2.INTER_AREA)
@@ -887,9 +890,9 @@ ROUTE = dict(mapping=mapping)
 SCENES = [*IDEAS, *REAL, *FLOWN, *ROUTE]
 
 
-def make(name, session, flown, route, output, stills):
+def make(name, session, flown, route, output, stills, park=False):
     cv2.setNumThreads(1)
-    draw, seconds = IDEAS[name]() if name in IDEAS else REAL[name](Flight(session) if name in RECORDED else Gate()) if name in REAL else FLOWN[name](flown) if name in FLOWN else ROUTE[name](route)
+    draw, seconds = IDEAS[name]() if name in IDEAS else REAL[name](Flight(session) if name in RECORDED else Park() if park else Gate()) if name in REAL else FLOWN[name](flown) if name in FLOWN else ROUTE[name](route)
     if not stills:
         return save(draw, seconds, output / f"{name}.gif", 64 if name == "homography" else 128)
     shots = []
@@ -908,12 +911,13 @@ def main():
     p.add_argument("--output", type=Path, default=Path("docs/images/steps"))
     p.add_argument("--only", nargs="+", choices=SCENES)
     p.add_argument("--stills", action="store_true", help="save six moments of each scene as one PNG, for checking")
+    p.add_argument("--park", action="store_true", help="use the Kowloon Park images (keep the results private, see Park)")
     p.add_argument("--jobs", type=int, default=4)
     a = p.parse_args()
     names = a.only or [n for n in SCENES if (n not in RECORDED or a.session) and (n not in FLOWN or a.flight) and (n not in ROUTE or a.route)]
     a.output.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(a.jobs) as pool:
-        jobs = {n: pool.submit(partial(make, n, a.session, a.flight, a.route, a.output, a.stills)) for n in names}
+        jobs = {n: pool.submit(partial(make, n, a.session, a.flight, a.route, a.output, a.stills, a.park)) for n in names}
         for n, job in jobs.items():
             try:
                 job.result()

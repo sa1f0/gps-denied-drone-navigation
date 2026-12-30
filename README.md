@@ -70,6 +70,12 @@ This is **SLAM**. No map, markers or GPS are needed beforehand. When the drone r
 
 **[How SLAM works →](docs/guides/slam.md)** · **[Test results →](docs/results/slam.md)**
 
+**What it is for:** the drone searches an area it has never seen, draws the map as it goes, finds a crosshair and flies back to it.
+
+![A simulated search for a crosshair](docs/images/crosshair_search.gif)
+
+*Simulated flight, 13 times faster.* **[How the search works →](docs/simulation/crosshair_search.md)**
+
 ## Results so far
 
 ![Results in six charts](docs/images/results.png)
@@ -92,6 +98,7 @@ This is **SLAM**. No map, markers or GPS are needed beforehand. When the drone r
 | Draw a map live from pictures alone (SLAM) | Recorded real flight, accuracy on a PC, speed on the Pi 5 | Never lost, typically 7 to 13 cm off, 20 photos a second. [More](docs/results/slam.md) |
 | Correct optical flow with SLAM on an 80 m route, four cases | Simulation | Safe, but no better than flow alone: corner error 0.19 to 0.66 m, against 0.13 to 0.77 m. A 5° heading error failed the 0.5 m limit both ways. [More](docs/results/slam.md#correcting-the-drone-in-flight-in-simulation) |
 | Hold for 60 s with SLAM on, flown by the app's Pi program | Simulation | 6 cm at most, twice. Also held when SLAM was killed or frozen in the air. [More](docs/optical_flow_hold.md#the-x500-station-pi-program-flown-in-gazebo) |
+| Search an unknown 8 × 8 m area for a crosshair, on vision with SLAM | Simulation, nine flights | Found all 7 and hovered within 11 cm. Nothing found in an empty area or among decoys. [More](docs/simulation/crosshair_search.md) |
 | Match drone frames to phone photos of the ground | Recorded real flight | 16 of 29 checked frames matched, none to the wrong place |
 | Pick the right satellite photo out of 951, new buildings | University-1652 test photos | **84.5%** right first time (first version: 8.9%) |
 | Same, out of four places in Hong Kong | 24 photos | 17 of 24 (first version: 15) |
