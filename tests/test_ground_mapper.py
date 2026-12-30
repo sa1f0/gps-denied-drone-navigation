@@ -1,7 +1,10 @@
 """Check maps made from rendered flights whose true camera positions are known."""
 import math
+from pathlib import Path
+import tempfile
 import unittest
 
+import cv2
 import numpy as np
 
 from localnav.ground_mapper import MapperConfig, View, build, mosaic
@@ -68,6 +71,23 @@ class MapperTest(unittest.TestCase):
         patch = picture[int(row) - 3:int(row) + 4, int(col) - 3:int(col) + 4].mean()
         source = views[0].image[SIZE[1] // 2 - 8:SIZE[1] // 2 + 8, SIZE[0] // 2 - 8:SIZE[0] // 2 + 8].mean()
         self.assertAlmostEqual(patch, source, delta=25)
+
+    def test_saved_photos_land_on_the_right_part_of_the_map(self):
+        from tools.mapping.build_ground_map import save, save_photos
+        views = flight(self.ground, sensors=False)[0][:6]
+        solution, _, report = build(views, CAMERA, self.config, known_pose=False)
+        with tempfile.TemporaryDirectory() as folder:
+            folder = Path(folder)
+            save(solution, dict(report), folder, .01)
+            save_photos(solution, folder, size=SIZE)
+            picture = cv2.imread(str(folder / "map.png"))
+            with np.load(folder / "photos.npz") as saved:
+                self.assertEqual(len(saved["image"]), 6)
+                for image, matrix in zip(saved["image"], saved["H"]):
+                    seen = cv2.warpPerspective(picture, np.linalg.inv(matrix), SIZE)
+                    inner = np.s_[20:-20, 20:-20, 0]
+                    soft = [cv2.GaussianBlur(x, (0, 0), 3)[inner].ravel() for x in (image, seen)]
+                    self.assertGreater(np.corrcoef(*soft)[0, 1], .9)
 
     def test_marks_give_a_video_map_its_size_and_direction(self):
         from tools.mapping.build_ground_map import fit_marks

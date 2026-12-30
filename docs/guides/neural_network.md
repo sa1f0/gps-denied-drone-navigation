@@ -4,7 +4,7 @@ The network answers one question: **which of these map photos shows the place un
 
 ![Drone and satellite photos go through the same small network](../images/network.svg)
 
-There are two versions. **Version 1** (ResNet-50) is still what the flight program uses by default. **Version 2** (December 2026) is far better and faster in tests. Its MobileNetV4-Small has flown in simulation as part of [the filter](sensor_fusion.md), but not on the real drone. Its HGNetV2-B0 is our pick so far, and has flown two simulated routes on [a map the drone made itself](mapping.md).
+There are two versions. **Version 1** (ResNet-50) is still what the flight program uses by default. **Version 2** (December 2026) is far better and faster in tests. Its MobileNetV4-Small has flown in simulation as part of [the filter](sensor_fusion.md), but not on the real drone. Its HGNetV2-B0 is the best at buildings we would use, and has flown two simulated routes on [a map the drone made itself](mapping.md).
 
 ## Why a network at all?
 
@@ -70,7 +70,56 @@ Version 1 found **67.7% of the buildings it was trained on, but only 8.9% of new
 
 We can't say how much each change helped, because we made them together. We do know size alone isn't the answer: Small beat Medium. The choice of network does matter: HGNetV2-B0, trained in exactly the same way as Small, did clearly better on buildings.
 
-**What this doesn't show.** University-1652 shows buildings from an angle. Our camera looks straight down, often at plain ground, which is harder: on our paving, the right photo came first at most half the time, and the best network for buildings was not the best there. We need training photos of that kind.
+**What this doesn't show.** University-1652 shows buildings from an angle. Our camera looks straight down, often at plain ground, which is harder: on our paving, the right photo came first at most half the time, and the best network for buildings was not the best there. So we trained it on our own ground too.
+
+## Teaching it our own ground
+
+All tests above use buildings, or few photos. So we made a harder one from our own flights: 305 photos, 254 of them from the X500's Pi camera, on a map made by another drone on another flight. For the Pi photos, that map is 12 days older. The network has to pick the right 3 m piece out of 66, which overlap.
+
+The networks that do so well on buildings did badly here. The right piece was in the top 5 for only 14 to 54% of the Pi photos, depending on network and side. Guessing gives about 10%. HGNetV2-B0, our pick for buildings, did worse than MobileNetV4-Small.
+
+**What we did.** We continued training for another 500 steps, about two to seven minutes depending on how busy the graphics card is, with three kinds of pairs in every step:
+
+- photos of our ground, with the piece of map they show
+- two pieces cut from the same satellite photo, so that it learns ground in general
+- buildings, so that it doesn't forget them completely
+
+**A fair test.** We split the courtyard in two, trained on one side and tested on the other, then swapped. The network never saw the ground it was tested on.
+
+Repeating the training two more times with other random starts gave 60 to 73%, so the gain isn't luck.
+
+| MobileNetV4-Small, right piece in top 5 | Before | After | Guessing |
+|---|---|---|---|
+| Tested on the east side, 166 photos | 41% | **65%** | 12% |
+| Tested on the west side, 139 photos | 37% | **62%** | 10% |
+| *Right piece first*, east / west | 15% / 9% | 22% / 22% | 2% |
+
+- It learned something about paving that carries over to paving it hasn't seen. But both sides are the same courtyard, so this doesn't show that it works on another campus.
+- **Photos of our own ground were needed.** With only satellite pieces and buildings, Small got better on one side and worse on the other.
+- The network matters. Trained the same way, HGNetV2-B0 reached 71 to 72% on the Pi photos of the west side but only 40 to 44% on the east. Small reached 72% and 60 to 63%, and is faster, so **Small is now our pick for flying over our own ground.**
+- On the side it trained on, it finds nearly every photo. That is memory, not skill, but it is useful: train on the place you will fly over.
+
+**The price: it forgot some buildings.** The final network, trained on the whole courtyard, compared with the one it started from:
+
+| | Before | After |
+|---|---|---|
+| University-1652, right first time out of 951 | **78.8%** | 68.3% |
+| Four places in Hong Kong, first | **17 of 24** | 15 of 24 |
+
+Averaging the weights of the two networks only traded one for the other. So we keep both: the **ground** network for maps the drone made itself, and the general one for satellite maps.
+
+The final network has no accuracy figure of its own for the courtyard, because it has now seen all of it. It has not flown, not even in simulation, and has not run on the Pi. It is the same size as Small, so it should be equally fast.
+
+To do this with your own flights, make the maps with `--save-photos`, then test and train:
+
+```bash
+python tools/mapping/build_ground_map.py SESSION --save-photos --output output/my_map
+python tools/retrieval/train_on_ground.py weights/onnx_v2_small/checkpoint.pt --flight output/my_map --test-area -4 0 -4 4 --output output/ground_test
+python tools/retrieval/train_on_ground.py weights/onnx_v2_small/checkpoint.pt --flight output/my_map --output output/ground_final
+```
+
+`--test-area` keeps one part of the map out of training: north from, north to, east from, east to, in metres. If the photos and the map come from the same flight, the test result will be too good.
+
 
 ## Why it doesn't have to be perfect
 
@@ -96,6 +145,7 @@ We stopped the teacher after 3 of its 8 passes, because it had levelled off.
 | What | File |
 |---|---|
 | Version 2: training and testing | [`train_matcher.py`](../../tools/retrieval/train_matcher.py), [`evaluate_matcher.py`](../../tools/retrieval/evaluate_matcher.py) |
+| Training on our own ground | [`train_on_ground.py`](../../tools/retrieval/train_on_ground.py) |
 | Version 1: training and testing | [`train_classifier.py`](../../research/training/train_classifier.py), [`evaluate_university1652.py`](../../tools/retrieval/evaluate_university1652.py) |
 | Saving version 1 for the Pi (ONNX) | [`tools/retrieval/export_encoders.py`](../../tools/retrieval/export_encoders.py) |
 | Building the map index | [`tools/retrieval/build_local_index.py`](../../tools/retrieval/build_local_index.py) |

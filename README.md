@@ -69,13 +69,15 @@ The Pi camera on our X500 can do it too. Left is the map above, right is the sam
 | Map an 8 × 8 m area from drone video | Recorded real flight, different drone | 9 cm typical error, 16 cm largest |
 | Map the same place with the X500's Pi camera, 12 days later | Recorded real flight, PC | Typically 2 to 4 cm from the first map where features matched, about 25 cm at one corner |
 | Find an earlier flight on that map | Same video | 51 of 90 photos found, the right mark all 19 times one was in view |
+| Pick the right 3 m piece of that map for a photo, on ground the network never saw | Recorded real flights, PC | In the top 5 for 62 to 65% after training on our own ground, 37 to 41% before |
+| Find the X500's position on the 12-day-old map, given a rough position | Recorded real flight, PC | 36 of 80 found, typically 6 cm off, none wrong |
 | Match drone frames to phone photos of the ground | Recorded real flight | 16 of 29 checked frames matched, none to the wrong place |
 | Pick the right satellite photo out of 951, new buildings | University-1652 test photos | **84.5%** right first time (first version: 8.9%) |
 | Same, out of four places in Hong Kong | 24 photos | 17 of 24 (first version: 15) |
 | Track the ground live | Real Pi 5 on a desk | 20 photos a second |
 | Navigate by camera | **Real flight** | **Not tested yet** |
 
-The new networks, the improved matcher and the filter have not run on the Pi or the real drone. They have only flown in simulation. The map-only flight program still uses the first versions by default. The simulations had no wind and an ideal lens. The real map was made afterwards on a PC, not used in flight. The matcher was developed on the same recorded flight it was tested on. More detail: [network](docs/guides/neural_network.md#results), [matching](docs/guides/sift_and_ransac.md#how-it-did-on-a-real-flight), [optical flow](docs/optical_flow_hold.md#results-so-far).
+The new networks, the improved matchers and the filter have not run on the Pi or the real drone. They have only flown in simulation. The map-only flight program still uses the first versions by default. The simulations had no wind and an ideal lens. The real map was made afterwards on a PC, not used in flight. The matcher was developed on the same recorded flight it was tested on. More detail: [network](docs/guides/neural_network.md#results), [matching](docs/guides/sift_and_ransac.md#how-it-did-on-a-real-flight), [optical flow](docs/optical_flow_hold.md#results-so-far).
 
 ## What we learned
 

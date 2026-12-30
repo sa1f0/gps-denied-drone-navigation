@@ -164,6 +164,28 @@ So the neural network doesn't have to be right first time. It only has to get th
 
 **Keep in mind:** this was worked out on a computer after the flight, not used to fly. We developed the matcher on this same flight, so a new flight may score lower. The other 13 marked frames got no answer.
 
+## Using what the drone already knows
+
+The matcher above looks at one photo and knows only its height. The drone knows more: its heading, and from [optical flow](optical_flow.md) roughly where it is. A second matcher uses all of it:
+
+- **Heading and height.** SIFT gives every point a direction and a size. In a right pair, both must agree with the heading and height. Most wrong pairs fail here, before RANSAC.
+- **Rough position.** Only ground within 1.2 m of where flow says we are is searched.
+- **Several photos.** Flow knows how the last photos lie next to each other. They are joined into one strip and matched together, so ground with few details still gives enough points.
+
+We tried it on photos from the X500's Pi camera and a map made by another drone **12 days earlier**. For each of 80 moments we gave it a position that was off by about 0.5 m, a heading off by about 5° and a height off by about 5%:
+
+| Positions found | Concrete with marks, west | Plain slabs, east | Wrong |
+|---|---|---|---|
+| One photo | 27 of 40 | 0 of 40 | 0 |
+| Strip of the last 4 seconds | **29 of 40** | **7 of 40** | 0 |
+
+- Found positions were typically 6 cm off, 95% within about 25 cm, and 40 cm at worst. More than 50 cm would have counted as wrong. The true positions come from matching the two maps, so they have a few centimetres of error too.
+- **When we told it a place 2.5 m away from the true one, it gave no position in all 160 tries.** That matters more than the number found.
+- An earlier try without heading or a rough position found 7 of 60.
+- Plain slabs are still hard. Most of the time there is no answer, and the drone has to rely on flow.
+
+The starting values were the true ones with errors added, because this old video has no height or heading. The method was tuned on this same flight, and a match took 0.5 to 3 s on a busy PC. That is too slow for the Pi as it is, so it is **not in the flight program yet**.
+
 ## Where it goes wrong
 
 - **Blur and plain ground.** Without texture, there is nothing to find.
@@ -188,6 +210,7 @@ To use your own photos, replace the three in [`docs/images/sift_ransac/`](../ima
 |---|---|
 | Matching a camera image to the map in flight | [`localnav/registration.py`](../../localnav/registration.py) |
 | The improved version for flight, with every step in this guide | [`localnav/registration_verified.py`](../../localnav/registration_verified.py) |
+| The matcher that uses heading, position and several photos | [`localnav/strip_matcher.py`](../../localnav/strip_matcher.py) |
 | The same steps for recorded flights | [`localnav/field_registration.py`](../../localnav/field_registration.py) |
 | Comparing both on marked frames | [`tools/retrieval/compare_matchers.py`](../../tools/retrieval/compare_matchers.py) |
 | The flight comparison | [`tools/retrieval/compare_verification_policies.py`](../../tools/retrieval/compare_verification_policies.py) |

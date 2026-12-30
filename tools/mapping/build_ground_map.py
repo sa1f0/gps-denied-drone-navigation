@@ -35,7 +35,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from localnav.dataset import camera_arm_timestamp
 from localnav.field_replay import armed_frame, read_rows
 from localnav.flow_pipeline import FlowPipeline, PipelineConfig
-from localnav.ground_mapper import MapperConfig, View, build, mosaic, nadir
+from localnav.ground_mapper import MapperConfig, View, build, mosaic, nadir, straighten
 
 
 def sharpness(gray):
@@ -183,6 +183,27 @@ def save(solution, report, output, metres_per_pixel, to_map=None):
     return report
 
 
+def save_photos(solution, output, to_map=None, size=(640, 360)):
+    """Each photo and the matrix from its pixels to pixels of map.png, for tools/retrieval/train_on_ground.py."""
+    solution = straighten(solution)
+    spec = json.loads((output / "map.json").read_text(encoding="utf-8"))
+    g, (north, east) = spec["geometry"], spec["centre_north_east_m"]
+    step, (w, h) = g["width_m"] / g["width_px"], size
+    index = np.flatnonzero(solution.used)
+    tall, wide = solution.views[index[0]].image.shape[:2]
+    corners = np.float64([[0, 0], [wide - 1, 0], [wide - 1, tall - 1], [0, tall - 1]])
+    images, matrices = [], []
+    for i in index:
+        ne = solution.ground(i, corners)
+        if to_map is not None:
+            ne = ne @ to_map[:, :2].T + to_map[:, 2]
+        spots = np.column_stack([(ne[:, 1] - east + g["width_m"] / 2) / step, (north + g["height_m"] / 2 - ne[:, 0]) / step]) - .5
+        images.append(cv2.resize(solution.views[i].image, size, interpolation=cv2.INTER_AREA))
+        matrices.append(cv2.getPerspectiveTransform(np.float32([[0, 0], [w - 1, 0], [w - 1, h - 1], [0, h - 1]]), np.float32(spots)))
+    np.savez(output / "photos.npz", image=np.stack(images), H=np.stack(matrices),
+             seconds=np.array([getattr(solution.views[i], "seconds", np.nan) for i in index]))
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("session", type=Path, help="recording folder, or a video file")
@@ -205,6 +226,7 @@ def main():
     p.add_argument("--marks", type=Path, help="measured marks, for a video")
     p.add_argument("--photos-per-s", type=float, default=4., help="for a video")
     p.add_argument("--include-disarmed", action="store_true")
+    p.add_argument("--save-photos", action="store_true", help="also save the placed photos, to train the network on this ground")
     a = p.parse_args()
     a.output.mkdir(parents=True)
     began = time.perf_counter()
@@ -236,6 +258,8 @@ def main():
         report |= replayed
     report |= dict(source=a.session.name, seconds=time.perf_counter() - began)
     save(solution, report, a.output, a.metres_per_pixel, to_map)
+    if a.save_photos:
+        save_photos(solution, a.output, to_map)
     print({k: report[k] for k in ("mark_errors_m", "check_rms_m", "check_largest_m") if k in report})
     print("Saved", a.output.resolve(), f"{report['covered_m2']:.1f} m2 in {report['seconds']:.0f} s")
 
