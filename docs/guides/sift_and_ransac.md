@@ -98,6 +98,8 @@ The same thing in motion, on two photos taken half a second apart:
 
 ![Matches voting for one alignment](../images/steps/ransac.gif)
 
+*Photos: [Malkawi99, Wikimedia Commons](../images/steps/photos/README.md), CC BY-SA 4.0 and CC BY 3.0.*
+
 ### Why 4 pairs?
 
 The alignment is a **homography**: a 3 × 3 grid of numbers that maps one view of a flat surface onto another, including shift, turn, zoom and tilt. It has 8 unknowns. Each pair gives 2 equations (one across, one down), so 4 pairs are enough.

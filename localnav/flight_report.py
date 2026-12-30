@@ -133,6 +133,14 @@ def vision(folder, flight, begin, end, report, say, warn):
     if held.sum() > 10:
         moved = np.linalg.norm(gps[held] - gps[held][0], axis=1)
         say("Moved during the vision hold", f"{moved.max():.2f} m at most, by GPS", bool(moved.max() < .5))
+    slam = [e for e in events if e.get("event") == "slam"]
+    if slam:
+        used = [e for e in slam if e.get("action") in ("used", "repeated")]
+        say("SLAM", f"{len(slam)} answers, {len(used)} used, {slam[-1].get('photos', 0)} photos in its map")
+        if used:
+            say("SLAM moved the position", f"{max(math.hypot(*e['correction_m']) for e in used):.2f} m at most")
+    if any(e.get("event") == "slam_error" for e in events):
+        warn("SLAM had errors. The flight continued on optical flow.")
     resets = max(r["resets"] for r in flow) - min(r["resets"] for r in flow)
     if resets:
         warn(f"Vision lost its place and started again {resets} time{'s' * (resets != 1)}.")

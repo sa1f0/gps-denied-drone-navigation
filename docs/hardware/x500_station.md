@@ -154,6 +154,23 @@ The app won't save a switch that has no mode you can fly by hand.
 
 ![A vision hold in the air](../images/station_hold.png)
 
+### Correct the drift with SLAM
+
+Tick **SLAM** beside **Prepare flight**. It is off unless you tick it, and the same switch is on the **Camera** page.
+
+| Where | What SLAM does |
+|---|---|
+| Vision hold | Draws a map during the flight. When it recognises the ground, it slowly moves the position back to where it should be |
+| Hover, Out and back, Square | Only watches. The drone flies on GPS, and the recording shows how SLAM would have done |
+| Start tracking, on the Camera page | The same without flying, so you can carry the drone by hand |
+
+- SLAM loads before the launch slider appears. If it can't, nothing is launched and the app says so.
+- If it stops in the air, the drone continues on optical flow alone and the app tells you.
+- After the flight, the map is in the recording's folder as `slam_map.jpg`.
+- **It has not flown on the real drone.** In simulation it was safe, but [no better than flow alone](../results/slam.md#correcting-the-drone-in-flight-in-simulation). It can't correct a wrong heading or height.
+
+Try it in this order: by hand with the propellers off, then a GPS mission where it only watches, and a vision hold last.
+
 - **LAND** ends any mission. A vision hold goes back to GPS first.
 - **Taking over: move any stick.** A move of 15% on roll, pitch, yaw or throttle ends the mission and gives you the drone in Alt Hold. This also works while a mission is landing, except that lowering the throttle then counts as normal.
 - **Why the throttle must be in the middle:** Alt Hold uses it to climb and descend. If you take over with the throttle down, for example during the climb, the drone descends at once.
@@ -217,6 +234,7 @@ To run from source instead, make the Pi files once, then start the app:
 | Pi program | `tools/station/flow_station_agent.py`, `localnav/flow_station.py` |
 | Flight modes and their settings | `localnav/flight_modes.py`, `tools/station/station_ui/modes.py` |
 | Missions | `localnav/flow_mission.py` |
+| SLAM in flight | `localnav/slam_runtime.py` |
 | Map | `localnav/station_map.py`, `localnav/slam_tracker.py`, `localnav/slam_map.py` |
 | Lens calibration, flight report | `localnav/lens_calibration.py`, `localnav/flight_report.py` |
 | Stick takeover on the Pixhawk | `tools/pixhawk/stick_takeover.lua` |

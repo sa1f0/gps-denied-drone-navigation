@@ -31,7 +31,7 @@ SESSION_WORDS = dict(datasets="Camera and flight data", guided="GPS mission", pr
                      lab_camera="Photo or clip", hardware="Hardware check", maps="Map")
 DEFAULTS = dict(host="raspberrypi.local", user="pi", project="geolocalization-dev", key="", device="", baud=115200, lens_position=None,
                 exposure_us=None, gain=1., fps=20, size="1280 × 720", lens="Standard (66°)", camera_yaw_deg=0., max_range_m=2.,
-                camera_frd=[0., 0., 0.], range_frd=[0., 0., 0.], calibration=False, height_m=1.5, distance_m=2., hold_s=60., desk_height_m=1.)
+                camera_frd=[0., 0., 0.], range_frd=[0., 0., 0.], calibration=False, height_m=1.5, distance_m=2., hold_s=60., desk_height_m=1., slam=False)
 
 
 def number(value, low, high, step, suffix="", digits=2):
@@ -112,7 +112,7 @@ class Window(QMainWindow):
     def vision_config(self):
         s = self.settings
         return dict(hfov_deg=LENSES[s["lens"]], camera_yaw_deg=s["camera_yaw_deg"], max_range_m=s["max_range_m"],
-                    camera_frd=s["camera_frd"], range_frd=s["range_frd"], calibration="calibration/camera.json" if s["calibration"] else None)
+                    camera_frd=s["camera_frd"], range_frd=s["range_frd"], calibration="calibration/camera.json" if s["calibration"] else None, slam=s["slam"])
 
     # Layout ----------------------------------------------------------------------------
 
@@ -223,6 +223,9 @@ class Window(QMainWindow):
             line.addWidget(text)
             line.addWidget(box)
             self.plan_boxes[key] = text, box
+        self.slam_boxes = []
+        line.addWidget(self.slam_box("In a vision hold, a map drawn during the flight corrects the drift. In GPS missions SLAM only watches and is recorded.\n"
+                                     "Tested in simulation only. If it stops, optical flow continues alone."))
         self.prepare_button = button("Prepare flight", self.prepare, "primary")
         line.addWidget(self.prepare_button)
         form.addLayout(line)
@@ -307,7 +310,8 @@ class Window(QMainWindow):
         self.record_box = QCheckBox("Record")
         self.track_button = button("Start tracking", self.toggle_tracking, "primary")
         self.track_words = label("", "muted")
-        inner.addLayout(row(label("Camera height", "muted"), self.desk_height, self.record_box, self.track_button, self.track_words, stretch=4))
+        inner.addLayout(row(label("Camera height", "muted"), self.desk_height, self.record_box,
+                            self.slam_box("Also draws a map and corrects the tracking with it"), self.track_button, self.track_words, stretch=5))
         self.desk_path = PathView()
         inner.addWidget(self.desk_path, 1)
         left.addWidget(panel, 2)
@@ -493,6 +497,20 @@ class Window(QMainWindow):
         if name:
             self.change("device", name)
             self.backend.send("fc", device=name, baud=self.settings["baud"])
+
+    def slam_box(self, tip):
+        """The same switch is on the Fly and the Camera page."""
+        box = QCheckBox("SLAM")
+        box.setToolTip(tip)
+        box.setChecked(self.settings["slam"])
+        box.toggled.connect(self.set_slam)
+        self.slam_boxes.append(box)
+        return box
+
+    def set_slam(self, on):
+        self.change("slam", on)
+        for box in self.slam_boxes:
+            box.setChecked(on)
 
     def choose_mission(self, key):
         self.mission = key
@@ -785,6 +803,9 @@ class Window(QMainWindow):
             notes.append((note[0], LEVELS[note[1]]))
             if vision.get("sending"):
                 notes.append(("Vision is sent to the Pixhawk", GOOD))
+            slam = logic.slam_note(vision)
+            if slam:
+                notes.append((slam[0], LEVELS[slam[1]]))
         if t.get("recording_s") is not None:
             notes.append((f"Recording {int(t['recording_s']) // 60}:{int(t['recording_s']) % 60:02d}", BAD))
         stale = self.frame_at is not None and now - self.frame_at > 2.5

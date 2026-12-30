@@ -1,5 +1,6 @@
 """Check the Pi station's safety rules without a camera, Pixhawk or network."""
 import asyncio
+from concurrent.futures import Future
 import json
 import math
 from pathlib import Path
@@ -12,8 +13,10 @@ import unittest
 import numpy as np
 
 from localnav.flow_mission import Plan
+from localnav.flow_runtime import FlowRuntime
 from localnav.flow_station import Emitter, Station, streams
 from localnav.live_camera import control_values, picture_quality
+from localnav.slam_runtime import SlamRuntime
 
 
 class FakeCamera:
@@ -103,6 +106,99 @@ class StationTest(unittest.IsolatedAsyncioTestCase):
         self.station.link = FakeLink()
         await self.station.handle(dict(do="vision", on=True, assume_level_height_m=1.))
         self.assertIn("without a Pixhawk", self.errors()[0])
+        self.assertIsNone(self.station.runtime)
+
+
+class FakeSlam:
+    """Stands in for the SLAM process."""
+
+    def __init__(self, broken=False):
+        self.broken, self.stopped, self.saved = broken, False, []
+
+    def submit(self, work, *values):
+        if self.broken:
+            raise RuntimeError("the process died")
+        done = Future()
+        if work.__name__ == "save_map":
+            self.saved.append(values[0])
+            done.set_result(dict(photos=3))
+        else:
+            done.set_result(dict(recognised=True, north=0., east=0., piece=0, sigma_m=.02, photos=3))
+        return done
+
+    def shutdown(self, wait=True, cancel_futures=False):
+        self.stopped = True
+
+
+class SlamStationTest(StationTest):
+    """Every rule above again, plus the ones for SLAM."""
+
+    async def desk(self, slam, **options):
+        self.station.make_slam = lambda **_: slam if isinstance(slam, FakeSlam) else slam()
+        await self.station.handle(dict(do="camera", on=True, settings={}))
+        await self.station.handle(dict(do="vision", on=True, config=dict(slam=True), assume_level_height_m=1.) | options)
+
+    async def test_slam_is_off_unless_asked_for(self):
+        self.station.make_slam = lambda **_: self.fail("SLAM must not start")
+        await self.station.handle(dict(do="camera", on=True, settings={}))
+        await self.station.handle(dict(do="vision", on=True, assume_level_height_m=1.))
+        self.assertIs(type(self.station.runtime), FlowRuntime)
+        self.assertNotIn("slam", self.station.telemetry()["vision"])
+        await self.station.handle(dict(do="vision", on=False))
+
+    async def test_slam_runs_saves_its_map_and_ends(self):
+        slam = FakeSlam()
+        await self.desk(slam, record=True)
+        self.assertIs(type(self.station.runtime), SlamRuntime)
+        self.assertEqual(self.station.telemetry()["vision"]["slam"]["state"], "waiting")
+        folder = self.station.folder
+        await self.station.handle(dict(do="vision", on=False))
+        self.assertEqual((slam.saved, slam.stopped, self.station.slam), ([folder], True, None))
+        self.assertEqual(json.loads((folder / "summary.json").read_text())["slam_map"], dict(photos=3))
+
+    async def test_a_failed_start_stops_the_launch_and_leaves_nothing_behind(self):
+        def fail():
+            raise OSError("no memory")
+        self.station.link = FakeLink()
+        self.station.make_slam = lambda **_: fail()
+        await self.station.handle(dict(do="camera", on=True, settings=dict(lens_position=.67)))
+        await self.station.handle(dict(do="prepare", plan=dict(pattern="flow_hold", height_m=1.5, distance_m=2, hold_s=60), config=dict(slam=True)))
+        self.assertIn("SLAM didn't start", self.errors()[0])
+        self.assertEqual((self.station.mission, self.station.runtime, self.station.recorder, self.station.link.commands), (None, None, None, []))
+        self.assertEqual(list((Path(self.folder.name) / "datasets").glob("*")), [])
+
+    async def test_the_pilot_is_told_once_when_slam_stops(self):
+        await self.desk(FakeSlam())
+        self.station.runtime.stopped = True
+        for _ in range(3):
+            self.assertEqual(self.station.telemetry()["vision"]["slam"]["state"], "stopped")
+        self.assertEqual(sum("optical flow alone" in f.get("text", "") for kind, f in self.events if kind == "log"), 1)
+        self.station.runtime.stopped, self.station.runtime.job, self.station.slam_state = False, (self.station.clock() - 9, Future()), None
+        self.assertEqual(self.station.telemetry()["vision"]["slam"]["state"], "silent")
+        await self.station.handle(dict(do="vision", on=False))
+
+    async def test_a_dead_process_doesnt_stop_the_clean_up(self):
+        slam = FakeSlam()
+        await self.desk(slam, record=True)
+        slam.broken = True
+        await self.station.handle(dict(do="vision", on=False))
+        self.assertTrue(slam.stopped)
+        self.assertIn("recorded", [kind for kind, _ in self.events])
+        self.assertEqual(self.errors(), [])
+
+    async def test_a_laptop_that_leaves_while_slam_loads_leaves_no_process(self):
+        slam, loading, go = FakeSlam(), threading.Event(), threading.Event()
+
+        def slow():
+            loading.set()
+            go.wait(5)
+            return slam
+        starting = asyncio.create_task(self.desk(slow))
+        await asyncio.to_thread(loading.wait, 5)
+        await self.station.close()
+        go.set()
+        await starting
+        self.assertTrue(slam.stopped)
         self.assertIsNone(self.station.runtime)
 
 

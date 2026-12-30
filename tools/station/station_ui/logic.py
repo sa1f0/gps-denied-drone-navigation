@@ -73,6 +73,18 @@ def vision_note(vision):
     return ("Lost: " if vision["state"] == "lost" else "") + words, "bad" if vision["state"] == "lost" else "warn"
 
 
+def slam_note(vision):
+    """What SLAM is doing, for the camera picture. None when it is off."""
+    slam = (vision or {}).get("slam")
+    if not slam:
+        return None
+    if slam["state"] in ("stopped", "silent"):
+        return "SLAM stopped. Flow continues alone", "warn"
+    if slam["state"] == "waiting":
+        return "SLAM is waiting for pictures", "warn"
+    return f"SLAM: {slam['photos']} photos, corrects {100 * (slam.get('correction_m') or 0):.0f} cm", "good"
+
+
 def focus_distance(lens):
     if lens is None:
         return "Not set"
@@ -87,4 +99,6 @@ def plan_words(plan):
         parts.append(f"{plan['distance_m']:.1f} m forward")
     if "hold_s" in fields:
         parts.append(f"{plan['hold_s']:.0f} s hold")
+    if plan.get("slam"):
+        parts.append("SLAM corrects the drift" if plan["pattern"] == "flow_hold" else "SLAM only watches")
     return f"{name}: " + ", ".join(parts)

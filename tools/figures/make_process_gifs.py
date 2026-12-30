@@ -1,6 +1,6 @@
 """Draw the second set of animations for docs/guides/step_by_step.md: one for every other process in the project.
 
-Scenes in REAL need the recorded flight, FLOWN and ROUTE need simulated ones. The others only explain an idea with made-up numbers.
+Scenes in REAL use open photos, RECORDED needs a recorded flight, FLOWN and ROUTE need simulated ones. The others only explain an idea with made-up numbers.
 
     python tools/figures/make_process_gifs.py --session SESSION --flight output/flow_hold_.../clean_1 --output docs/images/steps
 """
@@ -19,7 +19,7 @@ import cv2
 import numpy as np
 
 from anim import BLUE, DIM, GREEN, GREY, ORANGE, RED, TEAL, WHITE, YELLOW, Canvas, mix, save, smooth, step
-from make_step_gifs import PAIR, Flight, _agree, grey, sift, slam_data
+from make_step_gifs import PAIR, Flight, Gate, credit, grey, sift
 
 MADE_UP = "made-up numbers"
 
@@ -500,6 +500,7 @@ def homography(flight):
 
     def draw(c, t):
         c.title("Homography: four ways a flat photo can change")
+        credit(c, 402)
         wave = lambda b: math.sin(math.pi * min(1, max(0, (t - b) / 1.9)))
         shift, turn, size, lean = wave(.6), wave(2.7), wave(4.8), wave(6.9)
         a = .5 * turn
@@ -518,8 +519,8 @@ def homography(flight):
     return draw, 10.4
 
 
-def contrast(flight):
-    photo = flight.photo(PAIR[0])
+def contrast(gate):
+    photo = gate.photo(None)
     g = grey(photo)
     even = cv2.createCLAHE(2., (8, 8)).apply(g)
     a = cv2.SIFT_create(4000).detect(g, None)
@@ -528,6 +529,7 @@ def contrast(flight):
 
     def draw(c, t):
         c.title("Boosting faint details")
+        credit(c)
         for k, (image, points, words, begin) in enumerate(((g, a, "as taken, usual settings", .3), (even, b, "after CLAHE, more sensitive", 3))):
             on, x = step(t, begin, .7), 14 + 392 * k
             c.picture(image, x, 96, 380, show=on)
@@ -536,20 +538,20 @@ def contrast(flight):
             for i in shown[k][:many]:
                 c.dot(x + points[i].pt[0] * 380 / 640, 96 + points[i].pt[1] * 380 / 640, 1.8, YELLOW, .85)
             c.text(x + 190, 336, f"{many} points" + (" (our limit)" if many >= 4000 else ""), 24, YELLOW, on)
-        c.caption(t, [(.3, "Our photos are soft and grey. SIFT finds little to hold on to."), (3, "CLAHE stretches the contrast in each small area by itself."),
-                      (5.6, "Faint stones and stains become usable points.")])
+        c.caption(t, [(.3, "A hazy photo. SIFT finds little to hold on to."), (3, "CLAHE stretches the contrast in each small area by itself."),
+                      (5.6, "Faint buildings become usable points. On our drone, stones and stains do.")])
     print("contrast:", len(a), len(b))
     return draw, 8
 
 
 def lucas_kanade(flight):
-    n = flight.between(2683, 2690)
-    old, new = (grey(flight.photo(i)) for i in (n[0], n[1]))
+    old = grey(flight.photo(PAIR[0]))
+    new = cv2.warpAffine(old, np.float32([[1, 0, -8.4], [0, 1, -6.2]]), (640, 360), borderMode=cv2.BORDER_REPLICATE)
     from localnav.flow_odometry import ground_points
     spots = ground_points(old, 200)[:, 0]
     moved, ok, _ = cv2.calcOpticalFlowPyrLK(old, new, spots.reshape(-1, 1, 2), None, winSize=(31, 31), maxLevel=3)
     far = np.linalg.norm(moved[:, 0] - spots, axis=1)
-    inside = ((spots > 60) & (spots < [580, 300])).all(1) & (ok.ravel() == 1)
+    inside = ((spots > [90, 185]) & (spots < [420, 262])).all(1) & (ok.ravel() == 1)
     half, reach = 15, max(10, int(np.median(far[inside])) + 6)
     corner = cv2.cornerMinEigenVal(cv2.GaussianBlur(old, (0, 0), 2.5), 31)
     sharp = [corner[int(y), int(x)] if i else 0 for (x, y), i in zip(spots, inside)]
@@ -576,10 +578,11 @@ def lucas_kanade(flight):
 
     def draw(c, t):
         c.title("Lucas–Kanade: where did this patch go?")
+        credit(c)
         c.picture(region(old), 24, 96, side, show=step(t, .2, .5))
         c.picture(region(new), 294, 96, side, show=step(t, 1.2, .5))
         c.text(129, 80, "photo", 16, GREY)
-        c.text(399, 80, "next photo", 16, GREY, step(t, 1.2, .5))
+        c.text(399, 80, "camera moved", 16, GREY, step(t, 1.2, .5))
         c.box(24 + reach * k, 96 + reach * k, 31 * k, 31 * k, YELLOW, 2.5, step(t, .5, .4))
         tour = min(1., max(0., (t - 2.4) / 3))
         n = tour * (2 * reach)
@@ -598,21 +601,21 @@ def lucas_kanade(flight):
             c.text(669, 322, "dark: a good fit", 15, GREY)
             c.line([(564 + (reach + .5 + w[0]) * cell, 96 + (reach + .5 + w[1]) * cell) for w in way[:int(s) + 1]] + [(564 + (reach + .5 + slide[0]) * cell, 96 + (reach + .5 + slide[1]) * cell)], GREEN, 2.5, step(t, 6.2, .3))
             c.dot(564 + (reach + .5 + spot[0]) * cell, 96 + (reach + .5 + spot[1]) * cell, 5, WHITE if t < 5.6 else GREEN)
-        c.caption(t, [(.2, "Take a small patch of ground."), (1.4, "Look for it in the next photo, a twentieth of a second later."), (2.4, "Trying every place shows a valley of good fits, but takes long."),
+        c.caption(t, [(.2, "Take a small patch of ground."), (1.4, "The camera moved a little. Where is the patch now?"), (2.4, "Trying every place shows a valley of good fits, but takes long."),
                       (6, "Lucas–Kanade uses the slope and rolls straight down into it.")])
     return draw, 9.8
 
 
 def pyramid(flight):
-    old, new = (flight.photo(i) for i in (PAIR[0], PAIR[0] + 5))
-    H, _ = cv2.findHomography(*[np.float32(v) for v in _matches(old, new)], cv2.USAC_MAGSAC, 3.)
-    p = np.array([385., 215.])
-    q = cv2.perspectiveTransform(np.float32([[p]]), H)[0, 0]
+    p, move = np.array([198., 223.]), np.array([33., -23.])
+    new = cv2.warpAffine(flight.photo(PAIR[0]), np.float32([[1, 0, move[0]], [0, 1, move[1]]]), (640, 360), borderMode=cv2.BORDER_REFLECT)
+    q = p + move
     far = float(np.linalg.norm(q - p))
     sizes = [(80, 60), (160, 180), (320, 400)]
 
     def draw(c, t):
         c.title("Image pyramid: big steps on small photos")
+        credit(c)
         for i, (w, x) in enumerate(sizes):
             on = step(t, .3 + .5 * (2 - i), .6)
             small = cv2.resize(new, (w, w * 9 // 16), interpolation=cv2.INTER_AREA)
@@ -641,12 +644,14 @@ def _matches(a, b):
     return np.float32([pa[i].pt for i in r]), np.float32([pb[i].pt for i in q])
 
 
-def trust(flight):
-    now = flight.photo(PAIR[0])
+def trust(gate):
+    def closer(number):          # The rules want points over a good part of the photo, so the sign has to be large.
+        x, y = {PAIR[0]: (100, 150), PAIR[1]: (240, 60)}.get(number, (250, 270))
+        return cv2.resize(gate.photo(number, 1280)[2 * y:2 * y + 360, 2 * x - 100:2 * x + 540], (640, 360))
+    now = closer(PAIR[0])
     tests = []
-    far = [n for n in range(2200, 3140, 60) if abs(n - PAIR[0]) > 150]
-    for number in (PAIR[1], max(far, key=lambda n: len(_matches(now, flight.photo(n))[0]))):
-        other = flight.photo(number)
+    for number in (PAIR[1], None):
+        other = closer(number)
         p, q = _matches(now, other)
         H, mask = cv2.findHomography(p, q, cv2.USAC_MAGSAC, 3., maxIters=5000, confidence=.999) if len(p) > 7 else (None, None)
         good = mask.ravel() > 0 if H is not None else np.zeros(len(p), bool)
@@ -656,6 +661,7 @@ def trust(flight):
 
     def draw(c, t):
         c.title("Deciding whether to trust a match")
+        credit(c)
         for k, (other, p, q, good, hull) in enumerate(tests):
             begin, end = (.2, 5) if k == 0 else (5.2, 99)
             on = step(t, begin, .5) * (1 - step(t, end - .4, .4))
@@ -679,7 +685,7 @@ def trust(flight):
             show = on * step(t, begin + 3, .4)
             c.box(370, 282, 360, 56, GREEN if fine else RED, 2.5, show)
             c.text(550, 310, "position accepted" if fine else "no position", 24, GREEN if fine else RED, show)
-        c.caption(t, [(.2, "Two photos of the same ground. Every rule must pass."), (5.2, "Now a photo of another place, with similar paving."), (8.2, "“I don't know” is safer than a wrong position.")])
+        c.caption(t, [(.2, "Two photos of the same place. Every rule must pass."), (5.2, "Now a photo of another place."), (8.2, "“I don't know” is safer than a wrong position.")])
     return draw, 10.4
 
 
@@ -875,6 +881,7 @@ def flight_sim(folder):
 IDEAS = dict(camera=camera, tilt=tilt, lens=lens, height=height, clocks=clocks, keyframes=keyframes, training=training, teacher=teacher, search=search,
              correction=correction, hold=hold, takeover=takeover, whole=whole, altitude=altitude, leaves=leaves)
 REAL = dict(homography=homography, contrast=contrast, lucas_kanade=lucas_kanade, pyramid=pyramid, trust=trust, unlost=unlost)
+RECORDED = ("unlost",)
 FLOWN = dict(flight=flight_sim)
 ROUTE = dict(mapping=mapping)
 SCENES = [*IDEAS, *REAL, *FLOWN, *ROUTE]
@@ -882,7 +889,7 @@ SCENES = [*IDEAS, *REAL, *FLOWN, *ROUTE]
 
 def make(name, session, flown, route, output, stills):
     cv2.setNumThreads(1)
-    draw, seconds = IDEAS[name]() if name in IDEAS else REAL[name](Flight(session)) if name in REAL else FLOWN[name](flown) if name in FLOWN else ROUTE[name](route)
+    draw, seconds = IDEAS[name]() if name in IDEAS else REAL[name](Flight(session) if name in RECORDED else Gate()) if name in REAL else FLOWN[name](flown) if name in FLOWN else ROUTE[name](route)
     if not stills:
         return save(draw, seconds, output / f"{name}.gif", 64 if name == "homography" else 128)
     shots = []
@@ -903,7 +910,7 @@ def main():
     p.add_argument("--stills", action="store_true", help="save six moments of each scene as one PNG, for checking")
     p.add_argument("--jobs", type=int, default=4)
     a = p.parse_args()
-    names = a.only or [n for n in SCENES if (n not in REAL or a.session) and (n not in FLOWN or a.flight) and (n not in ROUTE or a.route)]
+    names = a.only or [n for n in SCENES if (n not in RECORDED or a.session) and (n not in FLOWN or a.flight) and (n not in ROUTE or a.route)]
     a.output.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(a.jobs) as pool:
         jobs = {n: pool.submit(partial(make, n, a.session, a.flight, a.route, a.output, a.stills)) for n in names}

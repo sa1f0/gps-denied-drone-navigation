@@ -151,6 +151,24 @@ Flown again on 30 December 2026, after the [flight modes page](hardware/x500_sta
 
 The first version of the stick takeover asked for a centred throttle before launch. The Pixhawk refused to arm like that, so the pilot now raises the throttle during takeoff.
 
+**With SLAM correcting the drift**, flown on 31 December 2026 (`output/flow_station_sitl_20261231_*`), with the settings the app now uses. One flight each, except the hold:
+
+| Case | Result |
+|---|---|
+| Vision hold with SLAM, 60 s | 0.064 m and 0.059 m |
+| Same without SLAM | 0.051 m |
+| SLAM's program killed after 15 s of a 60 s hold | Flow carried on, 0.052 m, and the app was told |
+| SLAM's program frozen after 15 s | Flow carried on, 0.050 m, and the app was told |
+| LAND pressed during the hold | Returned to GPS and landed, 0.038 m |
+| Laptop disconnects during the hold | Finished the 20 s hold and landed, 0.034 m |
+| Pilot moves the roll stick | Alt Hold after 0.19 s. Same without SLAM |
+| SLAM can't start | Nothing armed, clear message |
+| Out and back on GPS, SLAM only watching | Landed. Camera and GPS 0.06 m apart at 95% |
+
+The out and back was first marked as failed. The flight was fine, but the test expected more SLAM answers than such a short flight gives. The test was corrected and it was flown again.
+
+So SLAM is safe here, but a hold this steady leaves it nothing to improve.
+
 A [script on the Pixhawk](hardware/stick_takeover.md) now does the same when the Pi has stopped. Also simulation only.
 
 ### Real Pi 5 and Camera Module 3 (still scene, nothing sent to a Pixhawk)

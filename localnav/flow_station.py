@@ -9,6 +9,7 @@ itself. Nothing arms without the one-time token from the confirmation step.
 import asyncio
 import base64
 from datetime import datetime
+from functools import partial
 import json
 import math
 from pathlib import Path
@@ -28,12 +29,15 @@ from .flow_runtime import SILENCE_S, STREAMS as FLOW_STREAMS, FlowRuntime, Outpu
 from .lens_calibration import Collector, finish, save
 from .live_camera import LiveCamera, picture_quality
 from .mavlink import Link
+from .slam_runtime import SlamPipeline, SlamRuntime, map_photo, save_map, slam_process, stop_process
 from .station_map import StationMap
 from .x500_guided import STREAMS as FLIGHT_STREAMS
 from .x500_preflight import MODES, RC_RECEIVER_BIT, observe, read_parameters, sensor_health, snapshot
 
 CONFIRM_S = 60.
 URGENT = {"land", "cancel", "go"}   # These never wait behind a slower request.
+SAVE_MAP_S = 15.
+SLAM_EVERY_S = .4                    # More often slows the flow on the Pi and corrects no better.
 CONFIG_KEYS = ("hfov_deg", "camera_yaw_deg", "max_range_m", "camera_frd", "range_frd")
 
 
@@ -94,9 +98,10 @@ def number(value, digits=2):
 
 
 class Station:
-    def __init__(self, emit, output, *, make_camera=LiveCamera, make_link=Link, clock=time.monotonic, need_pilot=True):
+    def __init__(self, emit, output, *, make_camera=LiveCamera, make_link=Link, clock=time.monotonic, need_pilot=True, make_slam=slam_process):
         self.emit, self.output = emit, Path(output)
         self.make_camera, self.make_link, self.clock, self.need_pilot = make_camera, make_link, clock, need_pilot
+        self.make_slam, self.slam, self.slam_state, self.closing = make_slam, None, None, False
         self.loop, self.queue = None, asyncio.Lock()
         self.link = self.camera = self.runtime = self.flow_task = self.recorder = self.folder = None
         self.mission = self.mission_task = self.level_task = self.quiet_task = None
@@ -286,7 +291,7 @@ class Station:
         await self.stop_vision()
         if on:
             folder = self.new_folder() if record else None
-            self.start_vision(config, folder, assume_level_height_m)
+            await self.start_vision(config, folder, assume_level_height_m)
 
     async def do_prepare(self, plan, config=None):
         self.idle()
@@ -304,7 +309,7 @@ class Station:
         self.collector = None
         folder = self.new_folder()
         if self.camera:
-            self.start_vision(config, folder)
+            await self.start_vision(config, folder)
         self.folder = folder
         self.mission = FlowMission(self.link, plan, folder, confirm=self.confirm, runtime=self.runtime,
             flow_task=self.flow_task, camera_frd=self.vision_config.camera_frd, max_range_m=self.vision_config.max_range_m,
@@ -420,7 +425,7 @@ class Station:
             values["calibration"] = path
         return PipelineConfig(**values, constant_height_m=constant_height)
 
-    def start_vision(self, config, folder=None, assume_level_height_m=None):
+    async def start_vision(self, config, folder=None, assume_level_height_m=None):
         if not self.camera:
             raise RuntimeError("Start the camera first.")
         if assume_level_height_m is not None and self.link:
@@ -428,6 +433,12 @@ class Station:
         if assume_level_height_m is None and not self.link:
             raise RuntimeError("Vision needs the Pixhawk's yaw and height. Connect it, or use the desk test.")
         self.vision_config = self.pipeline_config(config, assume_level_height_m)
+        try:
+            self.slam = await self.start_slam() if (config or {}).get("slam") else None
+        except BaseException:
+            if folder:
+                folder.rmdir()      # Still empty.
+            raise
         if folder:
             if shutil.disk_usage(folder).free < 3e9:
                 raise RuntimeError("Free at least 3 GB on the Pi before recording.")
@@ -435,11 +446,55 @@ class Station:
                                          assumed_level_height_m=assume_level_height_m))
             self.recorder, self.recording_since = Recorder(folder, self.clock(), details), self.clock()
             self.folder = folder
-        self.runtime = FlowRuntime(FlowPipeline(self.vision_config), recorder=self.recorder, clock=self.clock)
+        if self.slam:
+            self.slam_state = None
+            self.runtime = SlamRuntime(SlamPipeline(self.vision_config), partial(self.slam.submit, map_photo), every_s=SLAM_EVERY_S,
+                                       recorder=self.recorder, clock=self.clock)
+        else:
+            self.runtime = FlowRuntime(FlowPipeline(self.vision_config), recorder=self.recorder, clock=self.clock)
         self.flow_task = asyncio.create_task(self.runtime.run())
         self.flow_task.add_done_callback(self._vision_ended)
         if assume_level_height_m is not None:
             self.level_task = asyncio.create_task(self._assume_level())
+
+    async def start_slam(self):
+        """Load SLAM in its own process. This happens before the pilot is asked to launch, so a failure never meets a flight."""
+        self.emit("log", text="Loading SLAM…")
+        starting = asyncio.ensure_future(asyncio.to_thread(self.make_slam, config=self.vision_config))
+        try:
+            pool = await asyncio.shield(starting)
+        except asyncio.CancelledError:
+            starting.add_done_callback(lambda job: None if job.cancelled() or job.exception() else stop_process(job.result()))
+            raise
+        except Exception as error:
+            raise RuntimeError(f"SLAM didn't start ({error!r}). Nothing was launched. Switch SLAM off to use optical flow alone.") from error
+        if self.closing:
+            stop_process(pool)
+            raise RuntimeError("The laptop left while SLAM was loading.")
+        return pool
+
+    async def stop_slam(self, folder):
+        """Save the map the drone drew, then end the process. A broken or slow one is simply ended."""
+        slam, self.slam, self.slam_state = self.slam, None, None
+        if not slam:
+            return None
+        try:
+            return await asyncio.wait_for(asyncio.wrap_future(slam.submit(save_map, folder)), SAVE_MAP_S) if folder else None
+        except Exception as error:
+            self.emit("log", text=f"The SLAM map wasn't saved: {error!r}")
+        finally:
+            stop_process(slam)
+
+    def watch_slam(self):
+        """Tell the pilot once when SLAM stops helping. The drone continues on optical flow by itself."""
+        status = self.runtime.status()
+        if status["state"] != self.slam_state:
+            if status["state"] in ("stopped", "silent"):
+                self.emit("log", text="SLAM stopped answering. Continuing on optical flow alone.")
+            elif self.slam_state == "silent":
+                self.emit("log", text="SLAM answers again.")
+            self.slam_state = status["state"]
+        return status | dict(correction_m=number(status["correction_m"], 3))
 
     def _vision_ended(self, task):
         if not task.cancelled() and task.exception():
@@ -461,9 +516,10 @@ class Station:
         runtime, self.runtime = self.runtime, None
         recorder, self.recorder = self.recorder, None
         self.recording_since = None
+        drawn = await self.stop_slam(recorder.folder if recorder else None)
         if recorder:
             await asyncio.to_thread(recorder.close)
-            summary = runtime.summary()
+            summary = runtime.summary() | (dict(slam_map=drawn) if isinstance(runtime, SlamRuntime) else {})
             (recorder.folder / "summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
             self.emit("recorded", folder=recorder.folder.name, summary=summary)
 
@@ -522,7 +578,7 @@ class Station:
 
     async def confirm(self):
         self.token, self.answer = secrets.token_hex(8), asyncio.get_running_loop().create_future()
-        self.emit("confirm", token=self.token, plan=self.mission.result["plan"], seconds=CONFIRM_S)
+        self.emit("confirm", token=self.token, plan=self.mission.result["plan"] | dict(slam=self.slam is not None), seconds=CONFIRM_S)
         try:
             return await asyncio.wait_for(self.answer, CONFIRM_S)
         except asyncio.TimeoutError:
@@ -571,6 +627,8 @@ class Station:
             values["vision"] = dict(state=self.runtime.state, rate_hz=len(recent), sending=self.runtime.send is not None,
                 delay_ms=number(1000 * self.runtime.latency[-1], 0) if self.runtime.latency else None,
                 skipped=self.runtime.counts["frames_skipped"])
+            if isinstance(self.runtime, SlamRuntime):
+                values["vision"]["slam"] = self.watch_slam()
             if e:
                 values["vision"].update(reason=e.reason, north=number(e.position[0], 3), east=number(e.position[1], 3),
                     speed=number(float(np.linalg.norm(e.velocity))), sigma=number(e.sigma_m, 3), quality=int(e.quality),
@@ -587,6 +645,7 @@ class Station:
 
     async def close(self):
         """The laptop left. Finish a flight that is in the air, and cancel anything else."""
+        self.closing = True
         if self.mission_task:
             if not self.mission.airborne:
                 self.mission_task.cancel()

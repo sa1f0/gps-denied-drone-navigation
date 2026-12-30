@@ -30,6 +30,8 @@ SIFT finds small, recognisable details in both photos. RANSAC finds the one alig
 
 ![Matches voting for one alignment](docs/images/steps/ransac.gif)
 
+*Two photos of a gate in Amman, by [Malkawi99, Wikimedia Commons](docs/images/steps/photos/README.md).*
+
 **[SIFT and RANSAC, step by step →](docs/guides/sift_and_ransac.md)** · **[All 34 animations →](docs/guides/step_by_step.md)**
 
 ### 3. Optical flow fills the gaps
@@ -89,6 +91,7 @@ This is **SLAM**. No map, markers or GPS are needed beforehand. When the drone r
 | Find the X500's position on the 12-day-old map, given a rough position | Recorded real flight, PC | 43 of 80 found with 4 s of photos (34 of 40 west, 9 of 40 east), typically within 10 cm, none wrong |
 | Draw a map live from pictures alone (SLAM) | Recorded real flight, accuracy on a PC, speed on the Pi 5 | Never lost, typically 7 to 13 cm off, 20 photos a second. [More](docs/results/slam.md) |
 | Correct optical flow with SLAM on an 80 m route, four cases | Simulation | Safe, but no better than flow alone: corner error 0.19 to 0.66 m, against 0.13 to 0.77 m. A 5° heading error failed the 0.5 m limit both ways. [More](docs/results/slam.md#correcting-the-drone-in-flight-in-simulation) |
+| Hold for 60 s with SLAM on, flown by the app's Pi program | Simulation | 6 cm at most, twice. Also held when SLAM was killed or frozen in the air. [More](docs/optical_flow_hold.md#the-x500-station-pi-program-flown-in-gazebo) |
 | Match drone frames to phone photos of the ground | Recorded real flight | 16 of 29 checked frames matched, none to the wrong place |
 | Pick the right satellite photo out of 951, new buildings | University-1652 test photos | **84.5%** right first time (first version: 8.9%) |
 | Same, out of four places in Hong Kong | 24 photos | 17 of 24 (first version: 15) |
@@ -176,9 +179,9 @@ This code can arm motors and fly a real drone. Test with the propellers off, kee
 1. Get a height sensor that works above 1 m, and put the strip matcher in the flight program.
 2. Calibrate the real camera and fix its focus, then map a place with it and test optical flow along a measured path.
 3. Hold position by camera in a real flight.
-4. Let the live map (SLAM) correct the real drone's position. It does so in simulation.
+4. Let the live map (SLAM) correct the real drone's position. The [app](docs/hardware/x500_station.md#correct-the-drift-with-slam) has a switch for it, tested in simulation.
 5. Fly higher, and tie the live map to a satellite map. [What changes at 30 to 100 m](docs/results/high_altitude.md).
 
 ## Licence
 
-[MIT](LICENSE). Datasets, map images and third-party software keep their own licences.
+[MIT](LICENSE). The animations made from [Wikimedia Commons photos](docs/images/steps/photos/README.md) are CC BY-SA 4.0. Datasets, map images and third-party software keep their own licences.

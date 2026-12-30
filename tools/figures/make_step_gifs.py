@@ -43,6 +43,19 @@ class Flight:
         return camera_arm_timestamp(self.rows[number]) / 1e9
 
 
+class Gate:
+    """Open photos in place of a flight, for scenes that explain a method. Only the first number of PAIR is the first photo."""
+    folder = ROOT / "docs/images/steps/photos"
+
+    def photo(self, number, width=640):
+        name = "gate_1" if number == PAIR[0] else "gate_2" if number == PAIR[1] else "skyline"
+        return cv2.resize(cv2.imread(str(self.folder / f"{name}.jpg")), (width, width * 9 // 16), interpolation=cv2.INTER_AREA)
+
+
+def credit(c, y=54):
+    c.text(786, y, "photo: Malkawi99, Wikimedia Commons", 13, GREY, anchor="rm")
+
+
 def grey(image):
     return cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
 
@@ -71,7 +84,7 @@ def pairs(flight):
 
 def pixels(flight):
     photo = flight.photo(PAIR[0])
-    n, x0, y0 = 12, 313, 128
+    n, x0, y0 = 12, 196, 217
     patch = grey(photo)[y0:y0 + n, x0:x0 + n]
     wide = cv2.resize(grey(photo)[y0 - 1:y0 + n + 1, x0 - 1:x0 + n + 1].astype(np.float32), None, fx=1, fy=1)
     gx, gy = (wide[1:-1, 2:] - wide[1:-1, :-2]) / 2, (wide[2:, 1:-1] - wide[:-2, 1:-1]) / 2
@@ -80,6 +93,7 @@ def pixels(flight):
 
     def draw(c, t):
         c.title("A photo is a grid of numbers")
+        credit(c, 402)
         go = step(t, 1.2, 1.4)
         c.picture(photo, *mix((80, 55), (24, 115), go), 640 - (640 - small) * go, show=1 - .35 * go)
         size = 640 - (640 - small) * go
@@ -111,7 +125,7 @@ def pixels(flight):
                         long = np.linalg.norm(vector)
                         vector = vector / max(long, 1e-6) * min(long, cell * .85) * arrows
                         c.arrow((x - vector[0] / 2, y - vector[1] / 2), (x + vector[0] / 2, y + vector[1] / 2), BLUE if v < 150 else (0, 80, 160), 1.8, 1, 5)
-        c.caption(t, [(.3, "One photo from the drone, looking straight down."), (2.2, "Zoom in on 12 × 12 pixels…"),
+        c.caption(t, [(.3, "One photo. To a computer it isn't a gate yet."), (2.2, "Zoom in on 12 × 12 pixels…"),
                       (3.8, "…and all the computer has is brightness, 0 to 255."), (6.6, "Arrows: which way it gets brighter, and how fast."),
                       (8.8, "Every step after this is built on these arrows.")])
     return draw, 10.5
@@ -127,6 +141,7 @@ def sift_points(flight):
 
     def draw(c, t):
         c.title("SIFT, part 1: find points worth remembering")
+        credit(c, 402)
         away = step(t, 6.8, .8)
         for i in range(4):
             show = step(t, .5 + .45 * i, .6) * (1 - away)
@@ -160,7 +175,7 @@ def sift_words(flight):
     g = grey(photo)
     detector = cv2.SIFT_create(700, contrastThreshold=.015)
     points = detector.detect(cv2.resize(g, (640, 360), interpolation=cv2.INTER_AREA), None)
-    point = max((p for p in points if 9 < p.size < 22 and 380 < p.pt[0] < 600 and 60 < p.pt[1] < 300), key=lambda p: p.response)
+    point = max((p for p in points if 9 < p.size < 22 and 160 < p.pt[0] < 420 and 180 < p.pt[1] < 270), key=lambda p: p.response)
     word = detector.compute(cv2.resize(g, (640, 360), interpolation=cv2.INTER_AREA), [point])[1][0]
     root = np.sqrt(word / word.sum())
     x, y, side = point.pt[0] * 2 + .5, point.pt[1] * 2 + .5, point.size * 6 * 2
@@ -179,6 +194,7 @@ def sift_words(flight):
 
     def draw(c, t):
         c.title("SIFT, part 2: describe each point with 128 numbers")
+        credit(c)
         turn = step(t, 1.3, 1.3)
         fade = step(t, 5.2, .8)
         c.picture(cut(ar * turn), left, top, size, show=1 - .75 * step(t, 3, .6))
@@ -211,7 +227,7 @@ def sift_words(flight):
         c.text(x0 + 64 * wide, base + 18, "16 squares × 8 directions = 128 numbers", 16, GREY, fly)
         c.text(x0 + 64 * wide, top + 30, "SIFT", 22, TEAL, fly * (1 - step(t, 9.8, .4)))
         c.text(x0 + 64 * wide, top + 30, "RootSIFT", 22, ORANGE, step(t, 10.3, .5))
-        c.caption(t, [(.2, "Take the ground around one point."), (1.3, "Turn it upright, so the drone's heading doesn't matter."),
+        c.caption(t, [(.2, "Take the area around one point."), (1.3, "Turn it upright, so the camera's angle doesn't matter."),
                       (3, "Cut it into 16 squares and find the brightness arrows."), (5.2, "Add up the arrows in each square, in 8 directions."),
                       (7, "Written in a row, that is the point's fingerprint."), (9.8, "Square roots stop one strong edge from drowning the rest.")])
     return draw, 12.5
@@ -244,9 +260,10 @@ def matching(flight):
 
     def draw(c, t):
         c.title("Matching: which point is which?")
+        credit(c, 52)
         _two(c, a, b)
-        c.text(204, 74, "photo now", 16, GREY)
-        c.text(596, 74, "half a second later", 16, GREY)
+        c.text(204, 74, "from here", 16, GREY)
+        c.text(596, 74, "from over there", 16, GREY)
         first, all_, weak = step(t, .6, .5) * (1 - step(t, 6.4, .5)), step(t, 6.6, .4), step(t, 9.2, .8)
         for begin, end, i in ((.6, 3.4, star), (3.6, 6.4, unsure)):
             on = step(t, begin, .5) * (1 - step(t, end, .3))
@@ -279,8 +296,15 @@ def _loose_pairs(flight):
     return a, b, xa[use], xb[best[use]]
 
 
-def ransac(flight):
-    a, b, p, q = _loose_pairs(flight)
+def _gate_pairs(gate):
+    """Two photos of a gate from different places: a flat sign with sharp letters, and much that isn't flat."""
+    a, b, xa, xb, best, _, ratio, both, *_ = pairs(gate)
+    use = np.flatnonzero((ratio < .85) & both)
+    return a, b, xa[use], xb[best[use]]
+
+
+def ransac(gate):
+    a, b, p, q = _gate_pairs(gate)
     H, _ = cv2.findHomography(p, q, cv2.USAC_MAGSAC, 3., maxIters=5000, confidence=.999)
     right = _agree(p, q, H)
     rng = np.random.default_rng(12)
@@ -305,6 +329,7 @@ def ransac(flight):
 
     def draw(c, t):
         c.title("RANSAC: let the matches vote")
+        credit(c)
         _two(c, a, b, .8)
         now = max((i for i, s in enumerate(starts) if t >= s), default=-1)
         final = step(t, end, .7)
@@ -328,14 +353,14 @@ def ransac(flight):
             c.box(130 + i * 37, 398 - high * on, 26, max(1, high * on), None, fill=colour, show=on)
             c.text(143 + i * 37, 392 - high * on, str(n), 13, WHITE, on)
         c.text(66, 380, "votes", 16, GREY, step(t, 2, .5))
-        c.caption(t, [(.2, f"{len(p)} matches. Some are wrong, because tiles look alike."), (1.8, "Pick 4 at random. They fix one way to lay photo on photo."),
+        c.caption(t, [(.2, f"{len(p)} matches. Some are wrong: leaves and stones look alike."), (1.8, "Pick 4 at random. They fix one way to lay photo on photo."),
                       (3.4, "How many others agree with it? Try again, and again."), (end, "Keep the try with the most votes."),
                       (end + 1.6, f"{int(right.sum())} agree. {int((~right).sum())} wrong ones are gone.")])
     return draw, end + 3.6
 
 
 def alignment(flight):
-    a, b, p, q = _loose_pairs(flight)
+    a, b, p, q = _gate_pairs(flight)
     H, _ = cv2.findHomography(q, p, cv2.USAC_MAGSAC, 3., maxIters=5000, confidence=.999)
     k = .56
     place = np.array([[k, 0, 60], [0, k, 66], [0, 0, 1.]])
@@ -348,6 +373,7 @@ def alignment(flight):
 
     def draw(c, t):
         c.title("Alignment: one photo laid on the other")
+        credit(c, 402)
         go = step(t, 1.6, 2.2)
         c.warp(a, place, step(t, .2, .6))
         corners = np.float32([mix(s, g, go) for s, g in zip(start, goal)])
@@ -360,8 +386,8 @@ def alignment(flight):
         u, v = (cv2.perspectiveTransform(np.float32([[s]]), place)[0, 0] for s in ((320, 180), middle))
         c.dot(*u, 6, BLUE, step(t, 6.8, .4))
         c.arrow(u, np.asarray(mix(u, v, move)), YELLOW, 4, move, 12)
-        c.caption(t, [(.2, "Blue: the first photo. Yellow: the second, half a second later."), (1.6, "The winning vote says how to shift, turn and stretch it."),
-                      (4.4, "Tile lines and the blue patch meet."), (6.8, "Now the shift is known in pixels. The height turns it into metres.")])
+        c.caption(t, [(.2, "Blue: the first photo. Yellow: the second, from another spot."), (1.6, "The winning vote says how to shift, turn and stretch it."),
+                      (4.4, "The sign meets exactly. The trees don't: only flat things fit."), (6.8, "Now the shift is known in pixels. For a drone, the height turns it into metres.")])
     return draw, 10
 
 
@@ -677,11 +703,13 @@ def network(flight, encoders=ROOT / "weights/onnx_v2_small_ground"):
 SCENES = dict(pixels=pixels, sift_points=sift_points, sift_words=sift_words, matching=matching, ransac=ransac, alignment=alignment,
               optical_flow=optical_flow, network=network, slam_map=slam_map, springs=springs, fusion=fusion)
 
+OPEN = ("pixels", "sift_points", "sift_words", "matching", "ransac", "alignment")     # Need no recording.
+
 
 def make(job):
     name, session, output, still = job
     cv2.setNumThreads(1)
-    draw, seconds = SCENES[name](Flight(session))
+    draw, seconds = SCENES[name](Gate() if name in OPEN else Flight(session))
     if still:
         from anim import Canvas
         shots = []
@@ -698,12 +726,13 @@ def make(job):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("session", type=Path)
+    p.add_argument("session", type=Path, nargs="?", help="a recorded flight, for the scenes with movement")
     p.add_argument("--output", type=Path, default=Path("docs/images/steps"))
-    p.add_argument("--only", nargs="+", choices=SCENES, default=list(SCENES))
+    p.add_argument("--only", nargs="+", choices=SCENES)
     p.add_argument("--stills", action="store_true", help="save six moments of each scene as one PNG, for checking")
     p.add_argument("--jobs", type=int, default=5)
     a = p.parse_args()
+    a.only = a.only or (list(SCENES) if a.session else list(OPEN))
     a.output.mkdir(parents=True, exist_ok=True)
     with ProcessPoolExecutor(a.jobs) as pool:
         for job in [pool.submit(make, (name, a.session, a.output, a.stills)) for name in a.only]:

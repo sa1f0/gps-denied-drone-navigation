@@ -25,7 +25,7 @@ STATE = Path(os.environ.get("LOCALAPPDATA", Path.home())) / "X500 Station"
 
 
 def check(app, path):
-    """Connect with the saved settings and run the camera and the map for a few seconds. No missions, no Pixhawk commands."""
+    """Connect with the saved settings and run the camera, the map and SLAM for a few seconds. No missions, no Pixhawk commands."""
     backend = Backend(ASSETS / "STATION_PI.zip", STATE)
     window = Window(backend, STATE)
     report, events = dict(connected=False, pictures=0, problems=[]), []
@@ -54,6 +54,11 @@ def check(app, path):
         wait(5)
         places = [e for e in events if e["kind"] == "map_place"]
         report["map"] = dict(updates=len(places), drawings=sum(e["kind"] == "map_picture" for e in events), **({k: places[-1][k] for k in ("state", "photos", "rate_hz")} if places else {}))
+        backend.send("map", on=False)
+        backend.send("vision", on=True, config=window.vision_config() | dict(slam=True), assume_level_height_m=1.)     # Without a Pixhawk.
+        wait(12)
+        seen = [e["vision"] for e in events if e["kind"] == "telemetry" and (e.get("vision") or {}).get("slam")]
+        report["slam"] = dict(state=seen[-1]["slam"]["state"], photos=seen[-1]["slam"]["photos"], flow_rate_hz=seen[-1]["rate_hz"]) if seen else None
         backend.send("camera", on=False)
         wait(2)
         backend.close()

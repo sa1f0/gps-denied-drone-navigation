@@ -130,7 +130,7 @@ class DemoBackend(QObject):
     sessions = Signal(list)
     copied = Signal(str)
 
-    demo = True
+    demo, slam = True, False
 
     def __init__(self):
         super().__init__()
@@ -184,6 +184,7 @@ class DemoBackend(QObject):
             self.event.emit(dict(kind="mode_settings", values=dict(self.values)))
             self.event.emit(dict(kind="mode_saved", saved=f["changes"], before=before, failure=None, backup="demo.json"))
         elif action == "vision":
+            self.slam = bool((f.get("config") or {}).get("slam"))
             self.vision, self.recording = f["on"], time.monotonic() if f["on"] and f.get("record") else None
         elif action == "map":
             self.stop_map()
@@ -205,7 +206,8 @@ class DemoBackend(QObject):
             self.event.emit(dict(kind="report", **demo_report(f["name"])))
         elif action == "prepare":
             self.stop_map()
-            self.plan, self.recording = f["plan"], time.monotonic()
+            self.slam = bool((f.get("config") or {}).get("slam"))
+            self.plan, self.recording = f["plan"] | dict(slam=self.slam), time.monotonic()
             self.vision = self.camera
             self.enter("preflight")
         elif action == "go" and self.phase == "confirm":
@@ -291,6 +293,8 @@ class DemoBackend(QObject):
             values["vision"] = dict(state="tracking" if good else "waiting", reason="keyframe" if good else "too_low", rate_hz=20,
                 sending=self.phase in ("comparing vision with GPS", "holding on vision"), delay_ms=52, skipped=0, speed=.02, sigma=.02,
                 north=north + .015 * math.sin(now * 2) if good else None, east=east + .012 * math.cos(now * 2) if good else None, quality=100, resets=0)
+            if self.slam:
+                values["vision"]["slam"] = dict(state="working" if good else "waiting", photos=9 if good else 0, used=40, correction_m=.03)
         self.event.emit(dict(kind="telemetry", **values))
         if self.camera:
             picture = self.picture(north, east)

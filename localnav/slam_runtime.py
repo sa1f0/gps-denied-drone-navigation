@@ -142,13 +142,25 @@ class FlightMapper:
                     pieces=len(np.unique(self.map.piece)), memory_mb=self.map.memory_mb(), **self.map.counts)
 
 
+def _leave_with_parent():
+    """If the flight program is killed, this process must not stay behind and use the Pi's processor."""
+    import multiprocessing
+    import os
+    multiprocessing.parent_process().join()
+    os._exit(0)
+
+
 def _start(threads, settings):
     global _mapper
     import os
+    import threading
+    threading.Thread(target=_leave_with_parent, daemon=True).start()
     import cv2
     cv2.setNumThreads(threads)
-    if hasattr(os, "nice"):
-        os.nice(5)    # Flow comes first when the processor is busy.
+    if hasattr(os, "sched_setscheduler"):
+        # Flow comes first: this process only gets processor time that nothing else wants.
+        for thread in os.listdir("/proc/self/task"):
+            os.sched_setscheduler(int(thread), os.SCHED_IDLE, os.sched_param(0))
     _mapper = FlightMapper(**settings)
 
 
@@ -160,7 +172,7 @@ def save_map(folder):
     return _mapper.save(folder)
 
 
-def slam_process(threads=2, **settings):
+def slam_process(threads=1, **settings):
     from concurrent.futures import ProcessPoolExecutor
     import multiprocessing
     pool = ProcessPoolExecutor(1, multiprocessing.get_context("spawn"), _start, (threads, settings))
@@ -170,6 +182,14 @@ def slam_process(threads=2, **settings):
         pool.shutdown(wait=False, cancel_futures=True)
         raise
     return pool
+
+
+def stop_process(pool):
+    """Ends the SLAM process at once, even if it hangs. Never waits."""
+    workers = list((getattr(pool, "_processes", None) or {}).values())
+    pool.shutdown(wait=False, cancel_futures=True)
+    for worker in workers:
+        worker.kill()
 
 
 # --- beside the flow ----------------------------------------------------------------------------
@@ -209,7 +229,14 @@ class SlamRuntime(FlowRuntime):
     def __init__(self, pipeline, submit, *, every_s=.2, **options):
         super().__init__(pipeline, **options)
         self.feeder, self.job, self.ages = PhotoFeeder(submit, every_s), None, []
-        self.stopped = False
+        self.stopped, self.photos, self.answered_at = False, 0, None
+
+    def status(self, silent_s=3.):
+        """For the pilot: is SLAM answering, and how far does it move the position?"""
+        late = self.job is not None and self.clock() - self.job[0] > silent_s
+        return dict(state="stopped" if self.stopped else "silent" if late else "working" if self.answered_at is not None else "waiting",
+                    photos=self.photos, used=self.counts["slam_used"] + self.counts["slam_repeated"],
+                    correction_m=float(np.linalg.norm(self.pipeline.corrector.sent)))
 
     async def process(self, frame):
         stamp = camera_arm_timestamp(frame) / 1e9
@@ -239,6 +266,7 @@ class SlamRuntime(FlowRuntime):
             row = future.result()
         except Exception as error:
             return self._fail(error)
+        self.photos, self.answered_at = row["photos"], self.clock()
         corrector = self.pipeline.corrector
         action = (corrector.place(stamp, (row["north"], row["east"]), row["piece"], row["sigma_m"])
                   if row["recognised"] else "not_recognised")

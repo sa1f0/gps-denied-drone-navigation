@@ -34,9 +34,16 @@ class LogicTest(unittest.TestCase):
         self.assertEqual(logic.vision_note(dict(state="lost", rate_hz=20, reason="too_little_texture")),
                          ("Lost: Too little ground texture", "bad"))
 
+    def test_slam_words(self):
+        self.assertIsNone(logic.slam_note(dict(state="tracking")))
+        self.assertEqual(logic.slam_note(dict(slam=dict(state="working", photos=9, correction_m=.031))), ("SLAM: 9 photos, corrects 3 cm", "good"))
+        self.assertEqual(logic.slam_note(dict(slam=dict(state="silent", photos=9, correction_m=None)))[1], "warn")
+
     def test_plan_and_focus_words(self):
         self.assertEqual(logic.plan_words(dict(pattern="flow_hold", height_m=1.5, distance_m=2, hold_s=60)),
                          "Vision hold: 1.5 m high, 2.0 m forward, 60 s hold")
+        self.assertIn("SLAM corrects", logic.plan_words(dict(pattern="flow_hold", height_m=1.5, distance_m=2, hold_s=60, slam=True)))
+        self.assertIn("only watches", logic.plan_words(dict(pattern="hover", height_m=1.5, distance_m=2, hold_s=60, slam=True)))
         self.assertEqual(logic.focus_distance(.67), "1.49 m")
 
 

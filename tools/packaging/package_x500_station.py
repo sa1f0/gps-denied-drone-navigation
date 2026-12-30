@@ -20,7 +20,7 @@ PI = ("localnav/__init__.py", "localnav/mavlink.py", "localnav/x500_preflight.py
       "localnav/retrieval.py", "localnav/tiling.py", "localnav/flow_odometry.py", "localnav/flow_inputs.py",
       "localnav/flow_pipeline.py", "localnav/flow_runtime.py", "localnav/flow_hold.py", "localnav/flow_mission.py",
       "localnav/flow_station.py", "localnav/flight_modes.py", "localnav/moving_things.py", "localnav/fast_math.py",
-      "localnav/registration.py", "localnav/registration_verified.py", "localnav/slam_map.py", "localnav/slam_tracker.py", "localnav/station_map.py",
+      "localnav/registration.py", "localnav/registration_verified.py", "localnav/slam_map.py", "localnav/slam_tracker.py", "localnav/slam_runtime.py", "localnav/station_map.py",
       "localnav/lens_calibration.py", "localnav/flight_report.py", "tools/station/flow_station_agent.py")
 
 

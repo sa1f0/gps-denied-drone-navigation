@@ -2,7 +2,7 @@
 
 Part of [GPS-denied drone navigation](../../README.md). One short animation for every process, 34 in all.
 
-**Where the pictures come from.** Photos of real ground are from one flight of our X500 with its Pi camera, on 17 November 2026. The points, matches and votes on them are what our own code found. Animations that use a simulated flight, a drawn picture or made-up numbers say so.
+**Where the pictures come from.** Photos of a gate and a street in Amman are by [Malkawi99, from Wikimedia Commons](../images/steps/photos/README.md), because their details are much easier to see than on our floor tiles. They were not taken by the drone. Photos of the ground are from one flight of our X500 with its Pi camera, on 17 November 2026. The points, matches and votes on all of them are what our own code found. Animations that use a simulated flight, a drawn picture or made-up numbers say so.
 
 [The whole thing](#the-whole-thing) · [From pixels to metres](#from-pixels-to-metres) · [Recognising the ground](#recognising-the-ground) · [Following the movement](#following-the-movement) · [Finding the place on a map](#finding-the-place-on-a-map) · [Making the map](#making-the-map) · [Flying](#flying)
 
@@ -20,7 +20,7 @@ Part of [GPS-denied drone navigation](../../README.md). One short animation for 
 
 ![Zooming in on a photo until its numbers show](../images/steps/pixels.gif)
 
-The computer sees no tiles or soil, only brightness. What helps is how it **changes** from pixel to pixel.
+The computer sees no gate or letters, only brightness. What helps is how it **changes** from pixel to pixel.
 
 ### 3. From pixels to metres
 
@@ -64,7 +64,7 @@ Blur the photo twice, a little and a little more, then subtract. Only details of
 
 ![A patch of ground turned into 128 numbers](../images/steps/sift_words.gif)
 
-The patch is turned upright first. So the same stone gives nearly the same numbers whichever way the drone faces.
+The patch is turned upright first. So the same letter, or the same stone under the drone, gives nearly the same numbers whichever way the camera is turned.
 
 ### 11. Matching
 
@@ -86,6 +86,8 @@ Wrong matches all disagree with each other. Right ones agree. So the largest gro
 
 ![One photo laid over the other](../images/steps/alignment.gif)
 
+This only fits things on one flat surface, here the sign. For the drone that surface is the ground.
+
 ### 15. Deciding whether to trust it
 
 ![Two matches checked against the same rules](../images/steps/trust.gif)
@@ -100,7 +102,7 @@ The limits are those of our live map: 16 points, 35% of the matches, spread over
 
 ![A window sliding to its best fit in the next photo](../images/steps/lucas_kanade.gif)
 
-The green box follows the method's own steps on two real photos.
+The green box follows the method's own steps. The second picture is the first one moved by a known amount, so the answer can be checked.
 
 ### 17. Image pyramid
 
@@ -215,8 +217,8 @@ Tested only in simulation.
 ## Draw them yourself
 
 ```bash
-python tools/figures/make_step_gifs.py YOUR_SESSION_FOLDER --output output/my_steps
+python tools/figures/make_step_gifs.py --output output/my_steps
 python tools/figures/make_process_gifs.py --output output/my_steps
 ```
 
-The second command draws the ones that need no recording. Add `--session`, `--flight` and `--route` for the rest. The photo numbers at the top of [`make_step_gifs.py`](../../tools/figures/make_step_gifs.py) have to fit your recording. The drawing tool is [`anim.py`](../../tools/figures/anim.py). The style is borrowed from [3Blue1Brown](https://www.3blue1brown.com/).
+Both draw the ones that need no recording. For the rest, give the first your recording's folder, and the second `--session`, `--flight` and `--route`. The photo numbers at the top of [`make_step_gifs.py`](../../tools/figures/make_step_gifs.py) have to fit your recording. The drawing tool is [`anim.py`](../../tools/figures/anim.py). The style is borrowed from [3Blue1Brown](https://www.3blue1brown.com/).

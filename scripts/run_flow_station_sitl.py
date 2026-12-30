@@ -8,8 +8,10 @@ import asyncio
 from contextlib import ExitStack
 from datetime import datetime
 import json
+import os
 from pathlib import Path
 import shutil
+import signal
 import socket
 import struct
 import sys
@@ -40,6 +42,15 @@ CASES = {
     "small_roll": dict(plan=HOLD, at=12., stick=(0, 1600)),
     "landing": dict(plan=dict(pattern="hover", height_m=3., distance_m=2., hold_s=3.), phase="landing", at=1.5, stick=(1, 1650)),
     "low_throttle": dict(plan=dict(pattern="hover", height_m=1.5, distance_m=2., hold_s=10.)),
+    # The same with SLAM correcting the drift.
+    "slam_hold": dict(plan=HOLD, slam=True),
+    "slam_dies": dict(plan=HOLD, slam=True, at=15.),
+    "slam_hangs": dict(plan=HOLD, slam=True, at=15.),
+    "slam_land_now": dict(plan=HOLD, slam=True, at=12.),
+    "slam_laptop_gone": dict(plan=HOLD | dict(hold_s=20.), slam=True, at=8.),
+    "slam_pilot": dict(plan=HOLD, slam=True, at=12.),
+    "slam_line": dict(plan=dict(pattern="line", height_m=1.5, distance_m=2., hold_s=10.), slam=True),
+    "slam_no_start": dict(plan=HOLD, slam=True),
     "modes": dict(plan=dict(pattern="hover", height_m=1.5, distance_m=2., hold_s=20.)),
     # With the script on the Pixhawk, and the Pi's own stick takeover switched off.
     "lua_roll": dict(plan=HOLD, at=12., lua=True),
@@ -50,7 +61,7 @@ CASES = {
     "lua_no_move": dict(plan=HOLD | dict(hold_s=20.), lua=True),
 }
 
-PILOT = ("pilot", "yaw", "throttle", "small_roll", "landing")     # The pilot moves one stick.
+PILOT = ("pilot", "yaw", "throttle", "small_roll", "landing", "slam_pilot")     # The pilot moves one stick.
 
 
 class SimCamera:
@@ -132,7 +143,7 @@ async def fly(name, case, binary, folder):
         texts, inner = [], station._message
         station._message = lambda n, f, ns: (texts.append(dict(f)) if n == "STATUSTEXT" else None, inner(n, f, ns))
         sticks = [1500, 1500, 1000, 1500]     # The Pixhawk only arms with the throttle down.
-        config = dict(hfov_deg=66., camera_frd=CAMERA_FRD, range_frd=RANGE_FRD)
+        config = dict(hfov_deg=66., camera_frd=CAMERA_FRD, range_frd=RANGE_FRD, slam=bool(case.get("slam")))
         first = lambda kind, **match: next((e for e in seen if e["kind"] == kind and all(e.get(k) == v for k, v in match.items())), None)
         jobs = [asyncio.create_task(radio(sticks)), asyncio.create_task(station.report())]
         try:
@@ -141,7 +152,15 @@ async def fly(name, case, binary, folder):
             await until(lambda: (station.link.fresh("GPS_RAW_INT", 3) or {}).get("fix_type", 0) >= 3, 90, "No GPS fix")
             ask = await try_modes(station, seen, result) if name == "modes" else None
             await station.handle(dict(do="mode", name="GUIDED"))
+            if name == "slam_no_start":
+                def broken(**_):
+                    raise OSError("made to fail")
+                station.make_slam = broken
             await station.handle(dict(do="prepare", plan=case["plan"], config=config))
+            if name == "slam_no_start":
+                await asyncio.sleep(3)
+                result["passed"] = not station.armed() and station.mission is None and "SLAM didn't start" in (first("error") or {}).get("text", "")
+                return result
             await until(lambda: first("confirm") or first("finished"), 150, "No confirmation request")
             if not first("confirm"):
                 raise RuntimeError(first("finished")["error"])
@@ -165,9 +184,12 @@ async def fly(name, case, binary, folder):
                 begun = first("phase", name=case.get("phase", "holding on vision"))["t"]
                 await until(lambda: simulator.clock() >= begun + case["at"], 90, "Time stopped")
                 result["acted_s"] = simulator.clock()
-                if name == "land_now":
+                if name.endswith("land_now"):
                     await station.handle(dict(do="land"))
-                elif name == "laptop_gone":
+                elif name in ("slam_dies", "slam_hangs"):
+                    worker = next(iter(station.slam._processes.values()))
+                    os.kill(worker.pid, signal.SIGKILL if name == "slam_dies" else signal.SIGSTOP)
+                elif name.endswith("laptop_gone"):
                     await station.close()
                 else:
                     stick, value = case.get("stick", (0, 1850))
@@ -216,15 +238,22 @@ def judge(name, case, result, folder):
         end = mission["vision_started_s"] + held if held else result.get("acted_s")
         result["true_drift"] = drift(points, mission["vision_started_s"], end)
     close = (result.get("true_drift") or {"max_m": 0})["max_m"] <= LIMIT_M
+    summary = json.loads((path.parent / "summary.json").read_text()) if (path.parent / "summary.json").is_file() else {}
+    result["slam"] = {k: v for k, v in summary.items() if k.startswith("slam")} | dict(counts=summary.get("counts"))
+    helped = lambda: (summary.get("slam_used") or 0) > 20 and (path.parent / "slam_map.jpg").is_file()
     result["passed"] = {
         "hold": lambda: done["landed"] and held >= 60 and close,
+        "slam_hold": lambda: done["landed"] and held >= 60 and close and helped(),
+        **dict.fromkeys(("slam_dies", "slam_hangs"), lambda: done["landed"] and held >= 60 and close and
+                        any("optical flow alone" in e.get("text", "") for e in result["events"])),
+        "slam_line": lambda: done["landed"] and len(mission["legs"]) == 2 and helped(),
         "low_throttle": lambda: done["landed"] and "throttle" in (done.get("problem") or ""),
         "modes": lambda: (done["landed"] and result["saved"] and not result["missing"] and all(result["in_flight"])
                           and not result.get("wrote_in_flight") and not set(result["refused"]) - {"SMART_RTL"}),
         "line": lambda: done["landed"] and len(mission["legs"]) == 2,
         "square": lambda: done["landed"] and len(mission["legs"]) == 4,
-        "land_now": lambda: done["landed"] and mission.get("land_requested") and held < 20 and close,
-        "laptop_gone": lambda: done["landed"] and held >= 20 and close,
+        **dict.fromkeys(("land_now", "slam_land_now"), lambda: done["landed"] and mission.get("land_requested") and held < 20 and close),
+        **dict.fromkeys(("laptop_gone", "slam_laptop_gone"), lambda: done["landed"] and held >= 20 and close),
         "lua_no_move": lambda: done["landed"] and held >= 20 and close,
         **dict.fromkeys([n for n, c in CASES.items() if c.get("lua") and "at" in c],
                         lambda: not done["landed"] and result["takeover_s"] < 1. and any("Pilot moved" in t for t in result["source"])

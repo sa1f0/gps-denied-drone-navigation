@@ -43,6 +43,8 @@ Optical flow steers. SLAM runs beside it and slowly pulls the position back when
 | SLAM's program was killed after 40 s | 0.19 m, flow carried on |
 | Vision lost for 1 s | 0.16 m |
 
+The flight app has this as a [switch](../hardware/x500_station.md#correct-the-drift-with-slam). Its 60 s hold moved [6 cm at most](../optical_flow_hold.md#the-x500-station-pi-program-flown-in-gazebo) in simulation, with or without SLAM.
+
 In a replay of a recorded simulated flight, every fifth SLAM answer was made wrong on purpose. All of those were refused. An answer is about 0.2 s old when it arrives, and it corrects the position at no more than 0.2 m/s.
 
 **A mistake these tests found.** With a camera mounted slightly crooked, the map bent and SLAM made flow worse. The map now allows for a small lean it wasn't told about. In a drawn 6 m pass with 3° of lean, the error fell from 0.75 m to under 0.15 m.
@@ -77,7 +79,17 @@ Why it is better:
 | 40 s of the flight recording at real speed | 20 of 20 | 99.8% | 46% |
 | Same, with the flight's own optical flow as well | 20 of 20 | 99.8% | 63% |
 
-One map step takes 66 ms, 88 ms with the flow beside it. In the same program, SLAM slowed the flow to 16.6 positions per second. **In a program of its own it no longer does:** flow gave 18.1 per second with and without it, on a recorded flight. The processor went from 32% to 46%, and the hottest reading was 63 °C. SLAM's answers were typically 0.25 s old.
+One map step takes 66 ms, 88 ms with the flow beside it. In the same program, SLAM slowed the flow to 16.6 positions per second, so it now runs in a program of its own.
+
+**A correction.** This page used to say that SLAM then costs the flow nothing. That test was too easy: the recording had a heading for only about half the photos, so half the time the flow had nothing to do. On 31 December 2026 we repeated it with the whole flight app program, a heading for every photo and recording switched on:
+
+| 28 s of the flight recording at real speed | Photos followed per second | Photo to position, typical / slowest 5% | Processor used | SLAM's answers |
+|---|---|---|---|---|
+| Flow alone | 19.3 and 20.0 | 64 / 82–90 ms | 63% | |
+| With SLAM as it was | 17.7 | 133 / 168 ms | 77% | 0.27 s old |
+| **With SLAM as it is now** | **18.9** | **77 / 146 ms** | 72% | 0.32 s old |
+
+SLAM now uses one thread, gets only the processor time that nothing else wants, and looks at a photo every 0.4 s. In the slowest single second, 7 to 9 photos were followed with SLAM. Flow alone had one such second in one of its two runs. The hottest reading was 75 °C.
 
 ## When the ground has changed
 
