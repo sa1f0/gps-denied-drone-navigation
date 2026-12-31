@@ -13,8 +13,8 @@ import time
 from .mavlink import Link
 
 
-FIRMWARE = "4.7.2"
-FIRMWARE_COMMIT = "fb773567"
+FIRMWARE = "4.7.3"
+FIRMWARE_COMMIT = "d9c5097c"
 # Values observed in DataFlash log 16 on 10 November, not a parameter upload.
 X500_EKF = {
     "FRAME_CLASS": 1,
@@ -290,7 +290,7 @@ def print_report(result, path):
     elif "checks" in result:
         print(f"Pixhawk firmware {result['firmware']} | mode {result['mode']} | armed {result['armed']}")
         if not result["firmware_matches_baseline"]:
-            print(f"Nov 10 firmware {FIRMWARE} ({FIRMWARE_COMMIT}), live commit {result['firmware_commit']}")
+            print(f"Tested firmware {FIRMWARE} ({FIRMWARE_COMMIT}), live commit {result['firmware_commit']}")
         print(f"GPS fix type {result['gps_fix_type']} | satellites {result['satellites']} | HDOP {result['gps_hdop']}")
         print(f"Relative altitude {result['relative_altitude_m']} m | downward range {result['downward_slant_range_m']} m")
         print(f"Planned height {result['planned_altitude_m']:.2f} m")

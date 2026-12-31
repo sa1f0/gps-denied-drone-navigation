@@ -4,7 +4,7 @@ Use with the identified firmware's instructions. This card does not authorize au
 
 **Faster:** the app's [Check page](x500_station.md#6-check-the-drone) does the lines marked † in a few seconds, and its "Move it by hand" part does the ones marked ‡. The rest needs your eyes and hands.
 
-> **ArduCopter 4.7.0 to 4.7.2: update to 4.7.3 before flying.** When strong vibration switches the vibration protection on, the throttle can jump between nothing and full. [ArduPilot's fix](https://github.com/ArduPilot/ardupilot/pull/34607), [release note](https://discuss.ardupilot.org/t/copter-4-7-3-released/146256). In our simulation of 4.7.2 the throttle went from 0 to 100% and jumped 25 times in 25 s. With the protection off (`FS_VIBE_ENABLE` 0) it never jumped. One simulated flight each, with ArduPilot's simple drone model and a made-up sensor error: `scripts/run_vibration_sitl.py`.
+> **ArduCopter 4.7.0 to 4.7.2: update to 4.7.3 before flying.** When strong vibration switches the vibration protection on, the throttle can jump between nothing and full. [ArduPilot's fix](https://github.com/ArduPilot/ardupilot/pull/34607), [release note](https://discuss.ardupilot.org/t/copter-4-7-3-released/146256). In our simulation of 4.7.2 the throttle went from 0 to 100% and jumped 25 times in 25 s. With the protection off (`FS_VIBE_ENABLE` 0) it never jumped. In the same test, 4.7.3 stayed between 0 and 49% with one jump. One simulated flight each, with ArduPilot's simple drone model and a made-up sensor error: `scripts/run_vibration_sitl.py`.
 
 ## Before fitting propellers
 

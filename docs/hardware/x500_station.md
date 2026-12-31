@@ -157,7 +157,7 @@ One button looks at everything at once. In simulation it took 4 seconds and read
 
 **Move it by hand:** propellers off, then press **Start**. Move each stick to both ends, the mode switch through its three positions, tilt the drone right and nose down, turn it right and lift it half a metre. Each line ticks itself once the Pixhawk has seen it, and only in the right direction. This finds a sensor or a stick that is connected the wrong way round.
 
-**Firmware shows red on 4.7.2.** That version has a [throttle fault](preflight_card.md). The app flies on vision only with 4.7.2 for now, because every simulation used it. It allows GPS missions on newer versions, but we haven't tested those.
+**Firmware shows red on 4.7.2.** That version has a [throttle fault](preflight_card.md). Update to 4.7.3, which [passed all 35 simulated flights](../optical_flow_hold.md#again-on-arducopter-473). The app flies on vision only with 4.7.3. GPS missions are allowed on every version, but don't fly on one that shows red.
 
 It can't check motors, propellers, screws or the battery's health. Use the [preflight card](preflight_card.md) for those.
 

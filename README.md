@@ -118,7 +118,7 @@ The new networks, the improved matchers and the filter now run on the Pi, but ha
 
 ## Hardware
 
-- X500 frame, Pixhawk 6X, ArduCopter 4.7.2
+- X500 frame, Pixhawk 6X, ArduCopter (vision flights need 4.7.3)
 - Raspberry Pi 5 with Camera Module 3, facing down
 - Downward rangefinder for height
 

@@ -185,6 +185,22 @@ So SLAM is safe here, but a hold this steady leaves it nothing to improve.
 
 A [script on the Pixhawk](hardware/stick_takeover.md) now does the same when the Pi has stopped. Also simulation only.
 
+### Again on ArduCopter 4.7.3
+
+4.7.2 has a [throttle fault](hardware/preflight_card.md), so every case of the station program was flown again on simulated 4.7.3, on 31 December 2026 (`output/flow_station_sitl_20261231_115040`). One flight each, **35 of 35 passed**:
+
+| Cases | Result |
+|---|---|
+| Vision hold, 60 s | Stayed within 7 cm. With SLAM 10 cm, with SLAM killed 5 cm, with SLAM frozen 8 cm |
+| Search for a crosshair, 3 flights | Hovered at most 11 cm from it, landed 7 to 15 cm from it |
+| Search with no crosshair | "Nothing found", landed |
+| A stick moved during a mission or landing, with the Pi or only the Pixhawk script | Alt Hold after 0.09 to 0.23 s, 12 flights |
+| A stick moved in seven automatic modes | Alt Hold after 0.20 s or less, with the Pi and with the script |
+| LAND pressed, laptop gone, throttle low, SLAM can't start | Landed, or never took off, as intended |
+| Check everything | 4 s, 1,409 settings, found the one changed setting |
+
+The app now flies on vision only with 4.7.3. All of this is simulation. The new version has not flown on our drone yet.
+
 ### Real Pi 5 and Camera Module 3 (still scene, nothing sent to a Pixhawk)
 
 | | 20 images/s | 30 images/s |

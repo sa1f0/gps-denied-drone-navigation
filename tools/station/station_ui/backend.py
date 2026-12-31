@@ -129,8 +129,7 @@ def demo_check(demo):
     if not demo.fc:
         rows.append(row("Pixhawk", "Connection", "bad", "Not connected", "Plug in its USB cable and connect it on Setup."))
         return dict(rows=rows, counts={k: sum(r["level"] == k for r in rows) for k in ("good", "warn", "bad", "none")}, seconds=1.5, settings_read=0, changed=None, good_saved=None)
-    rows += [*good("Pixhawk", ("Connection", "Longest gap 41 ms"), ("Flight mode", demo.mode)),
-             row("Pixhawk", "Firmware", "bad", quick_check.FIRMWARE, quick_check.THROTTLE_WORDS),
+    rows += [*good("Pixhawk", ("Connection", "Longest gap 41 ms"), ("Firmware", quick_check.FIRMWARE), ("Flight mode", demo.mode)),
              *good("Sensors", *((name, "Working") for name, _ in quick_check.SENSORS), ("Height sensor", "0.21 m")),
              *good("Pixhawk's own checks", ("Ready to arm", "Passed")), *good("At rest", ("Level", "0.8° from level"), ("Angles steady", "Moved 0.2°"), ("Height steady", "Moved 6 cm"), ("Position steady", "Moved 9 cm")),
              *good("GPS", ("Reception", "16 satellites, spread 0.8"), ("Position estimate", "Ready")),

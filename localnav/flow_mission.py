@@ -98,7 +98,7 @@ class FlowMission:
         self.result["firmware"] = firmware_version(self.link.latest.get("AUTOPILOT_VERSION", (0, {}))[1])
         if self.plan.pattern in ON_VISION:
             if self.result["firmware"] != FIRMWARE:
-                raise MissionStopped(f"Flying on vision was tested on ArduCopter {FIRMWARE}, not {self.result['firmware']}.")
+                raise MissionStopped(f"Flying on vision was tested on ArduCopter {FIRMWARE}, not {self.result['firmware']}. Press Check everything for what to do.")
             if not (parameters["FS_EKF_ACTION"] or 0) > 0:
                 raise MissionStopped("FS_EKF_ACTION must be on, so the drone lands if vision and the Pi both fail.")
             try:

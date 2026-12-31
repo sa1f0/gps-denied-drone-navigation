@@ -38,7 +38,7 @@ class FakeLink:
         self.put("EKF_STATUS_REPORT", flags=EKF_REQUIRED)
         self.put("DISTANCE_SENSOR", orientation=25, signal_quality=100, min_distance=5, max_distance=1200, current_distance=20)
         self.put("RC_CHANNELS", chancount=8, chan1_raw=1500, chan2_raw=1500, chan3_raw=1000, chan4_raw=1500, chan5_raw=1000)
-        self.put("AUTOPILOT_VERSION", flight_sw_version=4 << 24 | 7 << 16 | 2 << 8 | 255, flight_custom_version=list(b"fb773567"))
+        self.put("AUTOPILOT_VERSION", flight_sw_version=4 << 24 | 7 << 16 | 3 << 8 | 255, flight_custom_version=list(b"d9c5097c"))
 
     def put(self, name, **fields):
         self.latest[name] = (time.monotonic(), dict((self.latest.get(name) or (0, {}))[1], **fields))
@@ -108,18 +108,19 @@ class QuickCheckTest(unittest.IsolatedAsyncioTestCase):
         link, parameters = connected()
         with TemporaryDirectory() as folder:
             result, values = await check(link, parameters, folder)
-            self.assertEqual([r["name"] for r in result["rows"] if r["level"] == "bad"], ["Firmware"])       # The throttle fault in 4.7.2.
+            self.assertEqual([r["name"] for r in result["rows"] if r["level"] == "bad"], [])
             self.assertEqual({n for n, l in levels(result).items() if l in ("warn", "none")}, {"Camera", "Same as your saved good state"})
-            link.put("AUTOPILOT_VERSION", flight_sw_version=4 << 24 | 7 << 16 | 3 << 8 | 255)
-            self.assertEqual({r["name"]: r["level"] for r in quick_check.pixhawk_rows(link, dict(gap_s=.1, range_m=None, prearm=[]))}["Firmware"], "warn")
-            link.put("AUTOPILOT_VERSION", flight_sw_version=4 << 24 | 7 << 16 | 2 << 8 | 255)
+            for patch, commit, level in ((3, b"d9c5097c", "good"), (3, b"12345678", "warn"), (2, b"fb773567", "bad"), (0, b"12345678", "bad"), (4, b"12345678", "warn")):
+                link.put("AUTOPILOT_VERSION", flight_sw_version=4 << 24 | 7 << 16 | patch << 8 | 255, flight_custom_version=list(commit))
+                found = {r["name"]: r["level"] for r in quick_check.pixhawk_rows(link, dict(gap_s=.1, range_m=None, prearm=[]))}
+                self.assertEqual(found["Firmware"], level, (patch, commit))
             self.assertLess(result["seconds"], 5)
-            quick_check.save_good(Path(folder), values, "4.7.2")
+            quick_check.save_good(Path(folder), values, "4.7.3")
             link.values |= {"STAT_RUNTIME": 900., "EXTRA_7": 8.}
             del link.values["EXTRA_9"]
             result, _ = await check(link, parameters, folder)
             self.assertEqual(result["changed"], [("EXTRA_7", 7., 8.), ("EXTRA_9", 9., None)])
-            quick_check.save_good(Path(folder), values, "4.7.2")
+            quick_check.save_good(Path(folder), values, "4.7.3")
             self.assertEqual(len(list((Path(folder) / "pixhawk_settings").iterdir())), 2)
         # Only questions were sent. Nothing that arms, moves or writes.
         self.assertLessEqual(set(link.sent), {"PARAM_REQUEST_LIST", "PARAM_REQUEST_READ", 401, 512})

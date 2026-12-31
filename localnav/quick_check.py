@@ -107,8 +107,11 @@ def pixhawk_rows(link, seen):
     if version is None:
         yield row("Pixhawk", "Firmware", "none", "Not known", "Run the check again.")
     elif version in THROTTLE_FAULT:
-        same = version != FIRMWARE or not commit or commit.startswith(FIRMWARE_COMMIT)
-        yield row("Pixhawk", "Firmware", "bad", version + ("" if same else ", another build"), THROTTLE_WORDS)
+        yield row("Pixhawk", "Firmware", "bad", version, THROTTLE_WORDS)
+    elif version == FIRMWARE:
+        same = not commit or commit.startswith(FIRMWARE_COMMIT)
+        yield row("Pixhawk", "Firmware", "good" if same else "warn", version + ("" if same else ", another build"),
+                  "" if same else "This isn't the official build our simulations used. Install the official one with QGroundControl.")
     else:
         yield row("Pixhawk", "Firmware", "warn", version, f"Our simulations used {FIRMWARE}, and the app only flies on vision with that version for now. Fly a short GPS hover before anything else.")
     status = link.fresh("SYS_STATUS", 3) or {}
