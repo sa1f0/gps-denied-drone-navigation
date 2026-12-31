@@ -181,7 +181,7 @@ So SLAM is safe here, but a hold this steady leaves it nothing to improve.
 | Pilot moves the roll stick during a search | Alt Hold after 0.17 s, position source back on GPS. The first flight was marked as failed because the scoring expected a finished search. The scoring was corrected and it was flown again |
 | Check everything, twice | 4 s each, 1,410 settings. It named the one setting changed in between |
 | A stick moved in seven automatic modes | [Alt Hold in 0.2 s or less](hardware/stick_takeover.md) |
-| Every older case in the tables above | All passed again. Holds stayed within 10 cm, except one SLAM hold that reached 20 cm for a moment while other tests ran on the same PC. The limit is 50 cm |
+| Every older case in the tables above | All passed again. Holds stayed within 10 cm, except one SLAM hold that reached 20 cm for a moment while other tests ran on the same PC. Repeated on a quiet PC, it stayed within 4 cm. The limit is 50 cm |
 
 A [script on the Pixhawk](hardware/stick_takeover.md) now does the same when the Pi has stopped. Also simulation only.
 
