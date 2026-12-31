@@ -46,7 +46,7 @@ The app copies its own program to the Pi and finds the Pixhawk's USB cable by it
 
 This installs the ArduCopter version our simulated flights used (4.7.3), and the settings this project needs.
 
-> **Take the propellers off and unplug the flight battery first.** The Pixhawk runs from its USB cable to the Pi. This has been tested against a made-up bootloader and a simulated Pixhawk, **not yet on a real one**.
+> **Take the propellers off and unplug the flight battery first.** The Pixhawk runs from its USB cable to the Pi. This has been tested with the official firmware file, but against a made-up bootloader and a simulated Pixhawk, **not yet on a real one**.
 
 1. Press **See what it needs**. This only reads. It shows the firmware version and every setting it would change, with the old and new value.
 2. Tick the parts you want:

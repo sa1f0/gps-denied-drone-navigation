@@ -120,7 +120,9 @@ def firmware(folder, cut):
     class Ports(pixhawk_setup.Usb):
         def socket(self, path):
             return "1-1" if Path(path).exists() else None
-    image = pixhawk_setup.read_firmware(apj(), "Pixhawk6X")
+    real = ROOT / "output/pixhawk_firmware/official_4.7.3/arducopter.apj"      # Used if you downloaded it.
+    print("firmware file:", "the official one" if real.is_file() else "made up", flush=True)
+    image = pixhawk_setup.check_file(real.read_bytes(), "Pixhawk6X") if real.is_file() else pixhawk_setup.read_firmware(apj(), "Pixhawk6X")
     begun = time.monotonic()
     pixhawk_setup.install(Ports(folder), "1-1", image, 53, lambda words, share: seen.append(words))
     print(f"written {len(image)} bytes in {time.monotonic() - begun:.1f} s, erased {board.erased} times", [s for s in seen if "again" in s], flush=True)

@@ -8,6 +8,7 @@ still answers, and the same update can simply be started again.
 """
 import asyncio
 import base64
+import hashlib
 from datetime import datetime
 import json
 import math
@@ -21,6 +22,8 @@ from .flow_runtime import QUALITY_MIN, VISION_PARAMETERS
 from .x500_preflight import FIRMWARE, FIRMWARE_COMMIT, X500_EKF
 
 BOARDS = {"Pixhawk6X": 53, "Pixhawk6X-bdshot": 53}      # Name on the Pixhawk: board number of its bootloader.
+# SHA-256 of the official file we checked. The bdshot build has only the other checks.
+FINGERPRINTS = {"Pixhawk6X": "9a8ecc4a0f00111319e42609b7428b4b45e8ed7084a4f73f13aab3ff44157a58"}
 SITE = "https://firmware.ardupilot.org/Copter"
 SCRIPT = Path(__file__).resolve().parents[1] / "tools/pixhawk/stick_takeover.lua"
 SCRIPT_FOLDER = "/APM/scripts"
@@ -63,19 +66,26 @@ def read_firmware(content, board, version=FIRMWARE, commit=FIRMWARE_COMMIT):
     return image + b"\xff" * (-len(image) % 4)
 
 
+def check_file(content, board):
+    image, known = read_firmware(content, board), FINGERPRINTS.get(board)
+    if known and hashlib.sha256(content).hexdigest() != known:
+        raise SetupError("This is not the exact firmware file we checked. Nothing was changed.")
+    return image
+
+
 def get_firmware(folder, board, download=None):
     """The checked program for this board. The file is kept, so the next update works without internet."""
     path = Path(folder) / f"{board}-{FIRMWARE}-{FIRMWARE_COMMIT}.apj"
     if path.is_file():
         try:
-            return read_firmware(path.read_bytes(), board)
+            return check_file(path.read_bytes(), board)
         except SetupError:
             pass                              # An unfinished copy. Get it again.
     try:
         content = (download or fetch)(firmware_url(board))
     except OSError as error:
         raise SetupError(f"The Pi couldn't download the firmware ({error}). Connect it to the internet. Nothing was changed.") from error
-    image = read_firmware(content, board)
+    image = check_file(content, board)
     path.parent.mkdir(parents=True, exist_ok=True)
     part = path.with_suffix(".part")
     part.write_bytes(content)

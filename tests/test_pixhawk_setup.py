@@ -1,6 +1,7 @@
 """The Pixhawk updater, against a made-up bootloader that follows ArduPilot's bl_protocol.cpp."""
 import asyncio
 import base64
+import hashlib
 import json
 from pathlib import Path
 import random
@@ -151,6 +152,14 @@ class FirmwareTest(unittest.TestCase):
             with self.subTest(name), self.assertRaisesRegex(setup.SetupError, "Nothing was changed"):
                 setup.read_firmware(file, "Pixhawk6X")
 
+    def test_only_the_file_we_checked(self):
+        with TemporaryDirectory() as folder:
+            with self.assertRaisesRegex(setup.SetupError, "exact firmware file"):
+                setup.get_firmware(folder, "Pixhawk6X", lambda url: apj())
+            self.assertEqual(list(Path(folder).iterdir()), [])
+            with mock.patch.object(setup, "FINGERPRINTS", {"Pixhawk6X": hashlib.sha256(apj()).hexdigest()}):
+                self.assertEqual(setup.get_firmware(folder, "Pixhawk6X", lambda url: apj())[:20], program()[:20])
+
     def test_the_file_is_kept_and_a_broken_one_is_replaced(self):
         with TemporaryDirectory() as folder:
             asked = []
@@ -290,7 +299,7 @@ class WholeUpdateTest(unittest.IsolatedAsyncioTestCase):
         sleep = asyncio.sleep
         for patch in (mock.patch.object(setup.time, "sleep", lambda s: None), mock.patch("localnav.flow_station.asyncio.sleep", lambda s: sleep(min(s, .01))),
                       mock.patch("localnav.flow_station.observe", mock.AsyncMock()), mock.patch("localnav.flow_station.read_parameters", mock.AsyncMock(return_value=dict(VISO_TYPE=0))),
-                      mock.patch.object(setup, "fetch", lambda url: apj())):
+                      mock.patch.object(setup, "fetch", lambda url: apj()), mock.patch.object(setup, "FINGERPRINTS", {})):
             patch.start()
             self.addCleanup(patch.stop)
         self.station = self.make_station()
