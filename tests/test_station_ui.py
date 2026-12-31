@@ -52,6 +52,18 @@ class LogicTest(unittest.TestCase):
         self.assertEqual(words, "Find crosshair: 1.5 m high, 5 × 5 m around the start, the whole area first, 10 s over the crosshair, SLAM corrects the drift")
         self.assertIn("camera", status(READY, state={}, mission="search")[0])
 
+    def test_pixhawk_setup_words(self):
+        plan = dict(board="Pixhawk6X", rescue=False, settings_read=1400, firmware=dict(now="4.7.2", to="4.7.3", needed=True, problem=None), script=dict(now=None, to=2),
+                    groups=dict(safety=[], script=[("SCR_ENABLE", 0., 1, "Scripts")], vision=[("VISO_TYPE", None, 1, "Camera")]))
+        self.assertEqual(logic.setup_choices(plan), dict(firmware=("Firmware 4.7.2 → 4.7.3", True, True), safety=("Safety settings: already right", False, False),
+                         script=("Stick takeover on the Pixhawk: 1 change and copy the script", True, True), vision=("Flying on vision: 1 change", True, False)))
+        self.assertIn("VISO_TYPE  missing → 1", logic.setup_details(plan, ["firmware", "vision"]))
+        self.assertIn("only arms while the Pi", logic.setup_details(plan, ["vision"]))
+        self.assertIn("Don't unplug", logic.setup_question(plan, ["firmware"]))
+        self.assertNotIn("Don't unplug", logic.setup_question(plan, ["script"]))
+        other = plan | dict(firmware=dict(now="4.7.2", to="4.7.3", needed=True, problem="Not a Pixhawk 6X."))
+        self.assertFalse(logic.setup_choices(other)["firmware"][1])
+
     def test_problems_come_first(self):
         row = lambda group, level: dict(group=group, name=level, level=level, detail="", fix="")
         groups = logic.check_groups([row("a", "good"), row("b", "warn"), row("c", "good"), row("c", "bad"), row("d", "none")])

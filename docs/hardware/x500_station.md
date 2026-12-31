@@ -40,6 +40,33 @@ To look around with nothing connected, open the demo from PowerShell in that fol
 
 The app copies its own program to the Pi and finds the Pixhawk's USB cable by itself. The other settings on this page describe where the camera and height sensor sit. Vision needs them to be right.
 
+### Update and set up the Pixhawk
+
+![The update card on the Setup page](../images/station_update.png)
+
+This installs the ArduCopter version our simulated flights used (4.7.3), and the settings this project needs.
+
+> **Take the propellers off and unplug the flight battery first.** The Pixhawk runs from its USB cable to the Pi. This has been tested against a made-up bootloader and a simulated Pixhawk, **not yet on a real one**.
+
+1. Press **See what it needs**. This only reads. It shows the firmware version and every setting it would change, with the old and new value.
+2. Tick the parts you want:
+
+| Part | What it does |
+|---|---|
+| Firmware | Installs the official ArduCopter 4.7.3 for the Pixhawk 6X |
+| Safety settings | Frame and GPS as on the X500, all checks before arming, and what to do when the transmitter or position is lost. If you chose another action for a lost transmitter or position, it stays |
+| Stick takeover | Copies [the script](stick_takeover.md) to the SD card and switches scripts on |
+| Flying on vision | Position from the camera. It isn't ticked at first: with it on, the Pixhawk won't arm unless the Pi is running and connected in this app |
+
+3. Press **Start…** and confirm. The Pi needs internet the first time, to get the firmware.
+4. Afterwards, press **Check everything** on the Check page. Before anything else, fly a short GPS hover.
+
+**What it checks:** the file must be the exact tested build for this board. After writing, the Pixhawk's own checksum must match. After the restart, the version and every written setting are read back.
+
+**What it leaves alone:** the height sensor, battery, motors and all calibrations. It can't know those.
+
+**If it stops halfway:** the Pixhawk's bootloader is never overwritten, so it still answers. Connect again, press **See what it needs** and start again. Every setting from before is kept on the Pi in `output/pixhawk_settings/`. If the laptop disconnects, the Pi finishes by itself.
+
 ## 3. Set up the camera
 
 ![The Camera page](../images/station_camera.png)
@@ -157,7 +184,7 @@ One button looks at everything at once. In simulation it took 4 seconds and read
 
 **Move it by hand:** propellers off, then press **Start**. Move each stick to both ends, the mode switch through its three positions, tilt the drone right and nose down, turn it right and lift it half a metre. Each line ticks itself once the Pixhawk has seen it, and only in the right direction. This finds a sensor or a stick that is connected the wrong way round.
 
-**Firmware shows red on 4.7.2.** That version has a [throttle fault](preflight_card.md). Update to 4.7.3, which [passed all 35 simulated flights](../optical_flow_hold.md#again-on-arducopter-473). The app flies on vision only with 4.7.3. GPS missions are allowed on every version, but don't fly on one that shows red.
+**Firmware shows red on 4.7.2.** That version has a [throttle fault](preflight_card.md). [Update to 4.7.3](#update-and-set-up-the-pixhawk), which [passed all 35 simulated flights](../optical_flow_hold.md#again-on-arducopter-473). The app flies on vision only with 4.7.3. GPS missions are allowed on every version, but don't fly on one that shows red.
 
 It can't check motors, propellers, screws or the battery's health. Use the [preflight card](preflight_card.md) for those.
 
@@ -246,7 +273,7 @@ Every mission is recorded on the Pi if the camera is on. On **Logs**, choose a r
 - **Height sensor:** in our real flight it answered 99% of the time below 0.6 m, but only 27% between 1.0 and 1.2 m and less above that. The vision hold flies at 1.5 m or higher, so this must be fixed or the sensor replaced first. [The measurements](../results/pi_and_real_flight.md).
 - Calibration file made at flight focus and image size, saved on the Pi as `calibration/camera.json`. [Calibrate the lens](#calibrate-the-lens) makes one, and so do the [3D-printed tiles](tag_tiles.md).
 - Camera and height sensor positions measured and entered in **Setup**.
-- Vision parameters set on the Pixhawk (see `config/flow_hold_sitl.parm`). They have not been applied. The app checks them and refuses to start a vision hold if they are wrong.
+- Vision parameters set on the Pixhawk, with **Flying on vision** in [Update and set up the Pixhawk](#update-and-set-up-the-pixhawk). They have not been applied. The app checks them and refuses to start a vision hold if they are wrong.
 - With `VISO_TYPE` set to 1, the Pixhawk **won't arm in any mode unless the Pi is running and connected in this app**. Set it back to 0 to fly without the Pi.
 - A carried, props-off pass over the printed sheets that passes the 0.5 m limit.
 
@@ -279,9 +306,12 @@ To run from source instead, make the Pi files once, then start the app:
 | Flight modes and their settings | `localnav/flight_modes.py`, `tools/station/station_ui/modes.py` |
 | Missions | `localnav/flow_mission.py`, `localnav/crosshair_search.py` |
 | Check page | `localnav/quick_check.py`, `tools/station/station_ui/check_page.py` |
+| Updating and setting up the Pixhawk | `localnav/pixhawk_setup.py`, `tools/station/station_ui/pixhawk_setup_card.py` |
 | SLAM in flight | `localnav/slam_runtime.py` |
 | Map | `localnav/station_map.py`, `localnav/slam_tracker.py`, `localnav/slam_map.py` |
 | Lens calibration, flight report | `localnav/lens_calibration.py`, `localnav/flight_report.py` |
 | Stick takeover on the Pixhawk | `tools/pixhawk/stick_takeover.lua` |
 | Camera | `localnav/live_camera.py` |
 | Gazebo test of the Pi program | `scripts/run_flow_station_sitl.py` |
+| Videos of those simulated flights | `tools/figures/render_flight_videos.py` |
+| Test of the Pixhawk update and setup | `scripts/run_pixhawk_setup_sitl.py` |

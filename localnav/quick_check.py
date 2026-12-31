@@ -111,7 +111,7 @@ def pixhawk_rows(link, seen):
     elif version == FIRMWARE:
         same = not commit or commit.startswith(FIRMWARE_COMMIT)
         yield row("Pixhawk", "Firmware", "good" if same else "warn", version + ("" if same else ", another build"),
-                  "" if same else "This isn't the official build our simulations used. Install the official one with QGroundControl.")
+                  "" if same else "This isn't the official build our simulations used. Update it on the Setup page.")
     else:
         yield row("Pixhawk", "Firmware", "warn", version, f"Our simulations used {FIRMWARE}, and the app only flies on vision with that version for now. Fly a short GPS hover before anything else.")
     status = link.fresh("SYS_STATUS", 3) or {}

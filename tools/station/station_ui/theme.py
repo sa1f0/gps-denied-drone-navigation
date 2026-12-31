@@ -78,6 +78,9 @@ QSlider::handle:horizontal {{ background: {TEXT}; width: 16px; height: 16px; mar
 QSlider::handle:horizontal:disabled {{ background: {FAINT}; }}
 QSlider::sub-page:horizontal:disabled {{ background: {LINE}; }}
 QCheckBox {{ spacing: 8px; }}
+QCheckBox:disabled {{ color: {FAINT}; }}
+QProgressBar {{ background: {BG}; border: none; border-radius: 3px; }}
+QProgressBar::chunk {{ background: {ACCENT}; border-radius: 3px; }}
 QCheckBox::indicator {{ width: 16px; height: 16px; border: 1px solid {FAINT}; border-radius: 4px; background: {BG}; }}
 QCheckBox::indicator:checked {{ background: {ACCENT}; border-color: {ACCENT}; image: url(TICK); }}
 QPlainTextEdit, QListWidget {{ background: {BG}; border: 1px solid {LINE}; border-radius: 8px; padding: 6px; }}

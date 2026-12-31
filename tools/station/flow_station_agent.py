@@ -9,6 +9,7 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from localnav.flow_station import Emitter, Station
+from localnav.pixhawk_setup import BOOTLOADER
 
 PORTS = Path("/dev/serial/by-id")
 PREFIX = "@X500 "
@@ -32,7 +33,8 @@ class Printed:
 
 
 def devices():
-    return sorted(p.name for p in PORTS.glob("*")) if PORTS.is_dir() else []
+    """A Pixhawk that waits in its bootloader is left out, because it can't fly or answer. The update finds it by itself."""
+    return sorted(p.name for p in PORTS.glob("*") if not BOOTLOADER.search(p.name)) if PORTS.is_dir() else []
 
 
 def lock():

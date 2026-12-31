@@ -130,3 +130,47 @@ def plan_words(plan):
     if plan.get("slam"):
         parts.append("SLAM corrects the drift" if plan["pattern"] in ON_VISION else "SLAM only watches")
     return f"{name}: " + ", ".join(parts)
+
+
+# Updating the Pixhawk ------------------------------------------------------------------
+
+SETUP_GROUPS = {"safety": "Safety settings", "script": "Stick takeover on the Pixhawk", "vision": "Flying on vision"}
+
+
+def setup_choices(plan):
+    """For each part: its words, whether it can be chosen, and whether it is ticked at first."""
+    about, script = plan["firmware"], plan["script"]
+    if about["problem"]:
+        firmware = (f"Firmware {about['now'] or ''}: can't be updated here", False, False)
+    elif about["needed"]:
+        firmware = (f"Firmware {about['now'] or 'missing'} → {about['to']}", True, True)
+    else:
+        firmware = (f"Firmware {about['now']} is right", False, False)
+    found = dict(firmware=firmware)
+    for key, name in SETUP_GROUPS.items():
+        count = len(plan["groups"][key])
+        copy = key == "script" and script["now"] != script["to"]
+        words = " and ".join(([f"{count} change{'s' * (count != 1)}"] if count else []) + (["copy the script"] if copy else []))
+        # Vision is a choice: with it on, the Pixhawk only arms while the Pi is connected.
+        found[key] = (f"{name}: {words or 'already right'}", bool(words), bool(words) and key != "vision")
+    return found
+
+
+def setup_words(plan):
+    if plan["rescue"]:
+        return "This Pixhawk waits in its bootloader, because an update was interrupted. Install the firmware to bring it back. Your settings are still on it."
+    return f"{plan['board'] or 'Unknown board'}, {plan['settings_read']} settings read. {plan['firmware']['problem'] or 'Nothing has changed yet.'}"
+
+
+def setup_details(plan, chosen):
+    value = lambda v: "missing" if v is None else f"{v:g}"
+    rows = [f"{name}  {value(now)} → {value(needed)}   {why}" for key in chosen if key != "firmware" for name, now, needed, why in plan["groups"][key]]
+    if "vision" in chosen:
+        rows.append("With vision on, the Pixhawk only arms while the Pi runs and is connected in the app. Leave it off until you want to fly on vision.")
+    return "\n".join(rows)
+
+
+def setup_question(plan, chosen):
+    choices = setup_choices(plan)
+    return ("This changes the Pixhawk:\n\n" + "\n".join(f"•  {choices[k][0]}" for k in chosen) + "\n\nEvery setting is saved on the Pi first. "
+            + ("Writing the firmware takes about a minute or two. Don't unplug anything. " if "firmware" in chosen else "") + "The Pixhawk restarts.\n\nAre the propellers off?")

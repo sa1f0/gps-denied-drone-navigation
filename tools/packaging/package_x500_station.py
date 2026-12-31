@@ -21,7 +21,7 @@ PI = ("localnav/__init__.py", "localnav/mavlink.py", "localnav/x500_preflight.py
       "localnav/flow_pipeline.py", "localnav/flow_runtime.py", "localnav/flow_hold.py", "localnav/flow_mission.py",
       "localnav/flow_station.py", "localnav/flight_modes.py", "localnav/moving_things.py", "localnav/fast_math.py",
       "localnav/registration.py", "localnav/registration_verified.py", "localnav/slam_map.py", "localnav/slam_tracker.py", "localnav/slam_runtime.py", "localnav/station_map.py",
-      "localnav/lens_calibration.py", "localnav/crosshair.py", "localnav/crosshair_search.py", "localnav/quick_check.py", "localnav/flight_report.py", "tools/station/flow_station_agent.py")
+      "localnav/lens_calibration.py", "localnav/crosshair.py", "localnav/crosshair_search.py", "localnav/quick_check.py", "localnav/pixhawk_setup.py", "tools/pixhawk/stick_takeover.lua", "localnav/flight_report.py", "tools/station/flow_station_agent.py")
 
 
 def payload():

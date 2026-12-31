@@ -22,7 +22,7 @@ import time
 import cv2
 import numpy as np
 
-from . import flight_modes
+from . import flight_modes, pixhawk_setup
 from .crosshair_search import SearchRuntime, draw_result
 from .flight_report import make_report
 from .flow_mission import ON_VISION, FlowMission, Plan
@@ -31,11 +31,12 @@ from .flow_runtime import SILENCE_S, STREAMS as FLOW_STREAMS, FlowRuntime, Outpu
 from .lens_calibration import Collector, finish, save
 from .live_camera import LiveCamera, picture_quality
 from .mavlink import Link
-from .quick_check import HandsOn, run_check, save_good
+from .pixhawk_setup import SetupError
+from .quick_check import HandsOn, ask_version, differences, run_check, save_good
 from .slam_runtime import SlamPipeline, SlamRuntime, map_photo, save_map, slam_process, stop_process
 from .station_map import StationMap
 from .x500_guided import STREAMS as FLIGHT_STREAMS, MissionStopped, StickGuard
-from .x500_preflight import MODES, RC_RECEIVER_BIT, firmware_version, observe, read_parameters, sensor_health, snapshot
+from .x500_preflight import MODES, FIRMWARE, FIRMWARE_COMMIT, RC_RECEIVER_BIT, firmware_commit, firmware_version, observe, read_parameters, sensor_health, snapshot
 
 CONFIRM_S = 60.
 URGENT = {"land", "cancel", "go"}   # These never wait behind a slower request.
@@ -101,7 +102,7 @@ def number(value, digits=2):
 
 
 class Station:
-    def __init__(self, emit, output, *, make_camera=LiveCamera, make_link=Link, clock=time.monotonic, need_pilot=True, make_slam=slam_process):
+    def __init__(self, emit, output, *, make_camera=LiveCamera, make_link=Link, clock=time.monotonic, need_pilot=True, make_slam=slam_process, usb=None):
         self.emit, self.output = emit, Path(output)
         self.make_camera, self.make_link, self.clock, self.need_pilot = make_camera, make_link, clock, need_pilot
         self.make_slam, self.slam, self.slam_state, self.closing = make_slam, None, None, False
@@ -114,6 +115,8 @@ class Station:
         self.parameters = self.mode_values = None
         self.map = self.collector = self.lens_result = None
         self.hands_task, self.all_values, self.picture_at, self.quality = None, None, deque(maxlen=60), None
+        self.usb, self.address, self.setup, self.setup_task = usb or pixhawk_setup.Usb(), None, None, None
+        self.script_folder = pixhawk_setup.SCRIPT_FOLDER
         self.board_busy, self.jobs, self.calibration_file = False, set(), Path("calibration/camera.json")
 
     # Laptop messages -------------------------------------------------------------------
@@ -199,7 +202,7 @@ class Station:
             except BaseException:
                 link.close()
                 raise
-            self.link, self.parameters = link, flight_modes.Parameters(link)
+            self.link, self.parameters, self.address = link, flight_modes.Parameters(link), address
             await observe(link, streams())
             if self.need_pilot:
                 self.guard_task = asyncio.create_task(self._guard_sticks(link))
@@ -292,6 +295,170 @@ class Station:
         about = (self.link.latest.get("AUTOPILOT_VERSION") or (0, {}))[1] if self.link else {}
         await asyncio.to_thread(save_good, self.output, self.all_values, firmware_version(about))
         self.emit("good_saved", settings=len(self.all_values))
+
+    # Updating and setting up the Pixhawk -------------------------------------------------
+
+    async def do_setup_look(self, config=None):
+        """What the Pixhawk needs. This only reads. The answer has a token that starts exactly this."""
+        self.idle()
+        await self.stop_hands_on()
+        self.setup, camera_frd = None, self.pipeline_config(config).camera_frd
+        version = commit = problem = None
+        if self.link:
+            self.require_disarmed()
+            await ask_version(self.link)
+            board, values = await pixhawk_setup.board_name(self.link), await self.parameters.read_all()
+            if not values:
+                raise RuntimeError("Not every setting arrived from the Pixhawk. Try again.")
+            about = (self.link.latest.get("AUTOPILOT_VERSION") or (0, {}))[1]
+            version, commit = firmware_version(about), firmware_commit(about)
+            port = str(self.address or "").removeprefix("serial://").rsplit(":", 1)[0]
+            socket = self.usb.socket(port) if port.startswith("/dev/") else None
+            if board not in pixhawk_setup.BOARDS:
+                problem = f"This is a {board or 'board without a name'}. The app only updates a Pixhawk 6X. Use QGroundControl."
+            elif socket is None:
+                problem = "The app updates over the Pixhawk's own USB cable to the Pi."
+        else:
+            old = pixhawk_setup.unfinished(self.output)
+            port = old and await asyncio.to_thread(self.usb.bootloader)
+            if not port:
+                raise RuntimeError("Connect the Pixhawk first.")
+            board, values, socket = old["board"], old["values"], self.usb.socket(port)
+        needed = version != FIRMWARE or not (commit or "").startswith(FIRMWARE_COMMIT)
+        groups = pixhawk_setup.wanted_settings(values, camera_frd)
+        self.setup = dict(token=secrets.token_hex(8), board=board, socket=socket, camera_frd=camera_frd, rescue=self.link is None,
+                          can_update=problem is None, names={g: [r[0] for r in rows] for g, rows in groups.items()})
+        installed = values.get("STKT_VERSION")
+        self.emit("setup_plan", token=self.setup["token"], board=board, rescue=self.setup["rescue"], groups=groups, settings_read=len(values),
+                  firmware=dict(now=version, to=FIRMWARE, needed=needed, problem=problem),
+                  script=dict(now=installed, to=pixhawk_setup.script_version()))
+
+    async def do_setup_go(self, token, firmware=False, groups=()):
+        """Do the chosen parts. It carries on by itself if the laptop disconnects."""
+        self.idle()
+        plan, self.setup = self.setup, None
+        if not plan or token != plan["token"]:
+            raise RuntimeError("Look at the Pixhawk again first.")
+        groups = [g for g in ("safety", "script", "vision") if g in groups]
+        if firmware and not plan["can_update"]:
+            raise RuntimeError("The app can't update this Pixhawk.")
+        if plan["rescue"] and not firmware:
+            raise RuntimeError("This Pixhawk has no flight program. Update its firmware first.")
+        if not firmware and not groups:
+            raise ValueError("Nothing was chosen.")
+        await self.stop_hands_on()
+        self.setup_task = asyncio.create_task(self._set_up(plan, firmware, groups))
+        try:
+            await asyncio.shield(self.setup_task)
+        finally:
+            if self.setup_task.done():
+                self.setup_task = None
+
+    async def _set_up(self, plan, firmware, groups):
+        done, step = [], "Reading every setting"
+
+        def note(words, share=None):
+            nonlocal step
+            step = words
+            self.emit("setup", words=words, share=share)
+        try:
+            before = None
+            if firmware:
+                note("Getting the firmware")
+                image = await asyncio.to_thread(pixhawk_setup.get_firmware, self.output / "pixhawk_firmware", plan["board"])
+                if plan["rescue"]:
+                    before = (pixhawk_setup.unfinished(self.output) or {}).get("values")
+                else:
+                    before = await self._all_settings(note)
+                    about = (self.link.latest.get("AUTOPILOT_VERSION") or (0, {}))[1]
+                    kept = await asyncio.to_thread(pixhawk_setup.keep_backup, self.output, before, firmware_version(about), plan["board"])
+                    self.emit("log", text=f"Every setting is kept on the Pi in output/pixhawk_settings/{kept.name}")
+                    self.require_disarmed()
+                    note("Restarting into the bootloader")
+                    try:
+                        await self.link.command(246, [3, 0, 0, 0, 0, 0, 0], timeout=3)
+                    except asyncio.TimeoutError:
+                        pass                     # It restarts at once, so the answer may be lost.
+                    await self.do_fc(None)
+                await asyncio.to_thread(pixhawk_setup.install, self.usb, plan["socket"], image, pixhawk_setup.BOARDS[plan["board"]], note)
+                note("Starting the new firmware")
+                await self._find_again(plan["socket"])
+                await ask_version(self.link)
+                about = (self.link.latest.get("AUTOPILOT_VERSION") or (0, {}))[1]
+                if firmware_version(about) != FIRMWARE or not (firmware_commit(about) or "").startswith(FIRMWARE_COMMIT):
+                    raise SetupError(f"After the update the Pixhawk says it runs {firmware_version(about)}, not {FIRMWARE}.")
+                pixhawk_setup.finished(self.output)
+                done.append(f"Firmware {FIRMWARE} is on the Pixhawk and was checked.")
+            now = await self._all_settings(note)
+            if before:
+                changed = differences(before, now)
+                self.emit("setup_changed", changed=changed)
+                done.append(f"The update itself changed {len(changed)} settings." if changed else "The update kept all your settings.")
+            if groups:
+                if not firmware:
+                    await asyncio.to_thread(pixhawk_setup.keep_backup, self.output, now, None, plan["board"])
+                    pixhawk_setup.finished(self.output)
+                found = pixhawk_setup.wanted_settings(now, plan["camera_frd"])
+                # Only what the pilot saw and confirmed.
+                rows = [r for g in groups for r in found[g] if r[0] in plan["names"][g]]
+                written = await pixhawk_setup.write_settings(self.parameters, rows, self.require_disarmed, lambda name: note(f"Saving {name}"))
+                script = "script" in groups and now.get("STKT_VERSION") != pixhawk_setup.script_version()
+                if script:
+                    note("Copying the stick takeover script")
+                    await pixhawk_setup.copy_script(self.link, self.script_folder)
+                if written or script:
+                    self.require_disarmed()
+                    note("Restarting the Pixhawk")
+                    try:
+                        await self.link.command(246, [1, 0, 0, 0, 0, 0, 0], timeout=3)
+                    except asyncio.TimeoutError:
+                        pass
+                    address = self.address
+                    await self.do_fc(None)
+                    await asyncio.sleep(3)
+                    await self._find_again(plan["socket"], address)
+                    await asyncio.sleep(3)       # Scripts begin a moment after everything else.
+                    now = await self._all_settings(note)
+                    missing = [n for n, v in written.items() if now.get(n) is None or not flight_modes.same(now[n], v)]
+                    if missing:
+                        raise SetupError(f"After the restart these settings are not as saved: {', '.join(missing)}")
+                    if "script" in groups and now.get("STKT_VERSION") != pixhawk_setup.script_version():
+                        raise SetupError("The stick takeover script is on the SD card but isn't running. Look at Messages on the Logs page.")
+                done.append(f"{len(written)} settings were saved and read back after a restart." if written else "All chosen settings were already right.")
+                if "script" in groups:
+                    done.append("The stick takeover script runs on the Pixhawk.")
+            self.all_values = now
+            self.emit("setup_done", ok=True, done=done, text=None)
+        except Exception as error:
+            text = str(error) or type(error).__name__
+            self.emit("setup_done", ok=False, done=done, text=f"{step}: {text}")
+
+    async def _all_settings(self, note):
+        note("Reading every setting")
+        self.require_disarmed()
+        for _ in range(3):
+            if values := await self.parameters.read_all():
+                return values
+        raise SetupError("Not every setting arrived from the Pixhawk.")
+
+    async def _find_again(self, socket, address=None, wait_s=90.):
+        """Connect to the Pixhawk after it restarted. Its port may have a new name."""
+        end, problem = time.monotonic() + wait_s, "it didn't come back on USB"
+        while time.monotonic() < end:
+            port = await asyncio.to_thread(self.usb.flight, socket) if socket else None
+            if port or (address and not socket):
+                try:
+                    await self.do_fc(f"serial://{port}:115200" if port else address)
+                    end_beat = time.monotonic() + 10
+                    while time.monotonic() < end_beat:
+                        if self.link.fresh("HEARTBEAT", 2.):
+                            return
+                        await asyncio.sleep(.2)
+                    problem = "it sends no heartbeat"
+                except Exception as error:
+                    problem = str(error) or type(error).__name__
+            await asyncio.sleep(1)
+        raise SetupError(f"The Pixhawk restarted, but {problem}. Unplug its USB cable, plug it in again and check it.")
 
     async def do_hands_on(self, on):
         """Follow the sticks, the switch and the drone while the pilot moves them by hand."""
@@ -753,6 +920,8 @@ class Station:
     async def close(self):
         """The laptop left. Finish a flight that is in the air, and cancel anything else."""
         self.closing = True
+        if self.setup_task:                      # Never leave a half written Pixhawk behind.
+            await asyncio.gather(self.setup_task, return_exceptions=True)
         await self.stop_hands_on()
         if self.mission_task:
             if not self.mission.airborne:

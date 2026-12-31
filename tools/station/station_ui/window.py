@@ -17,6 +17,7 @@ from localnav import flight_modes
 
 from . import logic
 from .check_page import CheckPage
+from .pixhawk_setup_card import PixhawkSetup
 from .lens_window import LensWindow
 from .map_page import MapPage
 from .modes import ModesPage
@@ -448,8 +449,13 @@ class Window(QMainWindow):
         inner.addLayout(grid)
         self.rescan = button("Look for the Pixhawk again", lambda: self.backend.send("devices"))
         inner.addWidget(self.rescan)
-        inner.addStretch()
-        layout.addWidget(panel, 1)
+        left = QVBoxLayout()
+        left.setSpacing(12)
+        left.addWidget(panel)
+        self.pixhawk_setup = PixhawkSetup(self.backend.send, self.vision_config)
+        left.addWidget(self.pixhawk_setup)
+        left.addStretch()
+        layout.addLayout(left, 1)
 
         panel, inner = card("Camera and rangefinder mounting")
         inner.addWidget(label("Measure from the centre of the Pixhawk. Vision needs these to be right: a wrong height or angle moves the drone.",
@@ -656,6 +662,7 @@ class Window(QMainWindow):
         self.modes.forget()
         self.map.forget()
         self.check.forget()
+        self.pixhawk_setup.forget()
         self.lens_window.close()
         self.device_box.clear()
         for video in (self.video, self.tune_video):
@@ -708,6 +715,17 @@ class Window(QMainWindow):
                 self.log(f"Check: {logic.check_summary(event)[0]}")
             elif kind == "good_saved":
                 self.notify(f"Saved {event['settings']} settings as good, on the Pi.")
+        elif kind in ("setup_plan", "setup", "setup_done", "setup_changed"):
+            if kind == "setup_changed":
+                for name, before, now in event["changed"]:
+                    self.log(f"The update changed {name}: {before} → {now}")
+                return
+            self.pixhawk_setup.on_event(event)
+            if kind == "setup_done":
+                words = " ".join(event["done"]) if event["ok"] else f"The Pixhawk setup stopped. {event['text']}"
+                self.log(words)
+                self.notify(words)
+                self.backend.send("devices")
         elif kind == "map_saved":
             words = self.map.saved(event)
             self.log(words)
@@ -763,6 +781,7 @@ class Window(QMainWindow):
             if event.get("action") in ("mode_settings", "save_mode_settings"):
                 self.modes.failed()
             self.check.failed(event.get("action"))
+            self.pixhawk_setup.failed(event.get("action"), event["text"])
             if event.get("action") == "report":
                 self.report.failed(event["text"])
             if self.lens_window.isVisible():
@@ -877,6 +896,7 @@ class Window(QMainWindow):
                                 self.pages.currentWidget() is self.modes)
         self.map.refresh(self.connected, self.state)
         self.check.refresh(self.connected, self.state)
+        self.pixhawk_setup.refresh(self.connected, self.state)
         for control in (self.report.show_button, self.report.reload_button):
             control.setEnabled(idle)
         for control in (self.camera_button, self.rescan, self.device_box):

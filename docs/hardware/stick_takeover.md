@@ -54,7 +54,9 @@ In the first table the Pi's own takeover was switched off, so only the script co
 
 ## Put it on the Pixhawk
 
-You need the Pixhawk's SD card and QGroundControl. **Take the propellers off first.**
+**Take the propellers off first.** The app can do all of this: [Update and set up the Pixhawk](x500_station.md#update-and-set-up-the-pixhawk).
+
+By hand, you need the Pixhawk's SD card and QGroundControl:
 
 1. Set the parameter `SCR_ENABLE` to `1` and restart the Pixhawk. This makes a folder `APM/scripts` on the SD card.
 2. Copy [`tools/pixhawk/stick_takeover.lua`](../../tools/pixhawk/stick_takeover.lua) into `APM/scripts`.

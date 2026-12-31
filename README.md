@@ -74,7 +74,7 @@ This is **SLAM**. No map, markers or GPS are needed beforehand. When the drone r
 
 ![A simulated search for a crosshair](docs/images/crosshair_search.gif)
 
-*Simulated flight, 13 times faster.* **[How the search works →](docs/simulation/crosshair_search.md)**
+*Simulated flight, 13 times faster.* **[How the search works →](docs/simulation/crosshair_search.md)** · **[Videos of 34 simulated flights →](docs/simulation/flight_videos.md)**
 
 ## Results so far
 
@@ -122,7 +122,7 @@ The new networks, the improved matchers and the filter now run on the Pi, but ha
 - Raspberry Pi 5 with Camera Module 3, facing down
 - Downward rangefinder for height
 
-The project also has its own desktop app for the camera, telemetry, flight modes, missions, the crosshair search and a one-button check before flight. [Walkthrough with pictures](docs/hardware/x500_station.md).
+The project also has its own desktop app for the camera, telemetry, flight modes, missions, the crosshair search, a one-button check before flight, and updating and setting up the Pixhawk. [Walkthrough with pictures](docs/hardware/x500_station.md).
 
 ![The X500 Station app](docs/images/station_hold.png)
 

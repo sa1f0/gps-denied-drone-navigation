@@ -141,6 +141,16 @@ def demo_check(demo):
                 changed=[("ATC_ANGLE_MAX", 30., 20.), ("WP_SPD", 5., 2.)], good_saved="2026-12-28 10:15")
 
 
+def demo_setup(demo):
+    if demo.updated:
+        groups = dict(safety=[], script=[], vision=[("VISO_TYPE", 0., 1, "Position from the camera"), ("EK3_SRC2_POSXY", 0., 6, "Position from the camera")])
+    else:
+        groups = dict(safety=[("FS_EKF_ACTION", 0., 1, "Land if the position is lost")], script=[("SCR_ENABLE", 0., 1, "Lets the Pixhawk run scripts")],
+                      vision=[("VISO_TYPE", 0., 1, "Position from the camera"), ("EK3_SRC2_POSXY", 0., 6, "Position from the camera")])
+    return dict(token="demo", board="Pixhawk6X", rescue=False, settings_read=1412, groups=groups, script=dict(now=2. if demo.updated else None, to=2),
+                firmware=dict(now=quick_check.FIRMWARE if demo.updated else "4.7.2", to=quick_check.FIRMWARE, needed=not demo.updated, problem=None))
+
+
 class DemoBackend(QObject):
     """No Pi, camera or drone. Every value here is invented so the app can be explored."""
     event = Signal(dict)
@@ -168,6 +178,7 @@ class DemoBackend(QObject):
         self.recording, self.sequence, self.timer = None, 0, QTimer(self)
         self.map, self.map_way, self.board = None, 0., None
         self.hands, self.lanes, self.place = None, [], None
+        self.updating, self.updated = None, False
         self.timer.timeout.connect(self.tick)
 
     def open(self, *_):
@@ -225,6 +236,10 @@ class DemoBackend(QObject):
             self.event.emit(dict(kind="calibration_saved", kept=None))
         elif action == "check":
             QTimer.singleShot(1500, self, lambda: self.event.emit(dict(kind="check", **demo_check(self))))
+        elif action == "setup_look":
+            QTimer.singleShot(1200, self, lambda: self.event.emit(dict(kind="setup_plan", **demo_setup(self))))
+        elif action == "setup_go":
+            self.updating = dict(f, at=time.monotonic())
         elif action == "save_good":
             self.event.emit(dict(kind="good_saved", settings=1412))
         elif action == "hands_on":
@@ -328,6 +343,17 @@ class DemoBackend(QObject):
             x, y = .1 + .5 * (done % 4) / 3, .1 + .4 * (done // 4 % 3) / 2
             self.event.emit(dict(kind="calibration", words="That's enough. Press Finish." if done >= 16 else "Taken. Now bring the board into the bottom right of the picture.",
                 seen=True, photos=done, enough=16, cells=cells, tilted=6, ready=done >= 16, outline=[[x, y], [x + .3, y], [x + .3, y + .4], [x, y + .4]]))
+        if self.updating:
+            passed = now - self.updating["at"]
+            steps = [("Reading every setting", 1, None)] + [("Erasing", 2, None), ("Writing", 6, "share"), ("Starting the new firmware", 2, None)] * bool(self.updating["firmware"]) + [("Restarting the Pixhawk", 2, None)]
+            for words, seconds, share in steps:
+                if passed < seconds:
+                    self.event.emit(dict(kind="setup", words=words, share=share and passed / seconds))
+                    break
+                passed -= seconds
+            else:
+                self.updating, self.updated = None, True
+                self.event.emit(dict(kind="setup_done", ok=True, text=None, done=["Demo: nothing was really updated."]))
         if self.hands is not None:
             self.hands += 1
             names = ("Right stick, left and right", "Right stick, up and down", "Left stick, up and down", "Left stick, left and right", "Mode switch, all three positions",
