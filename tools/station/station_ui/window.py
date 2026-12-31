@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBo
 from localnav import flight_modes
 
 from . import logic
+from .check_page import CheckPage
 from .lens_window import LensWindow
 from .map_page import MapPage
 from .modes import ModesPage
@@ -31,7 +32,7 @@ SESSION_WORDS = dict(datasets="Camera and flight data", guided="GPS mission", pr
                      lab_camera="Photo or clip", hardware="Hardware check", maps="Map")
 DEFAULTS = dict(host="raspberrypi.local", user="pi", project="geolocalization-dev", key="", device="", baud=115200, lens_position=None,
                 exposure_us=None, gain=1., fps=20, size="1280 × 720", lens="Standard (66°)", camera_yaw_deg=0., max_range_m=2.,
-                camera_frd=[0., 0., 0.], range_frd=[0., 0., 0.], calibration=False, height_m=1.5, distance_m=2., hold_s=60., desk_height_m=1., slam=False)
+                camera_frd=[0., 0., 0.], range_frd=[0., 0., 0.], calibration=False, height_m=1.5, distance_m=2., hold_s=60., desk_height_m=1., slam=False, side_m=5., over_s=10., map_all=False)
 
 
 def number(value, low, high, step, suffix="", digits=2):
@@ -127,7 +128,7 @@ class Window(QMainWindow):
         side = QVBoxLayout(rail)
         side.setContentsMargins(6, 12, 6, 12)
         self.pages, self.group = QStackedWidget(), QButtonGroup(self)
-        for index, (icon, text, page) in enumerate((("fly", "Fly", self.build_fly()), ("map", "Map", self.build_map()), ("mode", "Modes", self.build_modes()),
+        for index, (icon, text, page) in enumerate((("fly", "Fly", self.build_fly()), ("check", "Check", self.build_check()), ("map", "Map", self.build_map()), ("mode", "Modes", self.build_modes()),
                                                     ("camera", "Camera", self.build_camera()), ("report", "Report", self.build_report()),
                                                     ("logs", "Logs", self.build_logs()), ("setup", "Setup", self.build_setup()))):
             tab = RailButton(icon, text)
@@ -148,6 +149,10 @@ class Window(QMainWindow):
         self.pages.setCurrentIndex(index)
         if self.pages.currentWidget() in (self.logs_page, self.report) and self.connected and not self.state.get("mission"):
             self.backend.list_sessions()
+
+    def build_check(self):
+        self.check = CheckPage(self.backend.send, self.vision_config)
+        return self.check
 
     def build_map(self):
         self.map_height = number(self.settings["desk_height_m"], .3, 5, .05, " m")
@@ -217,15 +222,21 @@ class Window(QMainWindow):
         self.plan_boxes = {}
         for key, name, box in (("height_m", "Height", number(self.settings["height_m"], 1.5, 5, .1, " m", 1)),
                                ("distance_m", "Distance", number(self.settings["distance_m"], 1, 8, .5, " m", 1)),
+                               ("side_m", "Area", number(self.settings["side_m"], 3, 8, .5, " m", 1)),
                                ("hold_s", "Hold", number(self.settings["hold_s"], 3, 120, 5, " s", 0))):
             text = label(name, "muted")
             box.setFixedWidth(76)
             line.addWidget(text)
             line.addWidget(box)
             self.plan_boxes[key] = text, box
+        self.map_all = QCheckBox("Whole area first")
+        self.map_all.setToolTip("Fly every lane before going to the crosshair, so the map covers the whole area.")
+        self.map_all.setChecked(self.settings["map_all"])
+        line.addWidget(self.map_all)
         self.slam_boxes = []
-        line.addWidget(self.slam_box("In a vision hold, a map drawn during the flight corrects the drift. In GPS missions SLAM only watches and is recorded.\n"
-                                     "Tested in simulation only. If it stops, optical flow continues alone."))
+        self.mission_slam = self.slam_box("In a vision hold, a map drawn during the flight corrects the drift. In GPS missions SLAM only watches and is recorded.\n"
+                                     "Tested in simulation only. If it stops, optical flow continues alone.")
+        line.addWidget(self.mission_slam)
         self.prepare_button = button("Prepare flight", self.prepare, "primary")
         line.addWidget(self.prepare_button)
         form.addLayout(line)
@@ -519,10 +530,19 @@ class Window(QMainWindow):
         for name, (text, box) in self.plan_boxes.items():
             text.setVisible(name in fields)
             box.setVisible(name in fields)
+        self.map_all.setVisible("map_all" in fields)
+        self.mission_slam.setVisible(key != "search")       # A search always uses it.
+        hold = self.plan_boxes["hold_s"][1]
+        hold.setToolTip("Time over the crosshair" if key == "search" else "")
+        hold.setValue(self.settings["over_s" if key == "search" else "hold_s"])
 
     def plan(self):
         values = {key: box.value() for key, (_, box) in self.plan_boxes.items()}
-        self.settings.update(values)
+        values["map_all"] = self.map_all.isChecked()
+        saved = dict(values)
+        if self.mission == "search":        # Its hover time is remembered apart from the vision hold's.
+            saved["over_s"] = saved.pop("hold_s")
+        self.settings.update(saved)
         self.save()
         return dict(pattern=self.mission, **values)
 
@@ -635,6 +655,7 @@ class Window(QMainWindow):
         self.connect_button.setText("Connect")
         self.modes.forget()
         self.map.forget()
+        self.check.forget()
         self.lens_window.close()
         self.device_box.clear()
         for video in (self.video, self.tune_video):
@@ -675,6 +696,18 @@ class Window(QMainWindow):
                     video.clear()
         elif kind in ("map_place", "map_picture"):
             return self.map.on_event(event)
+        elif kind == "search":
+            self.path.lanes = [tuple(point) for point in event["route"]]
+            self.path.place = tuple(event["place"]) if event["place"] else None
+            self.path.update()
+        elif kind == "search_map":
+            return self.map.show_search(event)
+        elif kind in ("check", "hands_on", "good_saved"):
+            self.check.on_event(event)
+            if kind == "check":
+                self.log(f"Check: {logic.check_summary(event)[0]}")
+            elif kind == "good_saved":
+                self.notify(f"Saved {event['settings']} settings as good, on the Pi.")
         elif kind == "map_saved":
             words = self.map.saved(event)
             self.log(words)
@@ -714,6 +747,8 @@ class Window(QMainWindow):
                 self.notify("The camera couldn't find focus. Aim at something with detail and try again.")
         elif kind == "finished":
             words = "Landed." if event["landed"] else f"Mission ended: {event.get('error') or 'not landed by the Pi'}"
+            if event.get("search"):
+                words += f" {logic.SEARCH_WORDS.get(event['search'], '')}."
             if event.get("problem"):
                 words += f" {event['problem']}"
             self.log(f"{words} Recording: {event['folder']}")
@@ -727,6 +762,7 @@ class Window(QMainWindow):
             self.notify(event["text"])
             if event.get("action") in ("mode_settings", "save_mode_settings"):
                 self.modes.failed()
+            self.check.failed(event.get("action"))
             if event.get("action") == "report":
                 self.report.failed(event["text"])
             if self.lens_window.isVisible():
@@ -840,6 +876,7 @@ class Window(QMainWindow):
         self.modes.update_state(live and self.connected, flying, bool(self.state.get("mission")), shown.get("switch"),
                                 self.pages.currentWidget() is self.modes)
         self.map.refresh(self.connected, self.state)
+        self.check.refresh(self.connected, self.state)
         for control in (self.report.show_button, self.report.reload_button):
             control.setEnabled(idle)
         for control in (self.camera_button, self.rescan, self.device_box):

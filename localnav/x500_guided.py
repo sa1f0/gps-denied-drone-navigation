@@ -201,6 +201,9 @@ STICK_MOVED = .15      # Of the stick's travel. In our flight logs a resting sti
 STICK_CENTRED = .1
 THROTTLE_CENTRED = .2   # Many throttle sticks have no spring, so allow a little more.
 THROTTLE_STILL_MS = 700
+# Modes in which a computer flies: Auto, Guided, Return, Circle, Land, Brake, Avoid, Guided without GPS, Smart return,
+# Follow and Auto return. In all others the sticks already fly the drone. The Pixhawk script has the same list.
+AUTOMATIC = frozenset((3, 4, 6, 7, 9, 17, 19, 20, 21, 23, 27))
 
 
 class PilotTakeover:
@@ -210,10 +213,11 @@ class PilotTakeover:
     the pilot raises it to the middle during takeoff. Throttle counts once it has rested there. A move
     must show in two radio messages in a row, so one bad message can't end a flight.
     """
+    states = 3, 4           # Pixhawk states in which it acts: standing by and active.
 
     def __init__(self, link, calibration, result, record):
         self.link, self.calibration, self.result, self.record = link, calibration, result, record
-        self.requested = self.landing = False
+        self.requested = self.landing = self.supervising = False
         self.throttle_rest = self.throttle_still = None
 
     @classmethod
@@ -291,7 +295,7 @@ class PilotTakeover:
         while True:
             heartbeat = self.link.fresh("HEARTBEAT", 1.5) or {}
             radio = self.radio() if self.steering(heartbeat) else None
-            if radio is None or heartbeat.get("system_status") not in (3, 4):
+            if radio is None or heartbeat.get("system_status") not in self.states:
                 previous = None
             elif previous is None or radio[0] != previous[0]:
                 stamp, values = radio
@@ -311,22 +315,24 @@ class PilotTakeover:
         heartbeat = self.link.fresh("HEARTBEAT", 1.5) or {}
         flying = heartbeat.get("custom_mode")
         if (self.steering(heartbeat) and heartbeat.get("base_mode", 0) & ARMED
-                and heartbeat.get("system_status") in (3, 4) and self.radio() is not None):
-            self.record("command_requested", command=176, target_mode=ALT_HOLD)
-            try:
-                await self.link.command(176, [1, ALT_HOLD, 0, 0, 0, 0, 0], timeout=1.2)
-            except (RuntimeError, asyncio.TimeoutError) as error:
-                summary["command_error"] = str(error) or type(error).__name__
-            else:
-                self.record("command_acknowledged", command=176)
-            deadline = time.monotonic() + 1.5
-            while time.monotonic() < deadline:
-                observed = (self.link.fresh("HEARTBEAT", 1.5) or {}).get("custom_mode")
-                if observed is not None and observed != flying:
-                    summary["observed_mode"] = MODES.get(observed, observed)
-                    summary["confirmed"] = observed == ALT_HOLD
+                and heartbeat.get("system_status") in self.states and self.radio() is not None):
+            for summary["attempts"] in (1, 2, 3):       # A lost message must not leave the pilot without control.
+                self.record("command_requested", command=176, target_mode=ALT_HOLD)
+                try:
+                    await self.link.command(176, [1, ALT_HOLD, 0, 0, 0, 0, 0], timeout=.6)
+                except (RuntimeError, asyncio.TimeoutError) as error:
+                    summary["command_error"] = str(error) or type(error).__name__
+                else:
+                    self.record("command_acknowledged", command=176)
+                deadline = time.monotonic() + 1.5
+                while time.monotonic() < deadline and "observed_mode" not in summary:
+                    observed = (self.link.fresh("HEARTBEAT", 1.5) or {}).get("custom_mode")
+                    if observed is not None and observed != flying:
+                        summary["observed_mode"] = MODES.get(observed, observed)
+                        summary["confirmed"] = observed == ALT_HOLD
+                    await asyncio.sleep(.05)
+                if "observed_mode" in summary:
                     break
-                await asyncio.sleep(.05)
         else:
             summary["command_skipped"] = "The FC was disarmed, changed mode, or reported unavailable or unhealthy control data."
         self.record("pilot_handoff_outcome", **summary)
@@ -337,6 +343,7 @@ class PilotTakeover:
     async def supervise(self, route):
         route_task = asyncio.create_task(route)
         intent_task = asyncio.create_task(self.intent())
+        self.supervising = True
         try:
             done, _ = await asyncio.wait((route_task, intent_task), return_when=asyncio.FIRST_COMPLETED)
             if intent_task in done:
@@ -345,9 +352,65 @@ class PilotTakeover:
                 await self.handoff(intent_task.result())
             return route_task.result()
         finally:
+            self.supervising = False
             route_task.cancel()
             intent_task.cancel()
             await asyncio.gather(route_task, intent_task, return_exceptions=True)
+
+
+class StickGuard(PilotTakeover):
+    """The same takeover whenever no mission of ours is running: in every mode where a computer flies.
+
+    The pilot may choose such a mode while still holding a stick over. So a stick counts only after it has been
+    back in its middle since then. `busy()` says that a mission is watching the sticks itself.
+    """
+    states = 3, 4, 5        # Also after a failsafe, such as a return because of a low battery.
+    SWITCHED_S = 1.2        # The mode in the last heartbeat may be this old after the pilot moved a switch.
+
+    def __init__(self, *arguments):
+        super().__init__(*arguments)
+        self.mode, self.centred, self.others, self.switched_at = None, set(), None, -math.inf
+
+    def steering(self, heartbeat):
+        mode = heartbeat.get("custom_mode")
+        if mode != self.mode:
+            if self.mode not in AUTOMATIC:
+                self.centred, self.throttle_rest, self.throttle_still = set(), None, None
+            self.mode = mode
+        if mode not in AUTOMATIC or not heartbeat.get("base_mode", 0) & ARMED:
+            return False
+        return (self.link.fresh("EXTENDED_SYS_STATE", 1.2) or {}).get("landed_state") in (2, 3, 4)
+
+    def radio(self):
+        found = super().radio()
+        rc, sticks = self.link.fresh("RC_CHANNELS", .25) or {}, {channel for channel, *_ in self.calibration.values()}
+        others = [rc.get(f"chan{i}_raw") or 0 for i in range(1, 17) if i not in sticks]
+        if self.others and any(abs(a - b) > 80 for a, b in zip(others, self.others)):
+            self.switched_at = time.monotonic()
+        self.others = others
+        return found if time.monotonic() - self.switched_at > self.SWITCHED_S else None
+
+    def moved(self, values, landing, stamp):
+        self.centred |= {axis for axis, value in values.items() if abs(value) <= STICK_CENTRED}
+        found = super().moved(values, landing, stamp)
+        return {axis: value for axis, value in found.items() if axis == "throttle" or axis in self.centred or self.mode == GUIDED}
+
+    async def watch(self, busy, tell):
+        while True:
+            looking = asyncio.create_task(self.intent())
+            try:
+                while not looking.done() and not busy():
+                    await asyncio.wait((looking,), timeout=.1)
+                if looking.done() and not busy():
+                    try:
+                        await self.handoff(looking.result())
+                    except MissionStopped as outcome:
+                        tell(str(outcome))
+            finally:
+                looking.cancel()
+                await asyncio.gather(looking, return_exceptions=True)
+            self.requested = False
+            await asyncio.sleep(.1)
 
 
 class Flight:

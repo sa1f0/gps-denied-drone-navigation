@@ -47,6 +47,12 @@ The hover is closer than the position error because the drone keeps looking at t
 
 Limits of this test: the simulated camera has no lens distortion or blur, the height sensor always works, there is no wind, and the light never changes.
 
+### From the app
+
+The [app](../hardware/x500_station.md#find-a-crosshair) flies the same search with the program that runs on the Pi. Six more flights, including one with SLAM killed and one where the pilot took over, are [listed here](../optical_flow_hold.md#the-x500-station-pi-program-flown-in-gazebo). All did what they should.
+
+**On the real Pi 5**, with photos from a real flight at full speed: 14.5 pictures per second with SLAM alone, 14.1 with the search on top. It looked for the crosshair 3.4 times a second and never saw one in 75 looks, which is right, as there was none.
+
 ## The finder on real photos
 
 501 photos from the X500's Pi camera, spread over a real flight and a recording on the ground, on a PC. Each was searched at five assumed heights, because those recordings have no usable height. 19 more photo files could not be read.
@@ -75,10 +81,9 @@ python tools/figures/render_search_mission.py output/crosshair_search_<time>/map
 
 ## Before a real flight
 
+- [Update the Pixhawk from 4.7.2](../hardware/preflight_card.md) because of its throttle fault. Our flight program then has to be tested with the new version first.
 - The height sensor must work at 1.5 m. Ours fails above about 1 m.
 - The camera needs its real lens calibration.
 - The vision hold must first pass on the real drone.
-- The search is not in the app yet.
-- `HandOver` stops commanding when the pilot leaves GUIDED, and moving a stick does that with the [stick takeover](../hardware/stick_takeover.md). That was tested for the hold, not yet during a search.
 
 Code: [`crosshair.py`](../../localnav/crosshair.py) finds it, [`crosshair_search.py`](../../localnav/crosshair_search.py) plans the search, [`run_crosshair_search_sitl.py`](../../scripts/run_crosshair_search_sitl.py) flies it.

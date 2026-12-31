@@ -10,13 +10,17 @@ import json
 import math
 import time
 
+import numpy as np
+
+from .crosshair_search import CrosshairSearch, lanes, longest_s, view_angles
 from .flow_hold import HandOver, HoldSettings
 from .flow_runtime import check_vision_parameters
 from .x500_guided import (FIELDS, MAX_DISTANCE, MAX_HEIGHT, MIN_HEIGHT, Flight, MissionStopped, PilotTakeover,
                           preflight, require_guided, route_offsets, stable_preflight, ARMED)
 from .x500_preflight import FIRMWARE, firmware_version, read_parameters
 
-PATTERNS = ("hover", "line", "square", "flow_hold")
+PATTERNS = ("hover", "line", "square", "flow_hold", "search")
+ON_VISION = ("flow_hold", "search")      # These fly on the camera, so they need it and the height sensor.
 SAFETY = ("AHRS_EKF_TYPE", "EK3_ENABLE", "EK3_SRC1_POSXY", "GPS_HDOP_GOOD", "ARMING_SKIPCHK", "FS_THR_ENABLE",
           "GUID_OPTIONS", "FS_EKF_ACTION")
 MIN_IMAGE_HZ = 10.
@@ -28,18 +32,22 @@ class Plan:
     pattern: str = "hover"
     height_m: float = 1.5
     distance_m: float = 2.
-    hold_s: float = 10.
+    hold_s: float = 10.          # For a search: how long to hover over the crosshair.
+    side_m: float = 4.           # Search: the area is this wide and long, with the drone in its middle.
+    map_all: bool = False        # Search: finish the whole area before flying to the crosshair.
 
     def check(self, max_range_m=2.):
-        numbers = (self.height_m, self.distance_m, self.hold_s)
+        numbers = (self.height_m, self.distance_m, self.hold_s, self.side_m)
         if self.pattern not in PATTERNS or not all(isinstance(v, (int, float)) and math.isfinite(v) for v in numbers):
             raise ValueError("Unknown mission or invalid number.")
         if not MIN_HEIGHT <= self.height_m <= MAX_HEIGHT or not 1 <= self.distance_m <= MAX_DISTANCE:
             raise ValueError(f"Use a height of {MIN_HEIGHT}–{MAX_HEIGHT:g} m and a distance of 1–{MAX_DISTANCE:g} m.")
         if not 3 <= self.hold_s <= 120:
             raise ValueError("Use a hold time of 3–120 s.")
-        if self.pattern == "flow_hold" and self.height_m > .9 * max_range_m:
-            raise ValueError(f"The rangefinder reads to {max_range_m:g} m, so a vision hold must be at or below "
+        if self.pattern == "search" and not 3 <= self.side_m <= MAX_DISTANCE:
+            raise ValueError(f"Search an area of 3–{MAX_DISTANCE:g} m.")
+        if self.pattern in ON_VISION and self.height_m > .9 * max_range_m:
+            raise ValueError(f"The rangefinder reads to {max_range_m:g} m, so a flight on vision must be at or below "
                              f"{.9 * max_range_m:.1f} m.")
         return self
 
@@ -48,12 +56,13 @@ class FlowMission:
     """`confirm` is awaited just before arming. `phase` is called whenever the stage changes."""
 
     def __init__(self, link, plan, folder, *, confirm, runtime=None, flow_task=None, camera_frd=(0., 0., 0.),
-                 max_range_m=2., phase=None, lost_grace_s=0., need_pilot=True):
+                 max_range_m=2., phase=None, lost_grace_s=0., need_pilot=True, on_search=None):
         self.link, self.plan, self.folder = link, plan.check(max_range_m), folder
         self.confirm, self.runtime, self.flow_task = confirm, runtime, flow_task
         self.camera_frd, self.on_phase = camera_frd, phase or (lambda name: None)
         self.lost_grace_s, self.need_pilot = lost_grace_s, need_pilot
-        self.hand = self.flight = None
+        self.on_search = on_search or (lambda **news: None)
+        self.hand = self.flight = self.pilot = None
         # `airborne` is set just before arming, so from then on a stop always means land.
         self.land_request, self.airborne = asyncio.Event(), False
         self.result = dict(plan=asdict(plan), phase="preflight", legs=[], landed_and_disarmed=False)
@@ -73,7 +82,7 @@ class FlowMission:
     def camera_ready(self):
         runtime = self.runtime
         if runtime is None or self.flow_task is None or self.flow_task.done():
-            raise MissionStopped("Start the camera and vision before a vision hold.")
+            raise MissionStopped("Start the camera and vision before a flight on vision.")
         recent = [t for t in runtime.done_at[-60:] if runtime.clock() - t < 2.]
         if len(recent) / 2. < MIN_IMAGE_HZ * .9:
             raise MissionStopped(f"Vision is processing {len(recent) / 2:.0f} images/s. It needs at least {MIN_IMAGE_HZ:.0f}.")
@@ -87,9 +96,9 @@ class FlowMission:
         if parameters["GUID_OPTIONS"] is None or parameters["GUID_OPTIONS"] & (16 | 32 | 64):
             raise MissionStopped("GUID_OPTIONS is unavailable or doesn't allow position targets.")
         self.result["firmware"] = firmware_version(self.link.latest.get("AUTOPILOT_VERSION", (0, {}))[1])
-        if self.plan.pattern == "flow_hold":
+        if self.plan.pattern in ON_VISION:
             if self.result["firmware"] != FIRMWARE:
-                raise MissionStopped(f"The vision hold was tested on ArduCopter {FIRMWARE}, not {self.result['firmware']}.")
+                raise MissionStopped(f"Flying on vision was tested on ArduCopter {FIRMWARE}, not {self.result['firmware']}.")
             if not (parameters["FS_EKF_ACTION"] or 0) > 0:
                 raise MissionStopped("FS_EKF_ACTION must be on, so the drone lands if vision and the Pi both fail.")
             try:
@@ -104,7 +113,7 @@ class FlowMission:
         self.phase("confirm")
         if not await self.confirm():
             raise MissionStopped("Launch cancelled.")
-        if self.plan.pattern == "flow_hold":
+        if self.plan.pattern in ON_VISION:
             self.camera_ready()
         preflight(self.link, parameters, self.pilot)
         return parameters
@@ -137,6 +146,8 @@ class FlowMission:
                 self.flight.sample("hover")
                 await asyncio.sleep(.2)
             return
+        if plan.pattern == "search":
+            return await self.search(yaw, down)
         route = route_offsets("square" if plan.pattern == "square" else "line", plan.distance_m, yaw)
         start = (0., 0.)
         for number, end in enumerate(route[:1] if plan.pattern == "flow_hold" else route, 1):
@@ -148,6 +159,62 @@ class FlowMission:
             self.hand = HandOver(self.link, self.runtime, down, HoldSettings(hold_s=plan.hold_s, lost_grace_s=self.lost_grace_s),
                                  self.result, self.camera_frd)
             await self.hand.hold(lambda: self.phase("holding on vision"))
+
+    async def search(self, yaw, down):
+        """Search the area on vision, fly to the crosshair and hover. The landing follows there."""
+        plan, runtime = self.plan, self.runtime
+        if runtime.pipeline.lens is None:
+            raise MissionStopped("The camera gave no picture.")
+        c, s = math.cos(yaw), math.sin(yaw)
+        hfov, aspect = view_angles(runtime.pipeline.lens, runtime.pipeline.config.camera_yaw_deg)
+        try:
+            corners = [(f * c - r * s, f * s + r * c) for f, r in lanes(plan.side_m, plan.height_m, hfov, aspect)]
+        except ValueError as error:
+            raise MissionStopped(str(error)) from error
+        found = self.result["search"] = dict(state="SEARCHING", place_ne_m=None, corners_ne_m=corners, states=[])
+        words = dict(SEARCHING="searching on vision", GOING="flying to the crosshair", OVER="hovering over the crosshair",
+                     MISSING="nothing found", DONE="search finished")
+
+        def tell():
+            target = self.result.get("hold_target_ne_m", (0., 0.))      # The app draws in the Pixhawk's coordinates.
+            shift = lambda spot: None if spot is None else [round(float(a + b), 3) for a, b in zip(spot, target)]
+            self.on_search(state=found["state"], place=shift(found["place_ne_m"]), route=[shift(spot) for spot in corners])
+
+        def news(state, place):
+            found["place_ne_m"] = None if place is None else [float(v) for v in place]
+            found["states"].append(dict(t=runtime.clock(), state=state, place=found["place_ne_m"]))
+            if runtime.recorder:
+                runtime.recorder.add("events", dict(found["states"][-1], event="search"))
+            if state != "FOUND":
+                found["state"] = state
+                self.phase(words[state])
+            tell()
+            self.hand.finish = self.hand.finish or state in ("DONE", "MISSING")
+
+        search = CrosshairSearch(corners, over_s=plan.hold_s, map_all=plan.map_all, on_state=news)
+        limit = longest_s(corners, plan.side_m, over_s=plan.hold_s)
+        self.phase("comparing vision with GPS")
+        self.hand = HandOver(self.link, runtime, down, HoldSettings(hold_s=limit, lost_grace_s=self.lost_grace_s), self.result, self.camera_frd)
+
+        def path(seconds):
+            aim = search.path(seconds)
+            if runtime.recorder:
+                runtime.recorder.add("events", dict(t=runtime.clock(), event="aim", north_m=float(aim[0]), east_m=float(aim[1])))
+            return aim
+
+        def begin():
+            runtime.origin = np.array(self.result["hold_target_ne_m"]) - runtime.output.offset
+            if runtime.recorder:
+                runtime.recorder.add("events", dict(t=runtime.clock(), event="vision_hold"))
+            self.phase(words["SEARCHING"])
+            tell()
+
+        runtime.on_place, self.hand.path = search.seen, path
+        await self.hand.hold(begin)
+        # Newer looks at the crosshair may have moved it a little.
+        found["place_ne_m"] = None if search.place is None else [float(v) for v in search.place]
+        if not search.finished and not self.land_request.is_set():
+            self.result["hold_problem"] = "The search took longer than planned, so the drone landed."
 
     def armed(self):
         beat = self.link.fresh("HEARTBEAT", 3)

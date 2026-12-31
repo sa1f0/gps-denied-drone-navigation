@@ -7,6 +7,7 @@ drone flies there. Nothing about the area is known beforehand except its size.
 GPS is not used here. All places are metres north and east of where the search began.
 """
 import asyncio
+import json
 import math
 
 import cv2
@@ -32,6 +33,28 @@ def lanes(side_m, height_m, hfov_deg, aspect=9 / 16, overlap_m=.35):
     for i, right in enumerate(np.linspace(outer, -outer, count) if count > 1 else [0.]):
         corners += [(end, right), (-end, right)][::1 if i % 2 == 0 else -1]
     return [(float(f), float(r)) for f, r in corners]
+
+
+def view_angles(lens, camera_yaw_deg):
+    """What the photo shows across and along the drone: (horizontal field of view in degrees, height / width).
+
+    A camera mounted at an odd angle counts as its narrow side both ways.
+    """
+    (width, height), (fx, fy) = lens.size, (lens.full[0, 0], lens.full[1, 1])
+    wide, tall = width / fx, height / fy        # Metres of ground per metre of height.
+    turn = abs((camera_yaw_deg + 90) % 180 - 90)
+    if turn > 70:
+        wide, tall = tall, wide
+    elif turn > 20:
+        wide = tall = min(wide, tall)
+    return math.degrees(2 * math.atan(wide / 2)), tall / wide
+
+
+def longest_s(corners, side_m, *, speed_m_s=.5, pause_s=1., over_s=10., spare_s=30.):
+    """Time for the whole search, with the way back from the furthest corner."""
+    way = np.vstack([[0., 0.], corners])
+    metres = np.linalg.norm(np.diff(way, axis=0), axis=1).sum() + 1.5 * side_m
+    return float(metres / speed_m_s + pause_s * len(corners) + over_s + spare_s)
 
 
 class CrosshairSearch:
@@ -137,3 +160,23 @@ class SearchRuntime(SlamRuntime):
                                              agreed=agreed is not None))
         if agreed is not None:
             self.on_place(agreed)
+
+
+def draw_result(folder, drawn, start, place):
+    """The SLAM map with the flown path and the crosshair on it, saved as search_map.jpg. Returns (picture, scale)."""
+    image = cv2.imread(str(folder / "slam_map.jpg"))
+    if image is None:
+        return None
+    pixel = lambda spot: ((spot[1] - drawn["west"]) / drawn["metres_per_pixel"], (drawn["north"] - spot[0]) / drawn["metres_per_pixel"])
+    rows = [json.loads(line) for line in (folder / "flow.jsonl").read_text(encoding="utf-8").splitlines()]
+    way = np.array([pixel((r["north_m"] - start[0], r["east_m"] - start[1])) for r in rows if r["quality"] >= 0])
+    if len(way) > 1:
+        cv2.polylines(image, [np.round(way * 8).astype(np.int32)], False, (59, 134, 231), 2, cv2.LINE_AA, 3)
+    if place is not None:
+        x, y = (round(v) for v in pixel(np.asarray(place) - start))
+        cv2.circle(image, (x, y), 26, (0, 0, 0), 6, cv2.LINE_AA)
+        cv2.circle(image, (x, y), 26, (60, 210, 255), 3, cv2.LINE_AA)
+    scale = min(1., 1200 / max(image.shape[:2]))
+    image = cv2.resize(image, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
+    cv2.imwrite(str(folder / "search_map.jpg"), image)
+    return image, scale

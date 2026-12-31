@@ -169,6 +169,20 @@ The out and back was first marked as failed. The flight was fine, but the test e
 
 So SLAM is safe here, but a hold this steady leaves it nothing to improve.
 
+**Searches, the check and older cases again**, flown on 31 December 2026 after the app got the [crosshair search](simulation/crosshair_search.md) and the [Check page](hardware/x500_station.md#6-check-the-drone). One flight each:
+
+| Case | Result |
+|---|---|
+| Search 8 × 8 m | Hovered at most 5 cm from the crosshair, landed 11 cm from it |
+| Search 5 × 5 m, whole area first | Hovered at most 13 cm away, landed 4 cm from it |
+| Search with no crosshair | "Nothing found", landed. Position error at most 11 cm |
+| SLAM's program killed during a search | Still found it, hovered at most 8 cm away |
+| LAND pressed during a search | Returned to GPS and landed |
+| Pilot moves the roll stick during a search | Alt Hold after 0.17 s, position source back on GPS. The first flight was marked as failed because the scoring expected a finished search. The scoring was corrected and it was flown again |
+| Check everything, twice | 4 s each, 1,410 settings. It named the one setting changed in between |
+| A stick moved in seven automatic modes | [Alt Hold in 0.2 s or less](hardware/stick_takeover.md) |
+| Every older case in the tables above | All passed again. Holds stayed within 10 cm, except one SLAM hold that reached 20 cm for a moment while other tests ran on the same PC. The limit is 50 cm |
+
 A [script on the Pixhawk](hardware/stick_takeover.md) now does the same when the Pi has stopped. Also simulation only.
 
 ### Real Pi 5 and Camera Module 3 (still scene, nothing sent to a Pixhawk)

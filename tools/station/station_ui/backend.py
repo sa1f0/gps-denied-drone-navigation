@@ -13,7 +13,8 @@ import cv2
 import numpy as np
 from PySide6.QtCore import QObject, QTimer, Signal
 
-from localnav import flight_modes
+from localnav import flight_modes, quick_check
+from localnav.crosshair_search import CrosshairSearch, lanes
 from localnav.flow_pipeline import PipelineConfig
 from localnav.station_map import StationMap
 from x500_gcs_transport import StationLink
@@ -121,6 +122,26 @@ def demo_report(name):
                 warnings=["Example: 31 s: EKF3 IMU0 ground mag anomaly, yaw re-aligned"])
 
 
+def demo_check(demo):
+    rows = [*quick_check.pi_rows(52.4, 83e9, 0), *quick_check.camera_rows(dict(error=None, rate_hz=20., wanted_hz=20., points=312, brightness=120., lens_position=demo.settings.get("lens_position"),
+                                                                             calibrated=False) if demo.camera else None)]
+    row, good = quick_check.row, lambda group, *pairs: [quick_check.row(group, name, "good", detail) for name, detail in pairs]
+    if not demo.fc:
+        rows.append(row("Pixhawk", "Connection", "bad", "Not connected", "Plug in its USB cable and connect it on Setup."))
+        return dict(rows=rows, counts={k: sum(r["level"] == k for r in rows) for k in ("good", "warn", "bad", "none")}, seconds=1.5, settings_read=0, changed=None, good_saved=None)
+    rows += [*good("Pixhawk", ("Connection", "Longest gap 41 ms"), ("Flight mode", demo.mode)),
+             row("Pixhawk", "Firmware", "bad", quick_check.FIRMWARE, quick_check.THROTTLE_WORDS),
+             *good("Sensors", *((name, "Working") for name, _ in quick_check.SENSORS), ("Height sensor", "0.21 m")),
+             *good("Pixhawk's own checks", ("Ready to arm", "Passed")), *good("At rest", ("Level", "0.8° from level"), ("Angles steady", "Moved 0.2°"), ("Height steady", "Moved 6 cm"), ("Position steady", "Moved 9 cm")),
+             *good("GPS", ("Reception", "16 satellites, spread 0.8"), ("Position estimate", "Ready")),
+             *good("Transmitter", ("Signal", "Connected"), ("Calibration", "Every stick"), ("Sticks at rest", "Yes"), ("Mode switch", "Alt Hold, Loiter, Guided")),
+             *good("Settings", ("Frame and GPS", "Right"), ("Checks before arming", "All on"), ("Lost transmitter", "Handled"), ("Lost position", "Handled"), ("Sensor calibrations", "Done"),
+                   ("Flying on vision", "Set up"), ("Stick takeover on the Pixhawk", "Running")),
+             row("Settings", "Same as your saved good state", "warn", "2 differ", "Look at the list. If you meant these changes, save the new state as good after a good flight.")]
+    return dict(rows=rows, counts={k: sum(r["level"] == k for r in rows) for k in ("good", "warn", "bad", "none")}, seconds=6.2, settings_read=1412,
+                changed=[("ATC_ANGLE_MAX", 30., 20.), ("WP_SPD", 5., 2.)], good_saved="2026-12-28 10:15")
+
+
 class DemoBackend(QObject):
     """No Pi, camera or drone. Every value here is invented so the app can be explored."""
     event = Signal(dict)
@@ -147,6 +168,7 @@ class DemoBackend(QObject):
         self.phase, self.since, self.height, self.north, self.east, self.wander = None, 0., .2, 0., 0., (0., 0.)
         self.recording, self.sequence, self.timer = None, 0, QTimer(self)
         self.map, self.map_way, self.board = None, 0., None
+        self.hands, self.lanes, self.place = None, [], None
         self.timer.timeout.connect(self.tick)
 
     def open(self, *_):
@@ -202,13 +224,20 @@ class DemoBackend(QObject):
                 dict(name="View angle fits this lens", ok=True, detail="65.7°, expected about 66°")]))
         elif action == "save_calibration":
             self.event.emit(dict(kind="calibration_saved", kept=None))
+        elif action == "check":
+            QTimer.singleShot(1500, self, lambda: self.event.emit(dict(kind="check", **demo_check(self))))
+        elif action == "save_good":
+            self.event.emit(dict(kind="good_saved", settings=1412))
+        elif action == "hands_on":
+            self.hands = 0 if f["on"] else None
         elif action == "report":
             self.event.emit(dict(kind="report", **demo_report(f["name"])))
         elif action == "prepare":
             self.stop_map()
-            self.slam = bool((f.get("config") or {}).get("slam"))
+            self.slam = f["plan"]["pattern"] == "search" or bool((f.get("config") or {}).get("slam"))
             self.plan, self.recording = f["plan"] | dict(slam=self.slam), time.monotonic()
-            self.vision = self.camera
+            self.vision, self.lanes, self.place = self.camera, [], None
+            self.north = self.east = 0.
             self.enter("preflight")
         elif action == "go" and self.phase == "confirm":
             self.mode = "GUIDED"
@@ -244,7 +273,7 @@ class DemoBackend(QObject):
         elif self.phase == "takeoff":
             self.height = min(plan["height_m"], .2 + .7 * passed)
             if passed > 3.5:
-                self.enter("hover on GPS" if plan["pattern"] == "hover" else "leg 1")
+                self.enter({"hover": "hover on GPS", "search": "comparing vision with GPS"}.get(plan["pattern"], "leg 1"))
         elif self.phase == "leg 1":
             self.north = min(plan["distance_m"], .45 * passed)
             if self.north >= plan["distance_m"] and passed > plan["distance_m"] / .45 + 1:
@@ -252,6 +281,19 @@ class DemoBackend(QObject):
         elif self.phase == "leg 2":
             self.north = max(0., plan["distance_m"] - .45 * passed)
             if self.north <= 0:
+                self.enter("landing")
+        elif self.phase == "comparing vision with GPS" and plan["pattern"] == "search" and passed > 3:
+            self.lanes = lanes(plan["side_m"], plan["height_m"], 66.)
+            self.search = CrosshairSearch(self.lanes, over_s=plan["hold_s"], map_all=plan["map_all"], on_state=self.found)
+            self.search_at = time.monotonic()
+            self.enter("searching on vision")
+            self.found("SEARCHING", None)
+        elif self.phase in ("searching on vision", "flying to the crosshair", "hovering over the crosshair"):
+            hidden = np.array([.2, .27]) * plan["side_m"]
+            self.north, self.east = self.search.path(time.monotonic() - self.search_at)
+            if math.dist((self.north, self.east), hidden) < .7:
+                self.search.seen(hidden)
+            if self.search.finished:
                 self.enter("landing")
         elif self.phase == "comparing vision with GPS" and passed > 5:
             self.enter("holding on vision")
@@ -261,6 +303,14 @@ class DemoBackend(QObject):
             self.height = max(.2, self.height - .05)
             if self.height <= .2:
                 self.finish()
+
+    def found(self, state, place):
+        if place is not None:
+            self.place = [float(v) for v in place]
+        self.event.emit(dict(kind="search", state=state, place=self.place, route=self.lanes))
+        words = dict(GOING="flying to the crosshair", OVER="hovering over the crosshair")
+        if state in words:
+            self.enter(words[state])
 
     def tick(self):
         now = time.monotonic()
@@ -279,6 +329,13 @@ class DemoBackend(QObject):
             x, y = .1 + .5 * (done % 4) / 3, .1 + .4 * (done // 4 % 3) / 2
             self.event.emit(dict(kind="calibration", words="That's enough. Press Finish." if done >= 16 else "Taken. Now bring the board into the bottom right of the picture.",
                 seen=True, photos=done, enough=16, cells=cells, tilted=6, ready=done >= 16, outline=[[x, y], [x + .3, y], [x + .3, y + .4], [x, y + .4]]))
+        if self.hands is not None:
+            self.hands += 1
+            names = ("Right stick, left and right", "Right stick, up and down", "Left stick, up and down", "Left stick, left and right", "Mode switch, all three positions",
+                     "Tilt it to the right", "Tilt its nose down", "Turn it to the right, kept level", "Lift it by half a metre")
+            done = self.hands // 12
+            self.event.emit(dict(kind="hands_on", finished=done >= len(names), rows=[dict(name=n, ok=i < done, detail="+42%, move it to both ends" if i < 4 else "Waiting") for i, n in enumerate(names)]))
+            self.hands = None if done >= len(names) else self.hands
         self.sequence += 1
         values = dict(phase=self.phase, temp_c=52.4, free_mb=83000, camera_error=None,
                       recording_s=round(now - self.recording) if self.recording else None)
@@ -291,7 +348,7 @@ class DemoBackend(QObject):
         if self.vision:
             good = self.height > .3 or not self.fc
             values["vision"] = dict(state="tracking" if good else "waiting", reason="keyframe" if good else "too_low", rate_hz=20,
-                sending=self.phase in ("comparing vision with GPS", "holding on vision"), delay_ms=52, skipped=0, speed=.02, sigma=.02,
+                sending=self.phase in ("comparing vision with GPS", "holding on vision", "searching on vision", "flying to the crosshair", "hovering over the crosshair"), delay_ms=52, skipped=0, speed=.02, sigma=.02,
                 north=north + .015 * math.sin(now * 2) if good else None, east=east + .012 * math.cos(now * 2) if good else None, quality=100, resets=0)
             if self.slam:
                 values["vision"]["slam"] = dict(state="working" if good else "waiting", photos=9 if good else 0, used=40, correction_m=.03)

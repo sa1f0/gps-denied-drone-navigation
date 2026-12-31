@@ -2,15 +2,19 @@
 
 Use with the identified firmware's instructions. This card does not authorize autonomous flight.
 
+**Faster:** the app's [Check page](x500_station.md#6-check-the-drone) does the lines marked † in a few seconds, and its "Move it by hand" part does the ones marked ‡. The rest needs your eyes and hands.
+
+> **ArduCopter 4.7.0 to 4.7.2: update to 4.7.3 before flying.** When strong vibration switches the vibration protection on, the throttle can jump between nothing and full. [ArduPilot's fix](https://github.com/ArduPilot/ardupilot/pull/34607), [release note](https://discuss.ardupilot.org/t/copter-4-7-3-released/146256). In our simulation of 4.7.2 the throttle went from 0 to 100% and jumped 25 times in 25 s. With the protection off (`FS_VIBE_ENABLE` 0) it never jumped. One simulated flight each, with ArduPilot's simple drone model and a made-up sensor error: `scripts/run_vibration_sitl.py`.
+
 ## Before fitting propellers
 
-- [ ] Aircraft/controller/firmware identified; parameters backed up; physical setup and calibration checks recorded.
+- [ ] Aircraft/controller/firmware identified; parameters backed up †; physical setup and calibration checks recorded.
 - [ ] Frame and controller orientation correct; motor output order and rotation verified **with props removed**.
-- [ ] RC axes/endpoints/mode switches verified; link-loss detection and configured recovery actions checked on the bench.
+- [ ] RC axes/endpoints/mode switches verified ‡; link-loss detection and configured recovery actions checked on the bench.
 - [ ] Battery healthy, correct cell count; voltage/current monitor credible; failsafe settings fit this battery and test environment.
-- [ ] Sensors healthy and settled; attitude display follows physical movement; compass environment acceptable.
+- [ ] Sensors healthy and settled †; attitude display follows physical movement ‡; compass environment acceptable.
 - [ ] Structure, motor mounts, wiring, landing gear, camera/Pi retention and center of gravity checked.
-- [ ] No outstanding pre-arm faults; normal checks active. No force-arm or global bypass of a GPS-related failure.
+- [ ] No outstanding pre-arm faults; normal checks active †. No force-arm or global bypass of a GPS-related failure.
 - [ ] Logging/storage enabled and usable; previous logs copied; camera/FC test IDs and times written down.
 - [ ] Companion runs recording/diagnostics only. No autonomous startup, navigation injection or guided commands.
 

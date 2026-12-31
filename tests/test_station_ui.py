@@ -47,5 +47,23 @@ class LogicTest(unittest.TestCase):
         self.assertEqual(logic.focus_distance(.67), "1.49 m")
 
 
+    def test_search_words_and_checks(self):
+        words = logic.plan_words(dict(pattern="search", height_m=1.5, distance_m=2, hold_s=10, side_m=5, map_all=True, slam=True))
+        self.assertEqual(words, "Find crosshair: 1.5 m high, 5 × 5 m around the start, the whole area first, 10 s over the crosshair, SLAM corrects the drift")
+        self.assertIn("camera", status(READY, state={}, mission="search")[0])
+
+    def test_problems_come_first(self):
+        row = lambda group, level: dict(group=group, name=level, level=level, detail="", fix="")
+        groups = logic.check_groups([row("a", "good"), row("b", "warn"), row("c", "good"), row("c", "bad"), row("d", "none")])
+        self.assertEqual([g for g, _ in groups], ["c", "b", "d", "a"])
+        self.assertEqual(groups[0][1][0]["level"], "bad")
+
+    def test_the_summary_never_hides_anything(self):
+        summary = lambda **c: logic.check_summary(dict(counts=dict(good=5, warn=0, bad=0, none=0) | c, seconds=6))
+        self.assertEqual(summary()[2], "good")
+        self.assertEqual(summary(none=1)[2], "warn")
+        self.assertEqual(summary(warn=1, bad=2)[::2], ("2 problems to fix", "bad"))
+
+
 if __name__ == "__main__":
     unittest.main()

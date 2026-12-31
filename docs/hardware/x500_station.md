@@ -9,10 +9,11 @@ All pictures here come from the demo, so their numbers are made up. Changing mod
 3. [Set up the camera](#3-set-up-the-camera)
 4. [Draw a map](#4-draw-a-map)
 5. [Flight modes](#5-flight-modes)
-6. [Fly a mission](#6-fly-a-mission)
-7. [Read the flight report](#7-read-the-flight-report)
-8. [Get the recordings](#8-get-the-recordings)
-9. [Before the first vision hold](#before-the-first-vision-hold)
+6. [Check the drone](#6-check-the-drone)
+7. [Fly a mission](#7-fly-a-mission)
+8. [Read the flight report](#8-read-the-flight-report)
+9. [Get the recordings](#9-get-the-recordings)
+10. [Before the first vision hold](#before-the-first-vision-hold)
 
 ## 1. Put it on your laptop
 
@@ -132,7 +133,35 @@ The app won't save a switch that has no mode you can fly by hand.
 
 **Use this mode** and **Set mode** only work while the drone is disarmed. In the air, use the transmitter. If the switch moves, the Pixhawk follows the switch.
 
-## 6. Fly a mission
+## 6. Check the drone
+
+![The Check page](../images/station_check.png)
+
+One button looks at everything at once. In simulation it took 4 seconds and read all 1,410 Pixhawk settings. It only reads: nothing is armed, moved or changed.
+
+1. Put the drone on flat ground, switch the transmitter on, start the camera and let go of the sticks.
+2. On **Check**, press **Check everything** and don't touch the drone until it is done.
+3. Solve every **red** line. Read the **yellow** and **grey** ones and decide. What to do stands under each line.
+
+| Part | What it looks at |
+|---|---|
+| Pi | Temperature, free space, low voltage now or since it started |
+| Camera | Pictures per second, fixed focus, enough detail, lens calibration |
+| Pixhawk | Cable, firmware version, its own checks before arming, with its reasons |
+| Sensors | Gyroscopes, accelerometers, compass, barometer, GPS, position filter, flight log, height sensor |
+| At rest | Level, and whether angles, height and position stay still |
+| Transmitter | Signal, calibration, sticks at rest, a mode you fly by hand on the switch |
+| Settings | Frame, failsafes, calibrations, vision, stick takeover, and every setting against your saved good state |
+
+**Your good state:** after a flight where everything was right, press **Save these settings as good**. From then on, each check lists every setting that has changed since, even ones changed in QGroundControl. The list stays on the Pi in `output/pixhawk_settings/known_good.json`. Values that change by themselves, such as flight time, are left out.
+
+**Move it by hand:** propellers off, then press **Start**. Move each stick to both ends, the mode switch through its three positions, tilt the drone right and nose down, turn it right and lift it half a metre. Each line ticks itself once the Pixhawk has seen it, and only in the right direction. This finds a sensor or a stick that is connected the wrong way round.
+
+**Firmware shows red on 4.7.2.** That version has a [throttle fault](preflight_card.md). The app flies on vision only with 4.7.2 for now, because every simulation used it. It allows GPS missions on newer versions, but we haven't tested those.
+
+It can't check motors, propellers, screws or the battery's health. Use the [preflight card](preflight_card.md) for those.
+
+## 7. Fly a mission
 
 ![Ready to fly](../images/station_ready.png)
 
@@ -151,8 +180,23 @@ The app won't save a switch that has no mode you can fly by hand.
 | Out and back | Flies forward and returns on GPS, lands | Height, distance |
 | Square | Flies a 2 × 2 m square on GPS, lands | Height |
 | Vision hold | Flies out on GPS, compares vision with GPS for 5 s, holds on vision, returns to GPS, lands | Height, distance, time |
+| Find crosshair | Takes off in the middle of an area, searches it on vision, hovers over the crosshair, lands there | Height, area, time over the crosshair, whole area first |
 
 ![A vision hold in the air](../images/station_hold.png)
+
+### Find a crosshair
+
+![A search in the air](../images/station_search.png)
+
+The drone starts in the **middle** of the area. It compares vision with GPS, then flies the dashed lanes on the camera alone. When it has seen the crosshair five times in the same place, it flies there, hovers, goes back to GPS and lands. If there is none, it says so and lands.
+
+- **Area:** 3 to 8 m on each side. Keep at least 5 m free around it.
+- **Whole area first:** it finishes the map before flying to the crosshair.
+- SLAM is always on. If it stops in the air, the search continues on optical flow.
+- Afterwards the **Map** page shows the ground it saw, the path and the crosshair. It is saved as `search_map.jpg` in the recording.
+- LAND and the sticks work as in every mission.
+
+**Only flown in simulation.** [How it works, the results, and how to make the crosshair](../simulation/crosshair_search.md).
 
 ### Correct the drift with SLAM
 
@@ -160,7 +204,7 @@ Tick **SLAM** beside **Prepare flight**. It is off unless you tick it, and the s
 
 | Where | What SLAM does |
 |---|---|
-| Vision hold | Draws a map during the flight. When it recognises the ground, it slowly moves the position back to where it should be |
+| Vision hold, Find crosshair | Draws a map during the flight. When it recognises the ground, it slowly moves the position back to where it should be |
 | Hover, Out and back, Square | Only watches. The drone flies on GPS, and the recording shows how SLAM would have done |
 | Start tracking, on the Camera page | The same without flying, so you can carry the drone by hand |
 
@@ -172,13 +216,13 @@ Tick **SLAM** beside **Prepare flight**. It is off unless you tick it, and the s
 Try it in this order: by hand with the propellers off, then a GPS mission where it only watches, and a vision hold last.
 
 - **LAND** ends any mission. A vision hold goes back to GPS first.
-- **Taking over: move any stick.** A move of 15% on roll, pitch, yaw or throttle ends the mission and gives you the drone in Alt Hold. This also works while a mission is landing, except that lowering the throttle then counts as normal.
+- **Taking over: move any stick.** A move of 15% on roll, pitch, yaw or throttle ends the mission and gives you the drone in Alt Hold. This also works while a mission is landing, except that lowering the throttle then counts as normal. Outside missions it works in every mode where a computer flies, such as Return to launch. [All modes](stick_takeover.md#what-it-does).
 - **Why the throttle must be in the middle:** Alt Hold uses it to climb and descend. If you take over with the throttle down, for example during the climb, the drone descends at once.
-- **The Pi does the stick takeover.** If the Pi stops or its cable comes loose, the sticks can't end Guided mode. Then **use the mode switch**, which goes straight to the Pixhawk. Keep a thumb near it. A [small script for the Pixhawk](stick_takeover.md) closes this gap, so far tested only in simulation.
+- **The Pi does the stick takeover.** If the Pi stops or its cable comes loose, the sticks can't end Guided or Return. Then **use the mode switch**, which goes straight to the Pixhawk. Keep a thumb near it. A [small script for the Pixhawk](stick_takeover.md) closes this gap, so far tested only in simulation.
 - **Laptop disconnects:** the Pi finishes the mission and lands.
 - **Pi stops during a vision hold:** in simulation the Pixhawk took about 8 s to notice, and the drone drifted 3.7 m before it landed. **The pilot must take over at once.** Keep at least 5 m clear on every side.
 
-## 7. Read the flight report
+## 8. Read the flight report
 
 ![The Report page](../images/station_report.png)
 
@@ -191,7 +235,7 @@ After each mission, open **Report**: the newest flight is already there. For an 
 
 GPS itself drifts by a metre or more, so a large difference isn't always the camera's fault.
 
-## 8. Get the recordings
+## 9. Get the recordings
 
 ![The Logs page](../images/station_logs.png)
 
@@ -233,7 +277,8 @@ To run from source instead, make the Pi files once, then start the app:
 | App | `tools/station/x500_station.py`, `tools/station/station_ui/` |
 | Pi program | `tools/station/flow_station_agent.py`, `localnav/flow_station.py` |
 | Flight modes and their settings | `localnav/flight_modes.py`, `tools/station/station_ui/modes.py` |
-| Missions | `localnav/flow_mission.py` |
+| Missions | `localnav/flow_mission.py`, `localnav/crosshair_search.py` |
+| Check page | `localnav/quick_check.py`, `tools/station/station_ui/check_page.py` |
 | SLAM in flight | `localnav/slam_runtime.py` |
 | Map | `localnav/station_map.py`, `localnav/slam_tracker.py`, `localnav/slam_map.py` |
 | Lens calibration, flight report | `localnav/lens_calibration.py`, `localnav/flight_report.py` |

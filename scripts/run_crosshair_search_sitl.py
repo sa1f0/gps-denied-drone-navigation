@@ -42,15 +42,15 @@ CASES = {
 }
 
 
-def draw_ground(path, *, seed, crosshair=True, decoys=False, **_):
+def draw_ground(path, *, seed, crosshair=True, decoys=False, side=SIDE_M, **_):
     """New asphalt for every seed, with the sheets laid on it at random places and headings."""
     sim.ground_texture(path, seed=100 + seed)
     image = cv2.imread(str(path))
     rng, per_metre = np.random.default_rng(seed), image.shape[0] / GROUND_M
 
-    def lay(sheet, side):
-        n, e = rng.uniform(-SIDE_M / 2 + .3, SIDE_M / 2 - .3, 2)
-        turn, scale = rng.uniform(0, 360), side * per_metre / sheet.shape[0]
+    def lay(sheet, wide):
+        n, e = rng.uniform(-side / 2 + .3, side / 2 - .3, 2)
+        turn, scale = rng.uniform(0, 360), wide * per_metre / sheet.shape[0]
         m = cv2.getRotationMatrix2D(((sheet.shape[1] - 1) / 2, (sheet.shape[0] - 1) / 2), turn, scale)
         m[:, 2] += (np.array([GROUND_M / 2 + e, GROUND_M / 2 - n]) * per_metre - .5
                     - np.array([(sheet.shape[1] - 1) / 2, (sheet.shape[0] - 1) / 2]))
@@ -65,8 +65,8 @@ def draw_ground(path, *, seed, crosshair=True, decoys=False, **_):
         square = np.full((400, 400), 255, np.uint8)
         lines = square.copy()
         lines[150:250] = 0
-        for sheet, side in ((square, .3), (lines, .3), (crosshair_image(400), .6), (255 - crosshair_image(400), .3)):
-            truth["decoys"].append(lay(sheet, side))
+        for sheet, wide in ((square, .3), (lines, .3), (crosshair_image(400), .6), (255 - crosshair_image(400), .3)):
+            truth["decoys"].append(lay(sheet, wide))
     cv2.imwrite(str(path), image)
     (path.parent / "ground.json").write_text(json.dumps(truth, indent=2))
 

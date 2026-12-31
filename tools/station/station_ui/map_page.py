@@ -144,6 +144,14 @@ class MapPage(QWidget):
             words, self.target = f"Map saved to {self.target}. {words}", None
         return words
 
+    def show_search(self, event):
+        """The map drawn during a search flight, with the path and the crosshair already on it."""
+        self.view.reset()
+        self.view.set_picture(event)
+        self.last_at = None
+        self.words.setText("Search: crosshair found" if event["found"] else "Search: no crosshair")
+        self.advice.setText("Orange is the way it flew." + (" The yellow ring is the crosshair." if event["found"] else ""))
+
     def forget(self):
         self.view.reset()
         self.last_at = None
@@ -179,6 +187,8 @@ class MapPage(QWidget):
                             "Without a Pixhawk, the height you enter sets the scale. Hold the camera level.")
         self.view.empty = "Not connected" if not connected else "Start the camera first" if not camera else "Start the map" if not self.on else "Waiting for the first pictures"
         if not self.on:
+            if self.view.drawing and "found" in self.view.drawing:
+                return
             self.words.setText("Map is off" if self.view.image is None else "Map stopped")
             self.words.setStyleSheet(f"color: {MUTED}; font-size: 17px;")
             self.advice.setText("Stops by itself when you prepare a flight." if connected else "")

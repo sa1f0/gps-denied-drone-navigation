@@ -4,18 +4,27 @@ Stick takeover on the Pixhawk itself, for ArduCopter 4.7 with SCR_ENABLE 1.
 Moving any stick while a computer flies the drone switches to Alt Hold, so the pilot has it. The Pi does the
 same, but this still works when the Pi has crashed or its cable came off.
 
-It acts only in GUIDED, and in a LAND that followed GUIDED, while armed and flying. In every other mode the
-pilot is already flying, or chose the mode with the switch, and this script does nothing.
+It acts in every mode where a computer flies (see AUTOMATIC below), while armed and flying. In the other modes
+the sticks already fly the drone, and this script does nothing.
 
-The rules match PilotTakeover in localnav/x500_guided.py:
+The rules match PilotTakeover and StickGuard in localnav/x500_guided.py:
   - Roll, pitch and yaw count from their centre.
   - Throttle counts once it has rested near the middle, because arming needs it all the way down.
   - While landing, only pushing the throttle up counts. Pilots lower it as the drone comes down.
+  - The pilot may switch to such a mode while still holding a stick over. So outside GUIDED, a stick counts
+    only after it has been back in its middle.
   - A move must show twice in a row, in the same direction, so one bad radio message changes nothing.
 ]]
 
+-- A setting that exists only while this script runs, so the app's check can tell that it does.
+if param:add_table(72, "STKT_", 1) then param:add_param(72, 1, "VERSION", 2) end
+
 local ALT_HOLD, GUIDED, LAND = 2, 4, 9
+-- Auto, Guided, RTL, Circle, Land, Brake, Avoid ADSB, Guided without GPS, Smart RTL, Follow, Auto RTL
+local AUTOMATIC = { [3] = true, [4] = true, [6] = true, [7] = true, [9] = true, [17] = true, [19] = true,
+                    [20] = true, [21] = true, [23] = true, [27] = true }
 local MOVED = 0.15             -- of the stick's travel
+local CENTRED = 0.1
 local THROTTLE_CENTRED = 0.2
 local THROTTLE_STILL_MS = 700
 local EVERY_MS = 40
@@ -23,7 +32,8 @@ local WARNING = 4
 
 local AXES = { "ROLL", "PITCH", "YAW", "THROTTLE" }
 local sticks = {}
-local last_mode, landing_for_pi = -1, false
+local last_mode = -1
+local centred = {}             -- sticks that have been in their middle since a computer began to fly
 local before = {}              -- the moves seen last time
 local rest, still_at, still_since = nil, nil, nil
 local restore_at = nil
@@ -52,17 +62,18 @@ local function position(axis)
 end
 
 local function forget()
-    before, rest, still_at, still_since = {}, nil, nil, nil
+    before, centred, rest, still_at, still_since = {}, {}, nil, nil, nil
 end
 
 -- Which sticks the pilot has moved, or nil without good radio.
-local function moves(now, landing)
+local function moves(now, mode)
     local found = {}
     for _, axis in ipairs(AXES) do
         local value = position(axis)
         if not value then return nil end
         if axis ~= "THROTTLE" then
-            if math.abs(value) >= MOVED then found[axis] = value end
+            if math.abs(value) <= CENTRED then centred[axis] = true end
+            if math.abs(value) >= MOVED and (centred[axis] or mode == GUIDED) then found[axis] = value end
         elseif not rest then
             if math.abs(value) > THROTTLE_CENTRED or not still_at or math.abs(value - still_at) > 0.03 then
                 still_at, still_since = value, now
@@ -71,7 +82,7 @@ local function moves(now, landing)
             end
         else
             local change = value - rest
-            local size = landing and change or math.abs(change)
+            local size = mode == LAND and change or math.abs(change)
             if size >= MOVED and math.abs(value) > math.abs(rest) then found[axis] = change end
         end
     end
@@ -92,15 +103,14 @@ local function watch()
     end
 
     if mode ~= last_mode then
-        landing_for_pi = mode == LAND and last_mode == GUIDED
-        if not landing_for_pi then forget() end
+        if not AUTOMATIC[last_mode] then forget() end
         last_mode = mode
     end
-    if not (arming:is_armed() and vehicle:get_likely_flying() and (mode == GUIDED or landing_for_pi)) or not rc:has_valid_input() then
+    if not (arming:is_armed() and vehicle:get_likely_flying() and AUTOMATIC[mode]) or not rc:has_valid_input() then
         before = {}
         return
     end
-    local found = moves(now, landing_for_pi)
+    local found = moves(now, mode)
     if found then
         for axis, value in pairs(found) do
             if before[axis] and before[axis] * value > 0 then

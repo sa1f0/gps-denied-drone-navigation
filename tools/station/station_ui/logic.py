@@ -5,7 +5,10 @@ MISSIONS = {
     "line": ("Out and back", "Fly forward, return, land.", ("height_m", "distance_m")),
     "square": ("Square", "Fly a 2 × 2 m square, land.", ("height_m",)),
     "flow_hold": ("Vision hold", "Fly out on GPS, hold on the camera, land.", ("height_m", "distance_m", "hold_s")),
+    "search": ("Find crosshair", "Search on the camera, land on it.", ("height_m", "side_m", "hold_s", "map_all")),
 }
+ON_VISION = ("flow_hold", "search")
+SEARCH_WORDS = dict(SEARCHING="Searching", GOING="Flying to the crosshair", OVER="Over the crosshair", MISSING="No crosshair found", DONE="Search finished")
 STALE_S = 1.5
 LINK_S = 3.
 VISION_WORDS = {
@@ -35,13 +38,34 @@ def checks(telemetry, age_s, state, mission):
         ("Transmitter", known(t.get("rc_ok")), ("Connected" if t.get("rc_ok") else "Not seen") if live else "—"),
         ("GUIDED mode", known(t.get("mode") == "GUIDED"), t.get("mode") or "—" if live else "—"),
     ]
-    if mission == "flow_hold":
+    if mission in ON_VISION:
         settings = (state or {}).get("camera_settings") or {}
         camera = bool((state or {}).get("camera")) and not t.get("camera_error")
         lens = settings.get("lens_position")
         rows += [("Camera", camera, "Running" if camera else "Off"),
                  ("Fixed focus", camera and lens is not None, f"Set to {lens:.2f}" if lens is not None else "Not set")]
     return rows
+
+
+def check_groups(rows):
+    """Rows by group. Groups with problems come first, and inside a group the problems too."""
+    rank = dict(bad=0, warn=1, none=2, good=3)
+    groups = {}
+    for r in rows:
+        groups.setdefault(r["group"], []).append(r)
+    return sorted(((name, sorted(found, key=lambda r: rank[r["level"]])) for name, found in groups.items()), key=lambda g: rank[g[1][0]["level"]])
+
+
+def check_summary(result):
+    """(title, words, level) for the whole check."""
+    c = result["counts"]
+    took = f"{sum(c.values())} checks in {result['seconds']:.0f} s."
+    if c["bad"]:
+        return f"{c['bad']} problem{'s' * (c['bad'] != 1)} to fix", f"{took} Don't fly before the red lines are solved.", "bad"
+    if c["warn"] or c["none"]:
+        count = c["warn"] + c["none"]
+        return f"No problems, {count} thing{'s' * (count != 1)} to look at", f"{took} Read the yellow and grey lines and decide.", "warn"
+    return "Everything checked is good", f"{took} Motors and propellers are not part of this. Look at them yourself.", "good"
 
 
 def headline(telemetry, age_s, connected, rows):
@@ -95,10 +119,14 @@ def plan_words(plan):
     name = MISSIONS[plan["pattern"]][0]
     parts = [f"{plan['height_m']:.1f} m high"]
     fields = MISSIONS[plan["pattern"]][2]
+    if "side_m" in fields:
+        parts.append(f"{plan['side_m']:.0f} × {plan['side_m']:.0f} m around the start")
+        if plan.get("map_all"):
+            parts.append("the whole area first")
     if "distance_m" in fields:
         parts.append(f"{plan['distance_m']:.1f} m forward")
     if "hold_s" in fields:
-        parts.append(f"{plan['hold_s']:.0f} s hold")
+        parts.append(f"{plan['hold_s']:.0f} s {'over the crosshair' if plan['pattern'] == 'search' else 'hold'}")
     if plan.get("slam"):
-        parts.append("SLAM corrects the drift" if plan["pattern"] == "flow_hold" else "SLAM only watches")
+        parts.append("SLAM corrects the drift" if plan["pattern"] in ON_VISION else "SLAM only watches")
     return f"{name}: " + ", ".join(parts)

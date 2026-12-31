@@ -35,6 +35,20 @@ Typical error over the whole route, and in brackets the error back at the start,
 
 Some things get easier: propeller wash can't move anything, leaves are too small to matter, and motion blur is much smaller because the ground slides past more slowly in the picture.
 
+## A newer method worth trying: match the whole path
+
+[NaviLoc](https://www.mdpi.com/2504-446X/10/2/97) (January 2026) has our later goal: a camera looking down from 50 to 150 m, no GPS, a satellite map, and a Raspberry Pi 5. It doesn't trust any single satellite match. It takes the **shape of the whole path** from odometry, then turns and shifts it until most matches agree. Matches that look doubtful are ignored.
+
+| Reported there | Average error |
+|---|---|
+| Odometry alone | 627 m |
+| Best single match for each photo | 342 m |
+| The whole path together | 19.5 m |
+
+Its small network and the path fit took 111 ms together on the Pi 5.
+
+Read it with care: it is **one 2.3 km flight in summer**, its flights are processed afterwards rather than live, other seasons were not tried, and the code isn't public. It fits this project well all the same, because our optical flow and our network already give the two things it needs. Trying it takes a recording from height of a few hundred metres of path.
+
 ## A mistake this test found
 
 With a tilt error of 1°, SLAM first made flow **worse**: 9.8 m typical error instead of 1.4 m at 60 m. Seen by a camera that leans a little, flying forward looks slightly like turning and climbing. The map believed that at every photo, and its path bent.

@@ -273,6 +273,7 @@ class PathView(QWidget):
         super().__init__()
         self.fc, self.vision = deque(maxlen=3000), deque(maxlen=3000)
         self.offset, self.hold, self.resets = None, None, None
+        self.lanes, self.place = [], None         # A search: the planned way and the crosshair.
         self.setMinimumHeight(170)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.setToolTip("Blue is the Pixhawk's position. Orange is the camera's, lined up with it at the start.")
@@ -280,7 +281,8 @@ class PathView(QWidget):
     def reset(self):
         self.fc.clear()
         self.vision.clear()
-        self.offset = self.hold = self.resets = None
+        self.offset = self.hold = self.resets = self.place = None
+        self.lanes = []
         self.update()
 
     def add(self, fc=None, vision=None, resets=None):
@@ -301,7 +303,7 @@ class PathView(QWidget):
         path.addRoundedRect(QRectF(self.rect()), 8, 8)
         p.setClipPath(path)
         p.fillRect(self.rect(), color(BG))
-        points = [*self.fc, *self.vision]
+        points = [*self.fc, *self.vision, *self.lanes]
         if points:
             norths, easts = [n for n, _ in points], [e for _, e in points]
             north, east = (min(norths) + max(norths)) / 2, (min(easts) + max(easts)) / 2
@@ -324,6 +326,10 @@ class PathView(QWidget):
             p.setPen(pen(MUTED, 1.5, 255, [5, 4]))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawEllipse(spot(*self.hold), .5 * scale, .5 * scale)
+        if self.lanes:
+            p.setPen(pen(MUTED, 1.5, 255, [4, 4]))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPolyline(QPolygonF([spot(*point) for point in self.lanes]))
         for series, tint in ((self.fc, ACCENT), (self.vision, VISION)):
             if series:
                 p.setPen(pen(tint, 2))
@@ -332,6 +338,12 @@ class PathView(QWidget):
                 p.setPen(pen(BG, 2))
                 p.setBrush(color(tint))
                 p.drawEllipse(spot(*series[-1]), 5, 5)
+        if self.place:
+            middle = spot(*self.place)
+            for width, tint in ((6, BG), (3, "#ffd23c")):
+                p.setPen(pen(tint, width))
+                p.drawLine(middle + QPointF(-9, 0), middle + QPointF(9, 0))
+                p.drawLine(middle + QPointF(0, -9), middle + QPointF(0, 9))
         p.setFont(font(11))
         p.setPen(color(MUTED))
         p.drawText(QRectF(8, self.height() - 22, 100, 16), Qt.AlignmentFlag.AlignVCenter, f"Grid {step:g} m")

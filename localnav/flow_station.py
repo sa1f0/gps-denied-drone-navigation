@@ -8,6 +8,7 @@ itself. Nothing arms without the one-time token from the confirmation step.
 """
 import asyncio
 import base64
+from collections import deque
 from datetime import datetime
 from functools import partial
 import json
@@ -22,17 +23,19 @@ import cv2
 import numpy as np
 
 from . import flight_modes
+from .crosshair_search import SearchRuntime, draw_result
 from .flight_report import make_report
-from .flow_mission import FlowMission, Plan
+from .flow_mission import ON_VISION, FlowMission, Plan
 from .flow_pipeline import FlowPipeline, PipelineConfig
 from .flow_runtime import SILENCE_S, STREAMS as FLOW_STREAMS, FlowRuntime, Output, Recorder
 from .lens_calibration import Collector, finish, save
 from .live_camera import LiveCamera, picture_quality
 from .mavlink import Link
+from .quick_check import HandsOn, run_check, save_good
 from .slam_runtime import SlamPipeline, SlamRuntime, map_photo, save_map, slam_process, stop_process
 from .station_map import StationMap
-from .x500_guided import STREAMS as FLIGHT_STREAMS
-from .x500_preflight import MODES, RC_RECEIVER_BIT, observe, read_parameters, sensor_health, snapshot
+from .x500_guided import STREAMS as FLIGHT_STREAMS, MissionStopped, StickGuard
+from .x500_preflight import MODES, RC_RECEIVER_BIT, firmware_version, observe, read_parameters, sensor_health, snapshot
 
 CONFIRM_S = 60.
 URGENT = {"land", "cancel", "go"}   # These never wait behind a slower request.
@@ -104,12 +107,13 @@ class Station:
         self.make_slam, self.slam, self.slam_state, self.closing = make_slam, None, None, False
         self.loop, self.queue = None, asyncio.Lock()
         self.link = self.camera = self.runtime = self.flow_task = self.recorder = self.folder = None
-        self.mission = self.mission_task = self.level_task = self.quiet_task = None
+        self.mission = self.mission_task = self.level_task = self.quiet_task = self.guard_task = None
         self.phase, self.token, self.answer = None, None, None
         self.vision_config, self.preview_busy, self.preview_at = PipelineConfig(), False, 0.
         self.recording_since, self.last_vision = None, None
         self.parameters = self.mode_values = None
         self.map = self.collector = self.lens_result = None
+        self.hands_task, self.all_values, self.picture_at, self.quality = None, None, deque(maxlen=60), None
         self.board_busy, self.jobs, self.calibration_file = False, set(), Path("calibration/camera.json")
 
     # Laptop messages -------------------------------------------------------------------
@@ -179,6 +183,11 @@ class Station:
         if self.quiet_task:
             self.quiet_task.cancel()
             self.quiet_task = None
+        if self.guard_task:
+            self.guard_task.cancel()
+            self.guard_task = None
+        await self.stop_hands_on()
+        self.all_values = None
         if self.link:
             link, self.link = self.link, None
             self.parameters = self.mode_values = None
@@ -192,8 +201,29 @@ class Station:
                 raise
             self.link, self.parameters = link, flight_modes.Parameters(link)
             await observe(link, streams())
+            if self.need_pilot:
+                self.guard_task = asyncio.create_task(self._guard_sticks(link))
             if (await read_parameters(link, ("VISO_TYPE",)))["VISO_TYPE"] == 1:
                 self.quiet_task = asyncio.create_task(self._stay_present(link))
+
+    async def _guard_sticks(self, link):
+        """Outside a mission of ours, moving a stick in any automatic mode gives the pilot Alt Hold."""
+        while True:
+            try:
+                guard = await StickGuard.configured(link, {}, lambda *a, **k: None)
+                self.emit("log", text="Moving any stick switches every automatic mode to Alt Hold.")
+                await guard.watch(self.watching_sticks, lambda text: self.emit("log", text=text))
+            except MissionStopped as error:
+                self.emit("log", text=f"Stick takeover is off outside missions: {error}")
+                return
+            except Exception as error:
+                self.emit("log", text=f"Stick takeover: {error!r}. Trying again.")
+                await asyncio.sleep(2)
+
+    def watching_sticks(self):
+        """True while the mission watches the sticks itself, so only one of the two reacts."""
+        pilot = getattr(self.mission, "pilot", None)
+        return bool(pilot and pilot.supervising)
 
     async def _stay_present(self, link):
         """With vision enabled, the Pixhawk refuses to arm in any mode unless vision messages arrive.
@@ -234,6 +264,62 @@ class Station:
             raise RuntimeError("Connect the Pixhawk first. Its heartbeat is missing.")
         if beat["base_mode"] & flight_modes.ARMED:
             raise RuntimeError("The drone is armed. Settings can only change while it is disarmed.")
+
+    async def do_check(self, config=None):
+        """Check the Pi, the camera, the Pixhawk and all its settings at once. This changes nothing."""
+        self.idle()
+        await self.stop_hands_on()
+        if self.link and self.armed():
+            raise RuntimeError("The drone is armed. Check it on the ground, disarmed.")
+        settings = self.pipeline_config(config)
+        result, values = await run_check(self.link, self.parameters, self.output, camera=lambda: self.camera_state(settings),
+                                         camera_frd=settings.camera_frd, temperature=pi_temperature)
+        self.all_values = values or None
+        self.emit("check", **result)
+
+    def camera_state(self, settings):
+        if not self.camera:
+            return None
+        recent = [t for t in self.picture_at if time.monotonic() - t < 1.5]
+        return dict(error=self.camera.error, rate_hz=len(recent) / 1.5, wanted_hz=self.camera.settings.get("fps") or 20, calibrated=settings.calibration is not None,
+                    points=(self.quality or {}).get("points"), brightness=(self.quality or {}).get("brightness"), lens_position=self.camera.settings.get("lens_position"))
+
+    async def do_save_good(self):
+        """Keep every Pixhawk setting from the last check on the Pi. Nothing is written to the Pixhawk."""
+        self.idle()
+        if not self.all_values:
+            raise RuntimeError("Run the check first, with the Pixhawk connected.")
+        about = (self.link.latest.get("AUTOPILOT_VERSION") or (0, {}))[1] if self.link else {}
+        await asyncio.to_thread(save_good, self.output, self.all_values, firmware_version(about))
+        self.emit("good_saved", settings=len(self.all_values))
+
+    async def do_hands_on(self, on):
+        """Follow the sticks, the switch and the drone while the pilot moves them by hand."""
+        self.idle()
+        await self.stop_hands_on()
+        if on:
+            self.require_disarmed()
+            if not self.all_values:
+                raise RuntimeError("Run the check first.")
+            self.hands_task = asyncio.create_task(self._follow_hands(HandsOn(self.all_values)))
+
+    async def _follow_hands(self, hands):
+        shown = None
+        while self.link and not self.armed():
+            rows, finished = hands.update(self.link)
+            if rows != shown:
+                self.emit("hands_on", rows=rows, finished=finished)
+                shown = rows
+            if finished:
+                return
+            await asyncio.sleep(.1)
+        self.emit("hands_on", rows=[], finished=False)
+
+    async def stop_hands_on(self):
+        job, self.hands_task = self.hands_task, None
+        if job:
+            job.cancel()
+            await asyncio.gather(job, return_exceptions=True)
 
     async def do_mode_settings(self):
         """Read everything the Modes page shows. This changes nothing."""
@@ -298,22 +384,23 @@ class Station:
         if not self.link:
             raise RuntimeError("Connect the Pixhawk first.")
         plan = Plan(**plan).check(self.pipeline_config(config).max_range_m)
-        if plan.pattern == "flow_hold" and not self.camera:
-            raise RuntimeError("Start the camera first. The vision hold needs it.")
+        if plan.pattern in ON_VISION and not self.camera:
+            raise RuntimeError("Start the camera first. Flying on vision needs it.")
         if self.camera and self.camera.error:
             raise RuntimeError(f"The camera stopped: {self.camera.error}")
-        if self.camera and plan.pattern == "flow_hold" and (self.camera.settings.get("lens_position") is None):
+        if self.camera and plan.pattern in ON_VISION and (self.camera.settings.get("lens_position") is None):
             raise RuntimeError("Set a fixed focus on the Camera page first.")
         await self.stop_vision()
         await self.stop_map()       # In a mission, all of the Pi's time belongs to the vision that holds the drone.
+        await self.stop_hands_on()
         self.collector = None
         folder = self.new_folder()
         if self.camera:
-            await self.start_vision(config, folder)
+            await self.start_vision(config, folder, search=plan.pattern == "search")
         self.folder = folder
         self.mission = FlowMission(self.link, plan, folder, confirm=self.confirm, runtime=self.runtime,
             flow_task=self.flow_task, camera_frd=self.vision_config.camera_frd, max_range_m=self.vision_config.max_range_m,
-            phase=self.set_phase, need_pilot=self.need_pilot)
+            phase=self.set_phase, need_pilot=self.need_pilot, on_search=partial(self.emit, "search"))
         self.mission_task = asyncio.create_task(self.run_mission())
 
     async def do_go(self, token):
@@ -425,7 +512,7 @@ class Station:
             values["calibration"] = path
         return PipelineConfig(**values, constant_height_m=constant_height)
 
-    async def start_vision(self, config, folder=None, assume_level_height_m=None):
+    async def start_vision(self, config, folder=None, assume_level_height_m=None, search=False):
         if not self.camera:
             raise RuntimeError("Start the camera first.")
         if assume_level_height_m is not None and self.link:
@@ -434,7 +521,7 @@ class Station:
             raise RuntimeError("Vision needs the Pixhawk's yaw and height. Connect it, or use the desk test.")
         self.vision_config = self.pipeline_config(config, assume_level_height_m)
         try:
-            self.slam = await self.start_slam() if (config or {}).get("slam") else None
+            self.slam = await self.start_slam() if search or (config or {}).get("slam") else None
         except BaseException:
             if folder:
                 folder.rmdir()      # Still empty.
@@ -448,7 +535,7 @@ class Station:
             self.folder = folder
         if self.slam:
             self.slam_state = None
-            self.runtime = SlamRuntime(SlamPipeline(self.vision_config), partial(self.slam.submit, map_photo), every_s=SLAM_EVERY_S,
+            self.runtime = (SearchRuntime if search else SlamRuntime)(SlamPipeline(self.vision_config), partial(self.slam.submit, map_photo), every_s=SLAM_EVERY_S,
                                        recorder=self.recorder, clock=self.clock)
         else:
             self.runtime = FlowRuntime(FlowPipeline(self.vision_config), recorder=self.recorder, clock=self.clock)
@@ -536,6 +623,7 @@ class Station:
             self.mission.receive(name, fields, now)
 
     def _image(self, item):
+        self.picture_at.append(time.monotonic())
         if self.runtime:
             self.runtime.add_frame(item)
         if self.map:
@@ -556,7 +644,7 @@ class Station:
         try:
             color = cv2.imdecode(np.frombuffer(item["jpeg"], np.uint8), cv2.IMREAD_REDUCED_COLOR_2)
             gray = cv2.cvtColor(color, cv2.COLOR_BGR2GRAY)
-            quality = picture_quality(gray)
+            quality = self.quality = picture_quality(gray)
             small = cv2.resize(color, (640, round(640 * color.shape[0] / color.shape[1])), interpolation=cv2.INTER_AREA)
             jpeg = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 65])[1]
             metadata = item.get("metadata") or {}
@@ -597,16 +685,35 @@ class Station:
         except Exception as error:
             self.emit("error", text=f"Mission error: {error!r}")
         finally:
+            runtime = self.runtime
             await self.stop_vision()
             self.mission = self.mission_task = self.phase = None
             self.emit("finished", landed=landed, error=mission.result.get("error"), problem=mission.result.get("hold_problem"),
-                      held_s=number(mission.result.get("held_s")), folder=mission.folder.name)
+                      held_s=number(mission.result.get("held_s")), folder=mission.folder.name,
+                      search=(mission.result.get("search") or {}).get("state"))
+            if mission.result.get("search"):
+                try:
+                    await asyncio.to_thread(self.show_search, mission, runtime)
+                except Exception as error:
+                    self.emit("log", text=f"No picture of the search: {error!r}")
             if mission.flight:       # It got as far as arming.
                 try:
                     self.emit("report", **await asyncio.to_thread(make_report, mission.folder))
                 except Exception as error:
                     self.emit("log", text=f"No flight report: {error}")
             self.emit("state", **self.state())
+
+    def show_search(self, mission, runtime):
+        """Put the map of the search on the app's Map page, with the path and the crosshair."""
+        drawn = json.loads((mission.folder / "summary.json").read_text(encoding="utf-8")).get("slam_map")
+        start, place = runtime.pipeline.corrector.start, mission.result["search"]["place_ne_m"]
+        if not drawn or start is None or runtime.origin is None:
+            return
+        picture = draw_result(mission.folder, drawn, start, None if place is None else np.asarray(place) + runtime.origin)
+        if picture:
+            jpeg = cv2.imencode(".jpg", picture[0], [cv2.IMWRITE_JPEG_QUALITY, 80])[1]
+            self.emit("search_map", jpeg=base64.b64encode(jpeg).decode("ascii"), metres_per_pixel=drawn["metres_per_pixel"] / picture[1],
+                      north=drawn["north"], west=drawn["west"], piece=0, found=place is not None)
 
     # Telemetry -------------------------------------------------------------------------
 
@@ -646,6 +753,7 @@ class Station:
     async def close(self):
         """The laptop left. Finish a flight that is in the air, and cancel anything else."""
         self.closing = True
+        await self.stop_hands_on()
         if self.mission_task:
             if not self.mission.airborne:
                 self.mission_task.cancel()
@@ -654,8 +762,9 @@ class Station:
         await self.stop_map()
         if self.camera:
             await asyncio.to_thread(self.camera.close)
-        if self.quiet_task:
-            self.quiet_task.cancel()
+        for job in (self.quiet_task, self.guard_task):
+            if job:
+                job.cancel()
         if self.link:
             self.link.close()
 

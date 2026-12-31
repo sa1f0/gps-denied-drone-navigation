@@ -99,6 +99,8 @@ This is **SLAM**. No map, markers or GPS are needed beforehand. When the drone r
 | Correct optical flow with SLAM on an 80 m route, four cases | Simulation | Safe, but no better than flow alone: corner error 0.19 to 0.66 m, against 0.13 to 0.77 m. A 5° heading error failed the 0.5 m limit both ways. [More](docs/results/slam.md#correcting-the-drone-in-flight-in-simulation) |
 | Hold for 60 s with SLAM on, flown by the app's Pi program | Simulation | 6 cm at most, twice. Also held when SLAM was killed or frozen in the air. [More](docs/optical_flow_hold.md#the-x500-station-pi-program-flown-in-gazebo) |
 | Search an unknown 8 × 8 m area for a crosshair, on vision with SLAM | Simulation, nine flights | Found all 7 and hovered within 11 cm. Nothing found in an empty area or among decoys. [More](docs/simulation/crosshair_search.md) |
+| Take over by moving any stick, in seven modes where a computer flies | Simulation, one flight for the Pi and one for the Pixhawk script | Alt Hold within 0.2 s every time. [More](docs/hardware/stick_takeover.md) |
+| Check the whole drone with one button | Simulation | 4 s, all 1,410 Pixhawk settings read. [More](docs/hardware/x500_station.md#6-check-the-drone) |
 | Match drone frames to phone photos of the ground | Recorded real flight | 16 of 29 checked frames matched, none to the wrong place |
 | Pick the right satellite photo out of 951, new buildings | University-1652 test photos | **84.5%** right first time (first version: 8.9%) |
 | Same, out of four places in Hong Kong | 24 photos | 17 of 24 (first version: 15) |
@@ -120,7 +122,7 @@ The new networks, the improved matchers and the filter now run on the Pi, but ha
 - Raspberry Pi 5 with Camera Module 3, facing down
 - Downward rangefinder for height
 
-The project also has its own desktop app for the camera, telemetry, flight modes and missions. [Walkthrough with pictures](docs/hardware/x500_station.md).
+The project also has its own desktop app for the camera, telemetry, flight modes, missions, the crosshair search and a one-button check before flight. [Walkthrough with pictures](docs/hardware/x500_station.md).
 
 ![The X500 Station app](docs/images/station_hold.png)
 

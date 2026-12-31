@@ -181,6 +181,14 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(sum("Thrust Loss" in w for w in report["warnings"]), 1)
         self.assertFalse(any("information" in w for w in report["warnings"]))
 
+    def test_a_search_says_what_it_found(self):
+        from localnav.flight_report import crosshair
+        states = [dict(t=20., state="FOUND"), dict(t=40., state="DONE")]
+        result = dict(vision_started_s=5., search=dict(state="DONE", place_ne_m=[1.2, -.5], states=states))
+        self.assertEqual(crosshair(result), ("Crosshair", "Found after 15 s, 1.20 m north and 0.50 m west of where the search began", True))
+        self.assertEqual(crosshair(dict(search=dict(state="MISSING", place_ne_m=None)))[1], "None in the whole area")
+        self.assertEqual(crosshair(dict(search=dict(state="SEARCHING", place_ne_m=None)))[1], "Not found before the flight ended")
+
     def test_an_empty_recording_says_so(self):
         with TemporaryDirectory() as folder, self.assertRaisesRegex(RuntimeError, "no Pixhawk position"):
             make_report(folder)

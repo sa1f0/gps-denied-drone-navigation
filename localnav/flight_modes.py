@@ -7,6 +7,7 @@ while the drone is disarmed.
 import asyncio
 from dataclasses import dataclass
 import math
+import time
 
 ARMED = 128
 
@@ -77,19 +78,20 @@ MODES = {m.name: m for m in (
          True, ("PHLD_BRK_ANGLE", *PILOT), "It can go fast. Try Loiter first.", True),
     Mode(4, "GUIDED", "Guided", "The Pi flies",
          "The Pi tells the drone where to go. Every mission in this app needs it.",
-         True, TRAVEL, "The sticks don't steer in this mode. During a mission, moving any stick gives you Alt Hold."),
+         True, TRAVEL, "The sticks don't steer in this mode. Moving any stick gives you Alt Hold."),
     Mode(17, "BRAKE", "Brake", "Stops now",
-         "Stops as fast as it can and stays there.", True, (), "The sticks do nothing until you choose another mode."),
+         "Stops as fast as it can and stays there.", True, (), "The sticks don't steer in this mode. Moving any stick gives you Alt Hold."),
     Mode(9, "LAND", "Land", "Comes straight down",
-         "Comes down where it is and turns the motors off. With GPS you can still nudge it sideways.", False, ("LAND_SPD_MS", "LAND_ALT_LOW_M", "WP_SPD_DN")),
+         "Comes down where it is and turns the motors off.", False, ("LAND_SPD_MS", "LAND_ALT_LOW_M", "WP_SPD_DN"),
+         "Moving a stick stops the landing and gives you Alt Hold. Lowering the throttle doesn't."),
     Mode(6, "RTL", "Return to launch", "Climbs, flies back, lands",
          "Climbs to the return height, flies back in a straight line and lands where it took off.",
-         True, ("RTL_ALT_M", "RTL_SPEED_MS", "RTL_LOIT_TIME", *TRAVEL, "LAND_SPD_MS"), "It climbs first. Never use it under a roof or trees."),
+         True, ("RTL_ALT_M", "RTL_SPEED_MS", "RTL_LOIT_TIME", *TRAVEL, "LAND_SPD_MS"), "It climbs first. Never use it under a roof or trees. Moving any stick stops it and gives you Alt Hold."),
     Mode(21, "SMART_RTL", "Smart return", "Flies back along its path",
          "Follows its own path back instead of a straight line, so it avoids what you flew around.",
-         True, ("SRTL_ACCURACY", *TRAVEL, "LAND_SPD_MS"), "It needs good GPS from takeoff. Without a stored path it can't be used."),
+         True, ("SRTL_ACCURACY", *TRAVEL, "LAND_SPD_MS"), "It needs good GPS from takeoff. Without a stored path it can't be used. Moving any stick gives you Alt Hold."),
     Mode(7, "CIRCLE", "Circle", "Flies a circle",
-         "Flies a circle with the nose pointing at its centre.", True, ("CIRCLE_RADIUS_M", "CIRCLE_RATE"), "Check the size first. Your space may be smaller than the circle."),
+         "Flies a circle with the nose pointing at its centre.", True, ("CIRCLE_RADIUS_M", "CIRCLE_RATE"), "Check the size first. Your space may be smaller than the circle. Moving any stick gives you Alt Hold."),
     Mode(20, "GUIDED_NOGPS", "Guided, no GPS", "A computer sets the tilt",
          "For a computer that controls the drone's tilt directly. Nothing in this app uses it.", False, ("ATC_ANGLE_MAX",),
          "The drone doesn't hold its position. Don't leave it on your mode switch."),
@@ -147,12 +149,19 @@ class Parameters:
     """Reads and writes Pixhawk settings. Give `receive` every message from the link."""
 
     def __init__(self, link):
-        self.link, self.waiting, self.types = link, {}, {}
+        self.link, self.waiting, self.types, self.listing = link, {}, {}, None
 
     def receive(self, name, fields):
         if name != "PARAM_VALUE":
             return
         key = str(fields.get("param_id", "")).rstrip("\0")
+        if self.listing is not None and key:
+            index, value = fields.get("param_index", 65535), float(fields["param_value"])
+            self.listing["values"][key] = value if math.isfinite(value) else None
+            self.types[key], self.listing["at"] = fields["param_type"], time.monotonic()
+            if index < fields.get("param_count", 0):
+                self.listing["seen"].add(index)
+                self.listing["count"] = fields["param_count"]
         future = self.waiting.get(key)
         if future and not future.done():
             self.types[key] = fields["param_type"]
@@ -179,6 +188,33 @@ class Parameters:
             found = await asyncio.gather(*(self._ask(n, "PARAM_REQUEST_READ", dict(param_index=-1), timeout, attempts) for n in part))
             values.update(zip(part, found))
         return values
+
+    async def read_all(self, timeout=25.):
+        """Every setting on the Pixhawk by name. Empty if some never arrived, so nothing is judged on half a list."""
+        target = dict(target_system=self.link.system_id, target_component=self.link.component_id)
+        self.listing = found = dict(values={}, seen=set(), count=None, at=time.monotonic())
+        end = time.monotonic() + timeout
+        try:
+            await self.link.send("PARAM_REQUEST_LIST", target)
+            asked = 0
+            while time.monotonic() < end:
+                await asyncio.sleep(.05)
+                if found["count"] is not None and len(found["seen"]) >= found["count"]:
+                    return dict(found["values"])
+                if time.monotonic() - found["at"] < .8:
+                    continue
+                found["at"] = time.monotonic()
+                if found["count"] is None:
+                    asked += 1
+                    if asked > 3:
+                        break
+                    await self.link.send("PARAM_REQUEST_LIST", target)
+                else:                              # Ask again for the ones that got lost on the way.
+                    for index in [i for i in range(found["count"]) if i not in found["seen"]][:40]:
+                        await self.link.send("PARAM_REQUEST_READ", target | dict(param_id="", param_index=index))
+            return {}
+        finally:
+            self.listing = None
 
     async def write(self, name, value):
         """Set one value and read it back. Raises if the Pixhawk holds something else afterwards."""

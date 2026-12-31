@@ -24,11 +24,14 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 from run_flow_hold_sitl import (CAMERA_FRD, LIMIT_M, RANGE_FRD, RC_PORT, UDP_PORT, Simulator, firmware_binary, grounded,
                                 start_arducopter, start_gazebo, until)
 import cv2
+import numpy as np
 from localnav import flight_modes
 from localnav.flow_hold import drift
 from localnav.flow_station import Station
 from localnav.mavlink import Link
+from run_crosshair_search_sitl import draw_ground
 
+SEARCH = dict(pattern="search", height_m=1.5, distance_m=2., hold_s=10., side_m=5.)
 HOLD = dict(pattern="flow_hold", height_m=1.5, distance_m=2., hold_s=60.)
 CASES = {
     "hold": dict(plan=HOLD),
@@ -52,6 +55,18 @@ CASES = {
     "slam_line": dict(plan=dict(pattern="line", height_m=1.5, distance_m=2., hold_s=10.), slam=True),
     "slam_no_start": dict(plan=HOLD, slam=True),
     "modes": dict(plan=dict(pattern="hover", height_m=1.5, distance_m=2., hold_s=20.)),
+    # Search an area for a crosshair. Its place is random and only used for scoring.
+    "search": dict(plan=SEARCH | dict(side_m=8.), ground=dict(seed=21)),
+    "search_map_all": dict(plan=SEARCH | dict(map_all=True), ground=dict(seed=23, side=5.)),
+    "search_none": dict(plan=SEARCH, ground=dict(seed=22, crosshair=False)),
+    "search_slam_dies": dict(plan=SEARCH | dict(map_all=True), ground=dict(seed=24, side=5.), phase="searching on vision", at=10.),
+    "search_land_now": dict(plan=SEARCH | dict(map_all=True), ground=dict(seed=25, side=5.), phase="searching on vision", at=10.),
+    "search_pilot": dict(plan=SEARCH | dict(map_all=True), ground=dict(seed=26, side=5.), phase="searching on vision", at=10., stick=(1, 1650)),
+    # The one-button check on the ground, with the Pixhawk's script running, then sticks moved for the hands-on part.
+    "check": dict(plan=dict(pattern="hover", height_m=1.5, distance_m=2., hold_s=5.), lua=True, check=True),
+    # No mission: the pilot chooses each mode, then moves a stick. First the Pi must react, then only the Pixhawk's script.
+    "every_mode": dict(plan=dict(pattern="hover", height_m=4., distance_m=2., hold_s=60.)),
+    "lua_every_mode": dict(plan=dict(pattern="hover", height_m=4., distance_m=2., hold_s=60.), lua=True),
     # With the script on the Pixhawk, and the Pi's own stick takeover switched off.
     "lua_roll": dict(plan=HOLD, at=12., lua=True),
     "lua_throttle": dict(plan=HOLD, at=6., stick=(2, 1650), lua=True),
@@ -61,7 +76,7 @@ CASES = {
     "lua_no_move": dict(plan=HOLD | dict(hold_s=20.), lua=True),
 }
 
-PILOT = ("pilot", "yaw", "throttle", "small_roll", "landing", "slam_pilot")     # The pilot moves one stick.
+PILOT = ("pilot", "yaw", "throttle", "small_roll", "landing", "slam_pilot", "search_pilot")     # The pilot moves one stick.
 
 
 class SimCamera:
@@ -118,10 +133,88 @@ async def try_modes(station, seen, result):
     return ask
 
 
+async def try_check(station, seen, sticks, result, config):
+    """The one-button check on the real firmware: twice, with one setting changed in between, then the hands-on part."""
+    await until(lambda: station.telemetry().get("ekf_ok") and station.telemetry().get("prearm"), 90, "The Pixhawk never got ready")
+    last = lambda kind: next((e for e in reversed(seen) if e["kind"] == kind), None)
+    await station.handle(dict(do="check", config=config))
+    first = result["check"] = last("check")
+    await station.handle(dict(do="save_good"))
+    await station.parameters.read(["WP_SPD"])
+    before = (await station.parameters.read(["WP_SPD"]))["WP_SPD"]
+    await station.parameters.write("WP_SPD", before + 1)
+    await station.handle(dict(do="check", config=config))
+    second = last("check")
+    await station.parameters.write("WP_SPD", before)
+    await station.handle(dict(do="hands_on", on=True))
+    for stick in range(4):
+        for value in (1000, 2000, 1000 if stick == 2 else 1500):
+            sticks[stick] = value
+            await asyncio.sleep(.6)
+    await asyncio.sleep(.5)
+    rows = {r["name"]: r["ok"] for r in (last("hands_on") or dict(rows=[]))["rows"]}
+    levels = {r["name"]: r["level"] for r in first["rows"]}
+    result["check_seen"] = dict(seconds=[first["seconds"], second["seconds"]], settings=first["settings_read"], changed=second["changed"], bad=[r for r in first["rows"] if r["level"] != "good"], hands=rows)
+    print(f"check: {result['check_seen']}", flush=True)
+    result["check_ok"] = bool(first["settings_read"] > 800 and max(result["check_seen"]["seconds"]) < 20 and [c[0] for c in second["changed"]] == ["WP_SPD"]
+                              and levels["Stick takeover on the Pixhawk"] == levels["Position estimate"] == levels["Ready to arm"] == "good"
+                              and all(ok for n, ok in rows.items() if "stick" in n) and not rows["Lift it by half a metre"] and not station.armed())
+
+
+async def every_mode(station, sticks, result, clock):
+    """Choose modes like the pilot's switch does, move a stick, and time how long Alt Hold takes."""
+    mode = lambda: station.link.fresh("HEARTBEAT", 3)["custom_mode"]
+    rows = result["every_mode"] = []
+
+    async def choose(number):
+        for _ in range(5):
+            try:
+                await station.link.command(176, [1, number, 0, 0, 0, 0, 0], timeout=2)
+                return await until(lambda: mode() == number, 3, f"Mode {number} was not entered")
+            except (RuntimeError, asyncio.TimeoutError) as error:
+                problem = error
+                await asyncio.sleep(.5)
+        raise RuntimeError(f"Mode {number}: {problem}")
+
+    moves = ((0, 1700), (1, 1350), (3, 1700), (2, 1700))
+    await choose(2)
+    for i, number in enumerate((4, 7, 17, 20, 6, 21, 9)):
+        await choose(number)
+        await asyncio.sleep(2.5)
+        stayed = mode() == number
+        stick, value = moves[i % 4]
+        begun, sticks[stick] = clock(), value
+        try:
+            await until(lambda: mode() == 2, 5, "")
+            took = clock() - begun
+        except RuntimeError:
+            took = None
+        sticks[:] = [1500] * 4
+        rows.append(dict(mode=number, stick=stick, stayed_while_resting=stayed, took_s=took))
+        print(f"every_mode: {rows[-1]}", flush=True)
+        await asyncio.sleep(1.5)
+    await choose(5)                      # Loiter: the pilot flies, so nothing may happen.
+    await asyncio.sleep(1)
+    sticks[0] = 1650
+    await asyncio.sleep(1)
+    result["loiter_left_alone"] = mode() == 5
+    await choose(6)                      # Return, with the stick still held over.
+    await asyncio.sleep(2)
+    result["held_stick_left_alone"] = mode() == 6
+    sticks[0] = 1500
+    await asyncio.sleep(1)
+    sticks[0] = 1300
+    await until(lambda: mode() == 2, 5, "After letting go, the stick must count again")
+    sticks[:] = [1500] * 4
+    await asyncio.sleep(1)
+    result["every_mode_done"] = True
+    sticks[2] = 1000
+
+
 async def fly(name, case, binary, folder):
     result, seen = dict(case=name, passed=False), []
     with ExitStack() as stack:
-        start_gazebo(folder, stack)
+        start_gazebo(folder, stack, *([lambda path: draw_ground(path, **case["ground"])] if "ground" in case else []))
         if case.get("lua"):
             (folder / "scripts").mkdir()
             shutil.copy(ROOT / "tools/pixhawk/stick_takeover.lua", folder / "scripts")
@@ -151,6 +244,8 @@ async def fly(name, case, binary, folder):
             await station.handle(dict(do="fc", address=f"udpin://127.0.0.1:{UDP_PORT}"))
             await until(lambda: (station.link.fresh("GPS_RAW_INT", 3) or {}).get("fix_type", 0) >= 3, 90, "No GPS fix")
             ask = await try_modes(station, seen, result) if name == "modes" else None
+            if case.get("check"):
+                await try_check(station, seen, sticks, result, config)
             await station.handle(dict(do="mode", name="GUIDED"))
             if name == "slam_no_start":
                 def broken(**_):
@@ -179,6 +274,10 @@ async def fly(name, case, binary, folder):
                 station.parameters.write = lambda *a: result.update(wrote_in_flight=True) or writes(*a)
                 result["in_flight"] = [await ask(do="save_mode_settings", changes=dict(WP_SPD=3.), expected=dict(WP_SPD=1.2)),
                                        await ask(do="mode", name="LOITER")]
+            if name.endswith("every_mode"):
+                await until(lambda: first("phase", name="hover on GPS") or first("finished"), 90, "The hover never began")
+                await every_mode(station, sticks, result, simulator.clock)
+                await until(lambda: grounded(station.link), 120, "The pilot did not land")
             if "at" in case:
                 await until(lambda: first("phase", name=case.get("phase", "holding on vision")) or first("finished"), 120, "The hold never began")
                 begun = first("phase", name=case.get("phase", "holding on vision"))["t"]
@@ -186,9 +285,9 @@ async def fly(name, case, binary, folder):
                 result["acted_s"] = simulator.clock()
                 if name.endswith("land_now"):
                     await station.handle(dict(do="land"))
-                elif name in ("slam_dies", "slam_hangs"):
+                elif name in ("slam_dies", "slam_hangs", "search_slam_dies"):
                     worker = next(iter(station.slam._processes.values()))
-                    os.kill(worker.pid, signal.SIGKILL if name == "slam_dies" else signal.SIGSTOP)
+                    os.kill(worker.pid, signal.SIGKILL if name.endswith("slam_dies") else signal.SIGSTOP)
                 elif name.endswith("laptop_gone"):
                     await station.close()
                 else:
@@ -226,6 +325,33 @@ async def fly(name, case, binary, folder):
     return result
 
 
+def judge_search(name, result, mission, done, folder, recording):
+    """Scores a search with Gazebo's true positions."""
+    begin = mission.get("vision_started_s")
+    if begin is None:
+        return False
+    rows = np.array([(r["t"], r["n"], r["e"]) for r in map(json.loads, (folder / "truth.jsonl").open())])
+    true = lambda t: np.array([np.interp(t, rows[:, 0], rows[:, k]) for k in (1, 2)])
+    end, found = begin + mission["held_s"] if "held_s" in mission else result["acted_s"], mission["search"]
+    flow = [r for r in map(json.loads, (recording / "flow.jsonl").open()) if begin <= r["seconds"] <= end and r["quality"] >= 0]
+    seen, real = np.array([(r["north_m"], r["east_m"]) for r in flow]), np.array([true(r["seconds"]) for r in flow])
+    error = float(np.linalg.norm((seen - seen[0]) - (real - real[0]), axis=1).max())
+    spot, over = json.loads((folder / "ground.json").read_text())["crosshair"], next((s["t"] for s in found["states"] if s["state"] == "OVER"), None)
+    score = result["search_score"] = dict(state=found["state"], error_m=error, searched_s=end - begin, picture=(recording / "search_map.jpg").is_file())
+    if spot and over is not None:
+        away = np.linalg.norm(rows[(rows[:, 0] > over + 2) & (rows[:, 0] < end)][:, 1:] - [spot["north_m"], spot["east_m"]], axis=1)
+        score.update(hover_m=float(away.max()), landed_m=float(np.linalg.norm(rows[-1, 1:] - [spot["north_m"], spot["east_m"]])))
+    print(f"{name}: {score}", flush=True)
+    good = error <= LIMIT_M and bool(done["landed"]) == (name != "search_pilot")
+    if name in ("search", "search_map_all", "search_slam_dies"):
+        return good and found["state"] == "DONE" and score["hover_m"] <= LIMIT_M and (score["picture"] or name == "search_slam_dies")
+    if name == "search_none":
+        return good and found["state"] == "MISSING" and found["place_ne_m"] is None
+    if name == "search_land_now":
+        return good and bool(mission.get("land_requested")) and end - begin < 20
+    return good and mission["pilot_takeover"]["confirmed"] and mission["gps_restored"]
+
+
 def judge(name, case, result, folder):
     path = next((folder / "datasets").glob("*/result.json"), None)
     if path is None or "error" in result:
@@ -241,6 +367,17 @@ def judge(name, case, result, folder):
     summary = json.loads((path.parent / "summary.json").read_text()) if (path.parent / "summary.json").is_file() else {}
     result["slam"] = {k: v for k, v in summary.items() if k.startswith("slam")} | dict(counts=summary.get("counts"))
     helped = lambda: (summary.get("slam_used") or 0) > 20 and (path.parent / "slam_map.jpg").is_file()
+    if case["plan"]["pattern"] == "search":
+        result["passed"] = judge_search(name, result, mission, done, folder, path.parent)
+        return
+    if case.get("check"):
+        result["passed"] = bool(result.get("check_ok") and done and done["landed"])
+        return
+    if name.endswith("every_mode"):
+        rows = result.get("every_mode", [])
+        result["passed"] = bool(result.get("every_mode_done") and len(rows) == 7 and result["loiter_left_alone"] and result["held_stick_left_alone"]
+                                and all(r["stayed_while_resting"] and r["took_s"] is not None and r["took_s"] < 1.5 for r in rows))
+        return
     result["passed"] = {
         "hold": lambda: done["landed"] and held >= 60 and close,
         "slam_hold": lambda: done["landed"] and held >= 60 and close and helped(),

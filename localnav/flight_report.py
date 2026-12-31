@@ -83,7 +83,9 @@ def make_report(folder):
             if result.get(key):
                 warn(str(result[key]))
         if result.get("held_s"):
-            say("Held on vision", f"{result['held_s']:.0f} s")
+            say("Flew on vision" if result.get("search") else "Held on vision", f"{result['held_s']:.0f} s")
+        if result.get("search"):
+            say(*crosshair(result))
 
     vision(folder, flight, begin, end, report, say, warn)
 
@@ -108,6 +110,17 @@ def make_report(folder):
         warn("The drone was never armed in this recording.")
     report["warnings"] = report["warnings"][:30]
     return report
+
+
+def crosshair(result):
+    search = result["search"]
+    first = next((s for s in search.get("states", []) if s["state"] == "FOUND"), None)
+    if not search.get("place_ne_m"):
+        return "Crosshair", "None in the whole area" if search["state"] == "MISSING" else "Not found before the flight ended", None
+    north, east = search["place_ne_m"]
+    after = f"Found after {first['t'] - result['vision_started_s']:.0f} s, " if first and result.get("vision_started_s") is not None else ""
+    return "Crosshair", (f"{after}{abs(north):.2f} m {'north' if north >= 0 else 'south'} and {abs(east):.2f} m "
+                         f"{'east' if east >= 0 else 'west'} of where the search began"), search["state"] in ("DONE", "OVER")
 
 
 def vision(folder, flight, begin, end, report, say, warn):

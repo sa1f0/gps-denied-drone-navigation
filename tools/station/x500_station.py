@@ -50,6 +50,10 @@ def check(app, path):
         report["pictures"] = len(frames)
         if frames:
             report["last_picture"] = {k: frames[-1][k] for k in ("sharpness", "points", "brightness", "exposure_us", "gain", "lens_position")}
+        backend.send("check", config=window.vision_config())
+        wait(15, lambda: any(e["kind"] == "check" for e in events))
+        looked = next((e for e in events if e["kind"] == "check"), None)
+        report["check"] = looked and dict(seconds=looked["seconds"], counts=looked["counts"], rows=[f"{r['group']}, {r['name']}: {r['level']}, {r['detail']}" for r in looked["rows"]])
         backend.send("map", on=True, config=window.vision_config(), height_m=1.)
         wait(5)
         places = [e for e in events if e["kind"] == "map_place"]

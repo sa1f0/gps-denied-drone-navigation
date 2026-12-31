@@ -244,5 +244,102 @@ class PilotTakeoverTest(unittest.IsolatedAsyncioTestCase):
         self.assertIn("command_skipped", self.result["pilot_takeover"])
 
 
+class StickGuardTest(unittest.IsolatedAsyncioTestCase):
+    """Outside our own missions."""
+
+    def setUp(self):
+        self.mode, self.state, self.landed, self.busy, self.told, self.commands = 5, 4, 2, False, [], []
+        self.radio = dict(time_boot_ms=0, chancount=8, chan1_raw=1500, chan2_raw=1500, chan3_raw=1500, chan4_raw=1500, chan5_raw=1100)
+
+        def fresh(name, _age):
+            return {"HEARTBEAT": dict(custom_mode=self.mode, base_mode=guided.ARMED, system_status=self.state),
+                    "SYS_STATUS": dict(onboard_control_sensors_present=guided.RC_RECEIVER_BIT, onboard_control_sensors_health=guided.RC_RECEIVER_BIT),
+                    "EXTENDED_SYS_STATE": dict(landed_state=self.landed), "RC_CHANNELS": dict(self.radio)}.get(name)
+
+        async def command(number, args, **_):
+            self.commands.append((number, args[1], self.mode))
+            if len(self.commands) >= getattr(self, "answers_after", 1):
+                self.mode = args[1]
+        calibration = {axis: (i, 1000, 1500, 2000) for i, axis in enumerate(("roll", "pitch", "throttle", "yaw"), 1)}
+        self.guard = guided.StickGuard(SimpleNamespace(fresh=fresh, command=command), calibration, {}, lambda *a, **k: None)
+        self.guard.SWITCHED_S = .15
+
+    async def rest(self, seconds=.3, **channels):
+        self.radio.update(channels)
+        for _ in range(round(seconds / .03)):
+            self.radio["time_boot_ms"] += 30
+            await asyncio.sleep(.03)
+
+    async def fly(self, steps):
+        watch = asyncio.create_task(self.guard.watch(lambda: self.busy, self.told.append))
+        try:
+            await steps()
+        finally:
+            watch.cancel()
+            await asyncio.gather(watch, return_exceptions=True)
+
+    async def test_every_automatic_mode_gives_way_and_pilot_modes_are_left_alone(self):
+        async def steps():
+            for mode in range(29):
+                self.mode, self.commands = mode, []
+                await self.rest(.15, chan1_raw=1500)
+                await self.rest(.2, chan1_raw=1700)
+                self.assertEqual(self.commands, [(176, 2, mode)] if mode in guided.AUTOMATIC else [], mode)
+        await self.fly(steps)
+
+    async def test_a_stick_still_held_over_does_not_undo_the_pilots_choice(self):
+        async def steps():
+            await self.rest(chan2_raw=1800)
+            self.mode = 6
+            await self.rest(chan5_raw=1900)          # The pilot flips the switch to return, still pushing forward.
+            self.assertEqual(self.commands, [])
+            await self.rest(chan2_raw=1500)
+            await self.rest(chan2_raw=1700)
+            self.assertEqual(len(self.commands), 1)
+        await self.fly(steps)
+
+    async def test_the_mode_switch_wins_over_an_old_heartbeat(self):
+        async def steps():
+            self.mode = 6
+            await self.rest()
+            await self.rest(.12, chan5_raw=1900, chan1_raw=1800)      # Already in Loiter, but the heartbeat doesn't say so yet.
+            self.mode = 5
+            await self.rest()
+            self.assertEqual(self.commands, [])
+        await self.fly(steps)
+
+    async def test_works_after_a_failsafe_but_not_on_the_ground_or_during_a_mission(self):
+        async def steps():
+            self.mode, self.landed = 6, 1
+            await self.rest()
+            await self.rest(chan4_raw=1700)
+            self.landed, self.busy = 2, True
+            await self.rest(chan4_raw=1500)
+            await self.rest(chan4_raw=1700)
+            self.assertEqual(self.commands, [])
+            self.busy, self.state = False, 5
+            await self.rest(chan4_raw=1500)
+            await self.rest(chan4_raw=1700)
+            self.assertEqual(len(self.commands), 1)
+            self.assertIn("Alt Hold", self.told[0])
+        await self.fly(steps)
+
+    async def test_a_lost_command_is_sent_again(self):
+        self.mode, self.answers_after = 6, 2
+
+        async def steps():
+            await self.rest()
+            await self.rest(2.2, chan1_raw=1700)
+            self.assertEqual([c[:2] for c in self.commands], [(176, 2)] * 2)
+        await self.fly(steps)
+
+    def test_the_pixhawk_script_knows_the_same_modes(self):
+        import re
+        from pathlib import Path
+        text = (Path(__file__).resolve().parents[1] / "tools/pixhawk/stick_takeover.lua").read_text(encoding="utf-8")
+        table = re.search(r"AUTOMATIC = \{(.*?)\}", text, re.S)[1]
+        self.assertEqual({int(n) for n in re.findall(r"\[(\d+)\]", table)}, guided.AUTOMATIC)
+
+
 if __name__ == "__main__":
     unittest.main()
