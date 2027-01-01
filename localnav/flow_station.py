@@ -41,6 +41,7 @@ from .x500_preflight import MODES, FIRMWARE, FIRMWARE_COMMIT, RC_RECEIVER_BIT, f
 CONFIRM_S = 60.
 URGENT = {"land", "cancel", "go"}   # These never wait behind a slower request.
 SAVE_MAP_S = 15.
+BOARD_EVERY_S, BOARD_THREADS = .25, 2     # Looking without a pause on all four cores took the Pi from 2.6 to 7.1 W.
 SLAM_EVERY_S = .4                    # More often slows the flow on the Pi and corrects no better.
 CONFIG_KEYS = ("hfov_deg", "camera_yaw_deg", "max_range_m", "camera_frd", "range_frd")
 
@@ -123,6 +124,7 @@ class Station:
         self.usb, self.address, self.setup, self.setup_task = usb or pixhawk_setup.Usb(), None, None, None
         self.script_folder = pixhawk_setup.SCRIPT_FOLDER
         self.board_busy, self.jobs, self.calibration_file = False, set(), Path("calibration/camera.json")
+        self.unfinished, self.board_at, self.cv_threads = self.output / "lens_calibration_unfinished.json", 0., cv2.getNumThreads()
 
     # Laptop messages -------------------------------------------------------------------
 
@@ -620,10 +622,13 @@ class Station:
         name, picture = await asyncio.to_thread(self.map.save, self.output / "maps")
         self.emit("map_saved", folder=name, jpeg=base64.b64encode(picture).decode("ascii"))
 
-    async def do_calibrate(self, on, hfov_deg=66.):
-        """Collect pictures of the chessboard. The focus must stay as it is, because it changes the lens."""
+    async def do_calibrate(self, on, hfov_deg=66., fresh=False):
+        """Collect pictures of the chessboard. The focus must stay as it is, because it changes the lens.
+
+        Unless `fresh`, it carries on with the photos of a calibration that was cut off."""
         self.idle()
         self.collector = self.lens_result = None
+        cv2.setNumThreads(self.cv_threads)
         if on:
             if not self.camera:
                 raise RuntimeError("Start the camera first.")
@@ -631,13 +636,21 @@ class Station:
                 raise RuntimeError("Lock the focus on the Camera page first. Calibration is only right for one focus.")
             await self.stop_vision()
             await self.stop_map()
-            self.collector = Collector(float(hfov_deg))
+            collector = Collector(float(hfov_deg))
+            if fresh:
+                self.unfinished.unlink(missing_ok=True)
+            kept = collector.carry_on(self.unfinished, self.camera.settings["lens_position"])
+            cv2.setNumThreads(BOARD_THREADS)
+            self.collector = collector
+            if kept:
+                self.emit("calibration", **collector.report(f"Carrying on with {kept} photos from before. {collector.advice()}", True))
 
     async def do_finish_calibration(self):
         collector = self.collector
         if not collector:
             raise RuntimeError("Start the calibration first.")
         self.collector = None
+        cv2.setNumThreads(self.cv_threads)
         self.lens_result = await asyncio.to_thread(finish, collector.views, collector.size, collector.hfov_deg, self.camera.settings.get("lens_position"))
         self.emit("calibrated", **{k: self.lens_result[k] for k in ("checks", "passed", "pictures")})
 
@@ -645,12 +658,16 @@ class Station:
         if not self.lens_result:
             raise RuntimeError("Finish a calibration first.")
         kept = await asyncio.to_thread(save, self.lens_result, self.calibration_file)
+        self.unfinished.unlink(missing_ok=True)
         self.emit("calibration_saved", kept=kept)
 
     def _look_for_board(self, item, collector):
         try:
             gray = cv2.imdecode(np.frombuffer(item["jpeg"], np.uint8), cv2.IMREAD_GRAYSCALE)
+            before = len(collector.views)
             report = collector.add(gray)
+            if len(collector.views) > before and self.collector is collector:
+                collector.keep(self.unfinished, self.camera.settings.get("lens_position"))
             if self.collector is collector:
                 self.emit("calibration", **report)
         except Exception as error:
@@ -802,8 +819,8 @@ class Station:
             job = self.loop.create_task(self.map.add(item))
             self.jobs.add(job)
             job.add_done_callback(self.jobs.discard)
-        if self.collector and not self.board_busy:
-            self.board_busy = True
+        if self.collector and not self.board_busy and time.monotonic() - self.board_at >= BOARD_EVERY_S:
+            self.board_busy, self.board_at = True, time.monotonic()
             self.loop.run_in_executor(None, self._look_for_board, item, self.collector)
         now = time.monotonic()
         # Fewer previews in flight, so the Pi's time goes to vision.

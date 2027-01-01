@@ -68,13 +68,14 @@ class Camera:
         elif source == "picamera2":
             from picamera2 import Picamera2
             from libcamera import controls
+            from .dataset_camera import WHOLE_SENSOR
             if "lens_position" not in config:
                 raise ValueError("Set a measured fixed lens_position for the Pi Camera 3")
             self.picamera = Picamera2()
             settings = self.picamera.create_video_configuration(
                 main={"size":(config["width"],config["height"]),"format":"RGB888"},
                 controls={"FrameRate":config["fps"],"AfMode":controls.AfModeEnum.Manual,
-                          "LensPosition":config["lens_position"]},queue=False)
+                          "LensPosition":config["lens_position"]},queue=False,sensor=WHOLE_SENSOR)
             self.picamera.configure(settings)
             self.picamera.start()
             threading.Thread(target=self._read_pi,daemon=True).start()

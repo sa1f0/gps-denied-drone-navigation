@@ -12,6 +12,7 @@ import cv2
 import numpy as np
 
 from .dataset import clean
+from .dataset_camera import WHOLE_SENSOR
 from .flow_odometry import ground_points
 
 FOCUS_RANGE = (0., 15.)   # Dioptres: 1 divided by the distance in metres.
@@ -103,7 +104,7 @@ class LiveCamera:
             from picamera2 import Picamera2
             camera = Picamera2()
             camera.configure(camera.create_video_configuration(main={"size": self.size, "format": "RGB888"},
-                controls=control_values(self.settings) | {"AfMode": controls.AfModeEnum.Manual}, queue=False))
+                controls=control_values(self.settings) | {"AfMode": controls.AfModeEnum.Manual}, queue=False, sensor=WHOLE_SENSOR))
             camera.start()
             self.started.set()
             while not self.stop_event.is_set():

@@ -89,11 +89,13 @@ Every lens bends the picture a little. This measures how much, using a chessboar
 2. On **Camera**, press **Calibrate the lens…** and turn the screen's brightness up.
 3. Hold the camera 0.4 to 1 m from the screen and follow the green text. Hold still at each place. It takes a photo by itself.
 4. After 16 photos press **Finish**. It passes only if all three checks pass.
-5. Press **Save on the Pi and use it**. An older calibration is kept beside the new one.
+5. Press **Save on the Pi and use it**. The window closes and the app says it was saved. An older calibration is kept beside the new one.
+
+**If the Pi or the link stops halfway,** connect again, start the camera with the same focus and press **Calibrate the lens…**. It carries on with the photos it had, for up to 12 hours. **Start again** throws them away.
 
 Do it again if you change the focus, the picture size or the lens. If the board looks blurred at this distance, use a bigger screen from farther away, so that the focus can stay where it is.
 
-This has been tested with drawn pictures of a known lens, not yet with the real camera.
+The whole way to the saved file has been tested only with drawn pictures of a known lens.
 
 ## 4. Draw a map
 

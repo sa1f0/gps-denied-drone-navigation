@@ -15,7 +15,7 @@ BUILD = ROOT / "output/x500_station_build"
 NAME = "X500 Station"
 PAGES = "https://github.com/sa1f0/gps-denied-drone-navigation/blob/main/docs"
 PI = ("localnav/__init__.py", "localnav/mavlink.py", "localnav/x500_preflight.py", "localnav/x500_guided.py",
-      "localnav/guided_camera.py", "localnav/companion.py", "localnav/dataset.py", "localnav/live_camera.py",
+      "localnav/guided_camera.py", "localnav/companion.py", "localnav/dataset.py", "localnav/dataset_camera.py", "localnav/live_camera.py",
       "localnav/geometry.py", "localnav/field_replay.py", "localnav/field_registration.py", "localnav/feature_matching.py",
       "localnav/retrieval.py", "localnav/tiling.py", "localnav/flow_odometry.py", "localnav/flow_inputs.py",
       "localnav/flow_pipeline.py", "localnav/flow_runtime.py", "localnav/flow_hold.py", "localnav/flow_mission.py",

@@ -7,6 +7,7 @@ the board in every part of the view and from several sides.
 from datetime import datetime
 import json
 import math
+import os
 from pathlib import Path
 
 import cv2
@@ -15,6 +16,7 @@ import numpy as np
 BOARD = 9, 6                 # Inner corners: a board of 10 by 7 squares.
 CELLS = 6, 4
 ENOUGH, MOST = 16, 45
+KEEP_S = 12 * 3600            # An unfinished calibration can be carried on for this long.
 FLAGS = cv2.CALIB_CB_NORMALIZE_IMAGE
 
 
@@ -55,11 +57,36 @@ class Collector:
             return self.report("Hold still…", True)
         if any(np.abs(corners - v).mean() < .035 * size[0] for v in self.views) or len(self.views) >= MOST:
             return self.report(self.advice(), True)
+        self._take(corners)
+        return self.report("Taken. " + self.advice(), True)
+
+    def keep(self, path, lens_position):
+        """Write the photos' corners down, so that a power cut doesn't lose them."""
+        write_safely(path, json.dumps(dict(size=self.size, lens_position=lens_position, hfov_deg=self.hfov_deg,
+                                           saved=datetime.now().isoformat(timespec="seconds"), views=[v.tolist() for v in self.views])))
+
+    def carry_on(self, path, lens_position):
+        """Take over the photos of an unfinished calibration, if the focus and lens are still the same."""
+        try:
+            data = json.loads(Path(path).read_text(encoding="utf-8"))
+            views = [np.float32(v).reshape(len(board_points()), 2) for v in data["views"]]
+            fits = data["lens_position"] == lens_position and data["hfov_deg"] == self.hfov_deg
+            recent = abs((datetime.now() - datetime.fromisoformat(data["saved"])).total_seconds()) < KEEP_S
+            size = tuple(int(v) for v in data["size"])
+        except (OSError, ValueError, KeyError, TypeError):
+            return 0
+        if not (fits and recent and views):
+            return 0
+        self.size = size
+        for corners in views:
+            self._take(corners)
+        return len(self.views)
+
+    def _take(self, corners):
         self.views.append(corners)
         for x, y in corners:
-            self.cells[min(CELLS[1] - 1, int(y * CELLS[1] / size[1])), min(CELLS[0] - 1, int(x * CELLS[0] / size[0]))] = True
+            self.cells[min(CELLS[1] - 1, int(y * CELLS[1] / self.size[1])), min(CELLS[0] - 1, int(x * CELLS[0] / self.size[0]))] = True
         self.tilts.append(self.tilt(corners))
-        return self.report("Taken. " + self.advice(), True)
 
     def tilt(self, corners):
         """Angle between the camera's direction and straight at the board, with a rough lens."""
@@ -136,13 +163,30 @@ def finish(views, size, hfov_deg=66., lens_position=None):
                 made=datetime.now().isoformat(timespec="seconds"), checks=checks, passed=all(c["ok"] for c in checks))
 
 
+def write_safely(path, text):
+    """All or nothing, and really on the card, even if the power goes right after."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    part = path.with_suffix(".part")
+    with part.open("w", encoding="utf-8") as stream:
+        stream.write(text)
+        stream.flush()
+        os.fsync(stream.fileno())
+    part.replace(path)
+    if os.name == "posix":
+        folder = os.open(path.parent, os.O_RDONLY)
+        try:
+            os.fsync(folder)
+        finally:
+            os.close(folder)
+
+
 def save(result, path):
     """Write the file. An older one is kept beside it under its date."""
     path, text = Path(path), json.dumps(result, indent=2)      # If this fails, the older file stays where it is.
-    path.parent.mkdir(parents=True, exist_ok=True)
     kept = None
     if path.is_file():
         kept = path.with_name(f"{path.stem}_until_{datetime.now():%Y%m%d_%H%M%S}.json")
         path.replace(kept)
-    path.write_text(text, encoding="utf-8")
+    write_safely(path, text)
     return kept.name if kept else None

@@ -16,6 +16,11 @@ def manual_exposure_controls(exposure_us, analogue_gain, fps):
     return {"AeEnable": False, "ExposureTime": exposure_us, "AnalogueGain": analogue_gain}
 
 
+# Without this, picamera2 picks a faster mode for small pictures that only reads the middle two thirds of a
+# Camera Module 3's sensor: 47° wide instead of 66°. Recordings up to 1 January 2027 were made that way.
+WHOLE_SENSOR = dict(output_size=(2304, 1296), bit_depth=10)
+
+
 class PiCapture:
     def __init__(self, args, loop, queue):
         self.args, self.loop, self.queue = args, loop, queue
@@ -44,7 +49,7 @@ class PiCapture:
             camera.configure(camera.create_video_configuration(
                 main={'size': (self.args.width, self.args.height), 'format': 'RGB888'},
                 controls={'FrameRate': self.args.fps, 'AfMode': controls.AfModeEnum.Manual,
-                          'LensPosition': self.args.lens_position} | exposure, queue=False))
+                          'LensPosition': self.args.lens_position} | exposure, queue=False, sensor=WHOLE_SENSOR))
             self.configuration = clean(dict(settings=camera.camera_configuration(), properties=camera.camera_properties))
             camera.start()
             self.started.set()

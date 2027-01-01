@@ -60,6 +60,7 @@ The X500 flew two passes while its Pi 5 recorded from a Camera Module 3. The ful
 - **The shapes come only from the Pi camera.** The replay has no height, so the place, direction and size of each piece were taken from the other map.
 - **The numbers are a little flattering.** They count only matching features that agree to within 20 cm (pass 1) or 10 cm (pass 2). At the bottom corner of pass 1, where no features matched, the map is about 25 cm out.
 - **The lens had to be given.** Solving it from this video failed, so we used the camera's published 66° angle of view (`--known-lens`).
+- **That angle was wrong.** The camera was in a mode that is 47° wide ([why](camera_geometry.md)). This map was fitted to the other map, which hides a wrong size. It has not been made again with 47°.
 - The tape marks differ because they were laid in new spots.
 
 The map was made on a PC, long after the flight. Nothing has been flown using it.
@@ -102,7 +103,7 @@ From any video that looks straight down:
 python tools/mapping/build_ground_map.py flight.mp4 --start-s 182 --end-s 226 --marks marks.json --output output/my_map
 ```
 
-If the lens can't be solved, the program stops and says so. Give the camera's horizontal angle of view and add `--known-lens`, for example `--hfov-deg 66 --known-lens` for the Pi Camera Module 3.
+If the lens can't be solved, the program stops and says so. Give the camera's horizontal angle of view and add `--known-lens`, for example `--hfov-deg 66 --known-lens` for the Pi Camera Module 3, or `46.8` for Pi recordings made before 2 January 2027.
 
 The first lines of the program explain `marks.json`. Then prepare the map for matching:
 

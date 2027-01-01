@@ -189,6 +189,51 @@ class StationToolsTest(unittest.IsolatedAsyncioTestCase):
         await self.station.close()
         del app
 
+    async def test_a_cut_off_calibration_carries_on(self):
+        camera = dict(do="camera", on=True, settings=dict(lens_position=.67))
+        await self.station.handle(camera)
+        await self.station.handle(dict(do="calibrate", on=True))
+        views = true_views(14)
+        for corners in views[:13]:
+            self.station.collector.size = SIZE
+            self.station.collector._take(corners)
+        self.station.collector.keep(self.station.unfinished, .67)
+        self.assertEqual(list(self.station.unfinished.parent.glob("*.part")), [])
+
+        async def after_a_restart(lens=.67, **options):
+            events = []
+            other = Station(lambda kind, **f: events.append((kind, f)), self.station.output, make_camera=FakeCamera)
+            await other.handle(camera | dict(settings=dict(lens_position=lens)))
+            await other.handle(dict(do="calibrate", on=True, **options))
+            collector = other.collector
+            await other.close()
+            return collector, [f for kind, f in events if kind == "calibration"]
+
+        collector, told = await after_a_restart()
+        self.assertEqual((len(collector.views), told[0]["photos"], collector.tilted()), (13, 13, self.station.collector.tilted()))
+        self.assertIn("13 photos", told[0]["words"])
+        np.testing.assert_array_equal(collector.cells, self.station.collector.cells)
+        np.testing.assert_allclose(collector.views[4], views[4])
+        self.assertEqual(len((await after_a_restart(lens=.9))[0].views), 0)      # Another focus is another lens.
+        whole = self.station.unfinished.read_text()
+        self.station.unfinished.write_text(whole[:500])                            # A damaged file is ignored.
+        self.assertEqual(len((await after_a_restart())[0].views), 0)
+        self.station.unfinished.write_text(whole)
+        self.assertEqual(len((await after_a_restart(fresh=True))[0].views), 0)
+        self.assertFalse(self.station.unfinished.exists())
+        await self.station.close()
+
+    async def test_photos_are_written_down_as_they_are_taken(self):
+        await self.station.handle(dict(do="camera", on=True, settings=dict(lens_position=.67)))
+        await self.station.handle(dict(do="calibrate", on=True))
+        middle = board_points().mean(0)
+        picture = cv2.imencode(".png", board_picture((0., 0, 0), np.array([0, 0, 16.]) - middle))[1].tobytes()
+        for _ in range(2):
+            self.station._look_for_board(dict(jpeg=picture), self.station.collector)
+        self.assertEqual(self.errors(), [])
+        self.assertEqual(len(json.loads(self.station.unfinished.read_text())["views"]), 1)
+        await self.station.close()
+
     async def test_numbers_from_numpy_stay_numbers_on_the_wire(self):
         lines = []
         emit = Emitter(lines.append)

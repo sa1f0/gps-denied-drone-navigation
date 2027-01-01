@@ -64,13 +64,14 @@ class NewMap:
 def pi_frames(args):
     from picamera2 import Picamera2
     from libcamera import controls
+    from localnav.dataset_camera import WHOLE_SENSOR
     camera = Picamera2()
     options = {"FrameRate": 20}
     options |= dict(AfMode=controls.AfModeEnum.Manual, LensPosition=args.lens_position) if args.lens_position is not None \
         else dict(AfMode=controls.AfModeEnum.Continuous)
     if args.exposure_us:
         options |= dict(AeEnable=False, ExposureTime=args.exposure_us, AnalogueGain=args.gain)
-    camera.configure(camera.create_video_configuration(main=dict(size=(960, 540), format="RGB888"), controls=options, queue=False))
+    camera.configure(camera.create_video_configuration(main=dict(size=(960, 540), format="RGB888"), controls=options, queue=False, sensor=WHOLE_SENSOR))
     camera.start()
     try:
         while True:

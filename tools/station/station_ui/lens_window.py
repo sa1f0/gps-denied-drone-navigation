@@ -85,7 +85,7 @@ class LensWindow(QWidget):
         side.addStretch()
         self.finish_button = button("Finish", self.finish, "primary")
         self.save_button = button("Save on the Pi and use it", lambda: self.send("save_calibration"), "primary")
-        self.again_button = button("Start again", self.start)
+        self.again_button = button("Start again", lambda: self.start(fresh=True))
         for item in (self.finish_button, self.save_button, self.again_button, button("Close", self.close)):
             side.addWidget(item)
         holder = QWidget()
@@ -93,7 +93,8 @@ class LensWindow(QWidget):
         holder.setFixedWidth(352)       # The picture is 320 wide.
         layout.addWidget(holder)
 
-    def start(self):
+    def start(self, fresh=False):
+        """Carries on with an unfinished calibration, unless `fresh`."""
         while self.results.count():
             self.results.takeAt(0).widget().deleteLater()
         self.save_button.setVisible(False)
@@ -104,7 +105,7 @@ class LensWindow(QWidget):
         self.bar.setValue(0)
         self.coverage.set([[0] * 6] * 4, [])
         self.words.setText("Point the camera at the whole board.")
-        self.send("calibrate", on=True, hfov_deg=self.hfov_deg())
+        self.send("calibrate", on=True, hfov_deg=self.hfov_deg(), fresh=fresh)
 
     def finish(self):
         self.finish_button.setEnabled(False)
