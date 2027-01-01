@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import time
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QStandardPaths, Qt, QTimer
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout,
                                QInputDialog, QLineEdit, QListWidget, QMainWindow, QMessageBox, QPlainTextEdit, QScrollArea, QSlider,
@@ -152,7 +152,8 @@ class Window(QMainWindow):
             self.backend.list_sessions()
 
     def build_check(self):
-        self.check = CheckPage(self.backend.send, self.vision_config)
+        self.check = CheckPage(self.backend.send, self.vision_config, None if self.backend.demo else
+                               Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)) / "X500 Station" / "Pixhawk tests")
         return self.check
 
     def build_map(self):
@@ -714,7 +715,7 @@ class Window(QMainWindow):
             self.path.update()
         elif kind == "search_map":
             return self.map.show_search(event)
-        elif kind in ("check", "hands_on", "good_saved"):
+        elif kind in ("check", "hands_on", "good_saved", "bench_settings"):
             self.check.on_event(event)
             if kind == "check":
                 self.log(f"Check: {logic.check_summary(event)[0]}")
@@ -754,6 +755,7 @@ class Window(QMainWindow):
                 self.device_box.setCurrentIndex(0)
             if event["devices"] and not self.state.get("fc"):
                 self.connect_fc()
+            self.check.on_devices(event["devices"])
             self.calibration.setText("Use the calibration file on the Pi" + ("" if event.get("calibration") else " (none found)"))
         elif kind == "phase":
             self.log(f"Mission: {event['name']}")
@@ -787,7 +789,7 @@ class Window(QMainWindow):
             self.notify(event["text"])
             if event.get("action") in ("mode_settings", "save_mode_settings"):
                 self.modes.failed()
-            self.check.failed(event.get("action"))
+            self.check.failed(event.get("action"), event["text"])
             self.pixhawk_setup.failed(event.get("action"), event["text"])
             if event.get("action") == "report":
                 self.report.failed(event["text"])

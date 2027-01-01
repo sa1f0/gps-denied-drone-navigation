@@ -182,6 +182,8 @@ One button looks at everything at once. In simulation it took 4 seconds and read
 | Transmitter | Signal, calibration, sticks at rest, a mode you fly by hand on the switch |
 | Settings | Frame, failsafes, calibrations, vision, stick takeover, and every setting against your saved good state |
 
+**Test the Pixhawk** does all of this, then the movements below, and saves a report and a copy of every setting on your laptop. Use it at the desk, without propellers: [bench test](bench_test.md).
+
 **Your good state:** after a flight where everything was right, press **Save these settings as good**. From then on, each check lists every setting that has changed since, even ones changed in QGroundControl. The list stays on the Pi in `output/pixhawk_settings/known_good.json`. Values that change by themselves, such as flight time, are left out.
 
 **Move it by hand:** propellers off, then press **Start**. Move each stick to both ends, the mode switch through its three positions, tilt the drone right and nose down, turn it right and lift it half a metre. Each line ticks itself once the Pixhawk has seen it, and only in the right direction. This finds a sensor or a stick that is connected the wrong way round.
@@ -320,7 +322,7 @@ To run from source instead, make the Pi files once, then start the app:
 | Pi program | `tools/station/flow_station_agent.py`, `localnav/flow_station.py` |
 | Flight modes and their settings | `localnav/flight_modes.py`, `tools/station/station_ui/modes.py` |
 | Missions | `localnav/flow_mission.py`, `localnav/crosshair_search.py` |
-| Check page | `localnav/quick_check.py`, `tools/station/station_ui/check_page.py` |
+| Check page and bench test | `localnav/quick_check.py`, `tools/station/station_ui/check_page.py`, `bench_report.py` |
 | Updating and setting up the Pixhawk | `localnav/pixhawk_setup.py`, `tools/station/station_ui/pixhawk_setup_card.py` |
 | SLAM in flight | `localnav/slam_runtime.py` |
 | Map | `localnav/station_map.py`, `localnav/slam_tracker.py`, `localnav/slam_map.py` |

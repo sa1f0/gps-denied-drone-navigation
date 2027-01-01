@@ -1,10 +1,11 @@
 """The Check page: one button that looks over the whole drone, and a list that ticks itself while you move it."""
+import os
 import time
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QScrollArea, QVBoxLayout, QWidget
 
-from . import logic
+from . import bench_report, logic
 from .theme import BAD, FAINT, GOOD, ICONS, WARN
 from .widgets import CheckRow, button, card, label
 
@@ -52,9 +53,14 @@ def scrolling(widget):
 
 
 class CheckPage(QWidget):
-    def __init__(self, send, config):
+    FIND_S = 75.
+
+    def __init__(self, send, config, folder=None):
+        """`folder` is where bench test reports go. Without one, as in the demo, nothing is saved."""
         super().__init__()
-        self.send, self.config = send, config
+        self.send, self.config, self.folder = send, config, folder
+        # The bench test: None, finding, checking, moving or saving.
+        self.bench, self.bench_since, self.bench_words, self.hands, self.has_fc, self.saved = None, 0., None, [], False, None
         self.running_since = self.result = None
         self.moving = False
         layout = QHBoxLayout(self)
@@ -71,6 +77,11 @@ class CheckPage(QWidget):
         line.addLayout(words, 1)
         self.start_button = button("Check everything", self.start, "primary", "Reads only. Nothing is armed, moved or changed.")
         line.addWidget(self.start_button)
+        self.bench_button = button("Test the Pixhawk", self.toggle_bench, tip="Checks everything, follows you while you move the sticks and the drone,\nand saves a report on this computer. Nothing is armed or changed.")
+        line.addWidget(self.bench_button)
+        self.open_button = button("Open report", lambda: os.startfile(self.saved))
+        self.open_button.hide()
+        line.addWidget(self.open_button)
         inner.addLayout(line)
         left.addWidget(panel)
         self.columns = [QVBoxLayout(), QVBoxLayout()]
@@ -115,7 +126,55 @@ class CheckPage(QWidget):
         holder.setFixedWidth(360)
         layout.addWidget(holder)
 
+    # Bench test ------------------------------------------------------------------------
+
+    def ask_ready(self):
+        return QMessageBox.question(self, "Ready for the bench test?", "1. The propellers are off.\n2. The flight battery is unplugged.\n3. The Pixhawk is on the Pi's USB cable.\n"
+                                    "4. The transmitter is on and the throttle stick is all the way down.\n5. The drone stands still on a flat table.\n\nIs all of this true?") == QMessageBox.StandardButton.Yes
+
+    def toggle_bench(self):
+        if self.bench == "moving":
+            return self.collect()
+        if self.bench or not self.ask_ready():
+            return
+        self.bench, self.bench_since, self.bench_words, self.hands, self.saved = "finding", time.monotonic(), None, [], None
+        clear(self.hands_box)
+        self.hands_rows = {}
+        self.hands_words.setText("")
+        if self.has_fc:
+            self.look()
+        else:
+            self.send("devices")
+
+    def look(self):
+        self.bench = "checking"           # First, because sending can bring the next state at once.
+        self.start()
+
+    def collect(self):
+        self.bench, self.moving = "saving", False
+        self.send("bench_settings")
+
+    def end_bench(self, title, words, level):
+        self.bench, self.moving, self.bench_words = None, False, (title, words, level)
+
+    def on_devices(self, devices):
+        if self.bench == "finding" and not devices:
+            self.end_bench("No Pixhawk found", "Check the USB cable between the Pi and the Pixhawk. It must be a data cable. Then try again.", "bad")
+
+    def save_report(self, values):
+        title, words, level = bench_report.verdict(self.result["rows"], self.hands)
+        try:
+            self.saved = self.folder and bench_report.save(self.folder, self.result, self.hands, values)
+            words += " The report is saved." if self.saved else " The demo saves no report."
+            self.open_button.setToolTip(str(self.saved or ""))
+        except OSError as error:
+            title, words, level = "The report couldn't be saved", f"{error}. The result was: {title}. {words}", "bad"
+        self.end_bench(title, words, level)
+
+    # Check -----------------------------------------------------------------------------
+
     def start(self):
+        self.bench_words = None
         self.running_since = time.monotonic()
         self.moving = False
         self.send("check", config=self.config())
@@ -131,14 +190,17 @@ class CheckPage(QWidget):
             self.send("save_good")
 
     def forget(self):
-        self.running_since = self.result = None
-        self.moving = False
+        self.running_since = self.result = self.bench = self.bench_words = None
+        self.moving = self.has_fc = False
+        self.hands = []
         for column in (*self.columns, self.changed, self.hands_box):
             clear(column)
         self.hands_rows = {}
         self.hands_words.setText("")
 
-    def failed(self, action):
+    def failed(self, action, text=""):
+        if self.bench and action in ("fc", "check", "hands_on", "bench_settings"):
+            self.end_bench("The bench test stopped", text, "bad")
         if action == "check":
             self.running_since = None
         if action == "hands_on":
@@ -148,10 +210,20 @@ class CheckPage(QWidget):
         if event["kind"] == "check":
             self.running_since, self.result = None, event
             self.show_result(event)
+            if self.bench == "checking":
+                if event["settings_read"]:
+                    self.bench, self.moving = "moving", True
+                    self.send("hands_on", on=True)
+                else:
+                    self.save_report({})
+        elif event["kind"] == "bench_settings":
+            if self.bench == "saving":
+                self.save_report(event["values"])
         elif event["kind"] == "good_saved":
             clear(self.changed)
             self.result = dict(self.result or {}, good_saved="just now", changed=[])
         elif event["kind"] == "hands_on":
+            self.hands = event["rows"] or self.hands
             for item in event["rows"]:
                 if item["name"] not in self.hands_rows:
                     self.hands_rows[item["name"]] = CheckRow(item["name"])
@@ -163,6 +235,8 @@ class CheckPage(QWidget):
             elif not event["rows"]:
                 self.moving = False
                 self.hands_words.setText("Stopped. The drone was armed or the Pixhawk left.")
+            if self.bench == "moving" and (event["finished"] or not event["rows"]):
+                self.collect()
 
     def show_result(self, event):
         for column in (*self.columns, self.changed):
@@ -181,14 +255,32 @@ class CheckPage(QWidget):
 
     def refresh(self, connected, state):
         idle, pixhawk = connected and not state.get("mission"), bool(state.get("fc"))
-        running = self.running_since is not None
-        self.start_button.setEnabled(idle and not running)
+        self.has_fc = connected and pixhawk
+        if self.bench == "finding":
+            if self.has_fc:
+                self.look()
+            elif time.monotonic() - self.bench_since > self.FIND_S:
+                self.end_bench("The Pixhawk doesn't answer", "Unplug its USB cable, plug it in again and try again.", "bad")
+        running, free = self.running_since is not None, self.bench is None
+        self.bench_button.setEnabled(idle and (self.bench == "moving" or free and not running and not self.moving))
+        self.bench_button.setText({None: "Test the Pixhawk", "moving": "Finish and save report"}.get(self.bench, "Testing…"))
+        self.open_button.setVisible(bool(self.saved) and free)
+        self.start_button.setEnabled(idle and free and not running)
         self.start_button.setText("Checking…" if running else "Check everything")
         read = bool(self.result and self.result.get("settings_read")) and pixhawk
-        self.hands_button.setEnabled(idle and read and not running)
+        self.hands_button.setEnabled(idle and free and read and not running)
         self.hands_button.setText("Stop" if self.moving else "Start")
-        self.good_button.setEnabled(idle and read and not running)
-        if running:
+        self.good_button.setEnabled(idle and free and read and not running)
+        if self.bench == "finding":
+            title, words, level = "Looking for the Pixhawk…", "This can take a minute.", "none"
+        elif self.bench == "moving":
+            title, level = "Now move it by hand", "none"
+            words = "Follow the list on the right. Each line ticks itself. If you can't do one, press Finish and save report."
+        elif self.bench == "saving":
+            title, words, level = "Saving the report…", "", "none"
+        elif self.bench_words:
+            title, words, level = self.bench_words
+        elif running:
             title, words, level = "Checking…", "Leave the drone still and the sticks alone for a few seconds.", "none"
         elif self.result and "counts" in self.result:
             title, words, level = logic.check_summary(self.result)

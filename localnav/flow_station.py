@@ -478,6 +478,14 @@ class Station:
                 raise RuntimeError("Run the check first.")
             self.hands_task = asyncio.create_task(self._follow_hands(HandsOn(self.all_values)))
 
+    async def do_bench_settings(self):
+        """End the movement test and send every setting from the last check, for the report on the laptop."""
+        self.idle()
+        await self.stop_hands_on()
+        if not self.all_values:
+            raise RuntimeError("Run the check first, with the Pixhawk connected.")
+        self.emit("bench_settings", values=self.all_values)
+
     async def _follow_hands(self, hands):
         shown = None
         while self.link and not self.armed():

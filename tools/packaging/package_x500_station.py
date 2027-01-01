@@ -64,7 +64,8 @@ def main():
     target = BUILD / args.dist / NAME
     guide = (ROOT / "docs/hardware/x500_station.md").read_text(encoding="utf-8")
     (target / "GUIDE.md").write_text(guide.replace("](../images/", f"]({PAGES}/images/".replace("/blob/", "/raw/")).replace("](../", f"]({PAGES}/")
-                                    .replace("](tag_tiles.md)", f"]({PAGES}/hardware/tag_tiles.md)").replace("](stick_takeover.md)", f"]({PAGES}/hardware/stick_takeover.md)"), encoding="utf-8")
+                                    .replace("](tag_tiles.md)", f"]({PAGES}/hardware/tag_tiles.md)").replace("](stick_takeover.md)", f"]({PAGES}/hardware/stick_takeover.md)")
+                                    .replace("](bench_test.md)", f"]({PAGES}/hardware/bench_test.md)"), encoding="utf-8")
     print(target / f"{NAME}.exe")
     laptop = BUILD / f"{NAME} for laptop"
     print(shutil.make_archive(str(laptop), "zip", BUILD / args.dist, NAME))

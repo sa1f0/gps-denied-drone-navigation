@@ -241,6 +241,11 @@ class DemoBackend(QObject):
             QTimer.singleShot(1200, self, lambda: self.event.emit(dict(kind="setup_plan", **demo_setup(self))))
         elif action == "setup_go":
             self.updating = dict(f, at=time.monotonic())
+        elif action == "devices":
+            self.event.emit(dict(kind="ready", devices=["demo-Pixhawk6X"], calibration=False))
+        elif action == "bench_settings":
+            self.hands = None
+            self.event.emit(dict(kind="bench_settings", values=dict(self.values)))
         elif action == "save_good":
             self.event.emit(dict(kind="good_saved", settings=1412))
         elif action == "hands_on":
