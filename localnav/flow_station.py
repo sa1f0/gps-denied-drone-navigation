@@ -52,6 +52,11 @@ def streams():
     return tuple(rates.items())
 
 
+def plain(value):
+    """For JSON: NumPy's numbers, True and False become Python's. As text, "False" would count as true."""
+    return value.tolist() if isinstance(value, (np.generic, np.ndarray)) else str(value)
+
+
 class Emitter:
     """Writes to the laptop from its own thread. A slow Wi-Fi link can never pause the flight code."""
 
@@ -86,7 +91,7 @@ class Emitter:
                     return
             for kind, fields in batch:
                 try:
-                    self.write(json.dumps(dict(kind=kind, **fields), ensure_ascii=True, default=str))
+                    self.write(json.dumps(dict(kind=kind, **fields), ensure_ascii=True, default=plain))
                 except (OSError, ValueError):
                     pass   # The laptop is gone. Keep draining so nothing piles up.
 

@@ -129,6 +129,8 @@ def finish(views, size, hfov_deg=66., lens_position=None):
               dict(name="Picture edges agree", ok=differ < 6, detail=f"{differ:.1f} px apart, needs under 6"),
               dict(name="Square pixels", ok=abs(matrix[1, 1] / matrix[0, 0] - 1) < .01, detail=f"{100 * abs(matrix[1, 1] / matrix[0, 0] - 1):.1f}% off"),
               dict(name="View angle fits this lens", ok=abs(found - hfov_deg) < .12 * hfov_deg, detail=f"{found:.1f}°, expected about {hfov_deg:.0f}°")]
+    for check in checks:
+        check["ok"] = bool(check["ok"])       # NumPy's own True can't be written as JSON.
     return dict(model="pinhole", image_size=list(size), camera_matrix=matrix.tolist(), distortion=distortion.tolist(),
                 rms_reprojection_px=float(rms), pictures=len(views), lens_position=lens_position, target="chessboard on a screen",
                 made=datetime.now().isoformat(timespec="seconds"), checks=checks, passed=all(c["ok"] for c in checks))
@@ -136,11 +138,11 @@ def finish(views, size, hfov_deg=66., lens_position=None):
 
 def save(result, path):
     """Write the file. An older one is kept beside it under its date."""
-    path = Path(path)
+    path, text = Path(path), json.dumps(result, indent=2)      # If this fails, the older file stays where it is.
     path.parent.mkdir(parents=True, exist_ok=True)
     kept = None
     if path.is_file():
         kept = path.with_name(f"{path.stem}_until_{datetime.now():%Y%m%d_%H%M%S}.json")
         path.replace(kept)
-    path.write_text(json.dumps(result, indent=2), encoding="utf-8")
+    path.write_text(text, encoding="utf-8")
     return kept.name if kept else None

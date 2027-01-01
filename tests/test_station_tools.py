@@ -2,6 +2,7 @@
 import asyncio
 import json
 import math
+import os
 from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
@@ -14,7 +15,7 @@ import numpy as np
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tools/mapping")]
 from localnav.flight_report import make_report
 from localnav.flow_pipeline import PipelineConfig
-from localnav.flow_station import Station
+from localnav.flow_station import Emitter, Station
 from localnav.lens_calibration import BOARD, ENOUGH, Collector, board_points, finish, save
 from localnav.station_map import StationMap
 from slam_bench import make_floor, view
@@ -84,6 +85,18 @@ class LensTest(unittest.TestCase):
             self.assertEqual(json.loads(path.read_text()), dict(a=2))
 
 
+def true_views(count=20):
+    """Corners this lens would see, with a little noise. Much faster than drawing the pictures."""
+    rng, middle, views = np.random.default_rng(1), board_points().mean(0), []
+    while len(views) < count:
+        far = rng.uniform(11, 20)
+        aim = np.array([rng.uniform(-.3, .3) * far, rng.uniform(-.15, .15) * far, far])
+        corners = cv2.projectPoints(board_points() - middle, rng.uniform(-.5, .5, 3), aim, LENS, BENT)[0].reshape(-1, 2)
+        if (corners > 5).all() and (corners < np.array(SIZE) - 5).all():
+            views.append(np.float32(corners + rng.normal(0, .1, corners.shape)))
+    return views
+
+
 class MapTest(unittest.IsolatedAsyncioTestCase):
     async def test_draws_and_saves_a_map(self):
         floor, events = make_floor(1), []
@@ -123,6 +136,73 @@ class StationToolsTest(unittest.IsolatedAsyncioTestCase):
         await self.station.handle(dict(do="calibrate", on=True))
         self.assertEqual(["Start the camera" in self.errors()[0], "Start the map" in self.errors()[1], "focus" in self.errors()[2]], [True] * 3)
         self.assertIsNone(self.station.collector)
+
+    async def test_calibration_results_reach_the_screen_and_the_file(self):
+        """The whole way: photos, Finish, the text sent over Wi-Fi, every result on screen, Save, the file."""
+        try:
+            from PySide6.QtWidgets import QApplication
+        except ImportError:
+            self.skipTest("Needs PySide6.")
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/station"))
+        from station_ui.lens_window import LensWindow
+        from station_ui.widgets import CheckRow
+        app, sent, saved, lines = QApplication.instance() or QApplication([]), [], [], []
+        window = LensWindow(lambda action, **f: sent.append(dict(do=action, **f)), lambda: 66., lambda: saved.append(True))
+
+        async def deliver():
+            """Carry every waiting message both ways, as text, like the real link."""
+            for message in sent[:]:
+                sent.remove(message)
+                await self.station.handle(json.loads(json.dumps(message)))
+            await asyncio.sleep(.1)
+            received, lines[:] = [json.loads(line) for line in lines], []
+            for event in received:
+                if event["kind"] in ("calibrated", "calibration_saved", "error"):
+                    window.on_event(event)
+            return received
+
+        self.station.emit = Emitter(lines.append)
+        self.addCleanup(self.station.emit.close)
+        with TemporaryDirectory() as folder:
+            self.station.calibration_file = Path(folder) / "calibration/camera.json"
+            await self.station.handle(dict(do="camera", on=True, settings=dict(lens_position=.67)))
+            window.show()
+            window.start()
+            await deliver()
+            self.station.collector.views, self.station.collector.size = true_views(), SIZE
+            window.finish()
+            received = await deliver()
+            result = next(e for e in received if e["kind"] == "calibrated")
+            self.assertTrue(all(c["ok"] is True for c in result["checks"]), result)
+            self.assertEqual(len(window.findChildren(CheckRow)), 5)
+            self.assertTrue(window.save_button.isVisible())
+            window.save_button.click()
+            await deliver()
+            self.assertEqual(saved, [True])
+            self.assertFalse(window.isVisible())
+            data = json.loads(self.station.calibration_file.read_text(encoding="utf-8"))
+        self.assertTrue(data["passed"])
+        self.assertEqual((data["image_size"], data["lens_position"]), (list(SIZE), .67))
+        self.assertLess(abs(data["camera_matrix"][0][0] / LENS[0, 0] - 1), .006)
+        await deliver()
+        await self.station.close()
+        del app
+
+    async def test_numbers_from_numpy_stay_numbers_on_the_wire(self):
+        lines = []
+        emit = Emitter(lines.append)
+        emit("x", good=np.bool_(False), size=np.float32(.5), count=np.int64(3), row=np.arange(2))
+        emit.close()
+        self.assertEqual(json.loads(lines[0]), dict(kind="x", good=False, size=.5, count=3, row=[0, 1]))
+
+    async def test_a_failed_save_keeps_the_older_file(self):
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "camera.json"
+            save(dict(a=1), path)
+            with self.assertRaises(TypeError):
+                save(dict(a=object()), path)
+            self.assertEqual(json.loads(path.read_text()), dict(a=1))
 
     async def test_preparing_a_flight_stops_the_map(self):
         await self.station.handle(dict(do="camera", on=True, settings=dict(lens_position=.67)))

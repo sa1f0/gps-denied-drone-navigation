@@ -736,7 +736,9 @@ class Window(QMainWindow):
         elif kind in ("calibration", "calibrated", "calibration_saved"):
             self.lens_window.on_event(event)
             if kind == "calibration_saved":
-                self.log("Lens calibration saved on the Pi." + (f" The older one is kept as {event['kept']}." if event["kept"] else ""))
+                words = "Lens calibration saved on the Pi." + (f" The older one is kept as {event['kept']}." if event["kept"] else "")
+                self.log(words)
+                self.notify(words)
                 self.backend.send("devices")
         elif kind == "ready":
             self.device_box.clear()
