@@ -16,8 +16,8 @@ def archived_rows():
     project = ROOT/'experiments/grid_20261105/project.json'
     points = {point['id'].removeprefix('p'): point['xyz_m'][:2]
               for point in json.loads(project.read_text(encoding='utf-8'))['points']}
-    ranked = ROOT/'output/ranked_fallback_20261122/candidate_metrics.csv'
-    geometry = ROOT/'output/policy_comparison_20261122/all_geometry_candidates.csv'
+    ranked = ROOT/'output/training/ranked_fallback_20261122/candidate_metrics.csv'
+    geometry = ROOT/'output/training/policy_comparison_20261122/all_geometry_candidates.csv'
     with geometry.open(encoding='utf-8', newline='') as stream:
         verdicts = {}
         for row in csv.DictReader(stream):

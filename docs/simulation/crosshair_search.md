@@ -82,7 +82,7 @@ python tools/figures/render_search_mission.py output/crosshair_search_<time>/map
 ## Before a real flight
 
 - [Update the Pixhawk from 4.7.2](../hardware/preflight_card.md) to 4.7.3 because of its throttle fault. The search passed [again on 4.7.3](../optical_flow_hold.md#again-on-arducopter-473).
-- The height sensor must work at 1.5 m. Ours fails above about 1 m.
+- The height sensor must work at 1.5 m. At that height ours answered about a third of the time, and read about 0.6 m too low.
 - The camera needs its real lens calibration.
 - The vision hold must first pass on the real drone.
 

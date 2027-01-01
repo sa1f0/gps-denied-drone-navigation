@@ -1,6 +1,6 @@
 # 3D-printed tag tiles
 
-Nine flat tiles that calibrate the camera and mark the 8 m path. The files are in `output/tag_tiles_20261229/`.
+Nine flat tiles that calibrate the camera and mark the 8 m path. The files are in `output/documents/tag_tiles_20261229/`.
 
 ## Print
 
@@ -60,7 +60,7 @@ This replaces any calibration already there. Then tick **Setup → Use the calib
 - The **wide black mark points forward**. The thin marks on the other edges line up with a tape or string.
 - With 1 m spacing at 1.5 m height, one tile is usually in view, with a gap of about 4 cm midway between tiles. At 1.2 m the gap grows to about 25 cm. Position isn't scored in the gaps. For no gaps, print 17 tiles: `tools/camera/make_tag_tiles.py --count 17 --spacing-m 0.5`.
 - Edit `layout.json` if you place a tile somewhere else, or if your tag isn't 100 mm (`tag_m`).
-- `tools/flow/flow_bench.py RECORDING --layout output/tag_tiles_20261229/layout.json --calibration CAMERA.json` scores the run. Tiles are hidden from the position estimate.
+- `tools/flow/flow_bench.py RECORDING --layout output/documents/tag_tiles_20261229/layout.json --calibration CAMERA.json` scores the run. Tiles are hidden from the position estimate.
 
 ## Tested so far
 

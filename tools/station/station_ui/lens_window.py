@@ -63,7 +63,7 @@ class LensWindow(QWidget):
         side.setContentsMargins(16, 16, 16, 16)
         side.setSpacing(10)
         side.addWidget(label("Calibrate the lens", "big"))
-        side.addWidget(label("Keep the focus locked as it will be in flight. Move the camera, not the screen, about 0.4–1 m away. "
+        side.addWidget(label("The focus must stay locked, where this screen is sharp. The program corrects for the focus you fly with. Move the camera, not the screen, about 0.4–1 m away. "
                              "Turn the screen brightness up, and avoid reflections.", "small", wrap=True))
         self.video = Video(compact=True)
         self.video.setFixedHeight(180)

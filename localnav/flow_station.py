@@ -699,6 +699,8 @@ class Station:
             if not path.is_file():
                 raise ValueError(f"The Pi has no calibration file at {calibration}.")
             values["calibration"] = path
+            if self.camera:
+                values["lens_position"] = self.camera.settings.get("lens_position")
         return PipelineConfig(**values, constant_height_m=constant_height)
 
     async def start_vision(self, config, folder=None, assume_level_height_m=None, search=False):

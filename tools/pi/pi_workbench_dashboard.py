@@ -104,7 +104,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--folder', type=Path, default=ROOT/'output'/DEFAULT_RUN)
+    parser.add_argument('--folder', type=Path, default=ROOT/'output/real_flights'/DEFAULT_RUN)
     parser.add_argument('--target', default=os.environ.get('X500_PI', 'pi@raspberrypi.local'))
     parser.add_argument('--key', type=Path, default=Path(os.environ.get('X500_PI_KEY', Path.home()/'.ssh/x500_pi')))
     parser.add_argument('--remote-status', default=f'geolocalization-dev/output/{DEFAULT_RUN}/overnight/status.json')

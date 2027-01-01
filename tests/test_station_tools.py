@@ -14,7 +14,7 @@ import numpy as np
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "tools/mapping")]
 from localnav.flight_report import make_report
-from localnav.flow_pipeline import PipelineConfig
+from localnav.flow_pipeline import Lens, PipelineConfig
 from localnav.flow_station import Emitter, Station
 from localnav.lens_calibration import BOARD, ENOUGH, Collector, board_points, finish, save
 from localnav.station_map import StationMap
@@ -188,6 +188,23 @@ class StationToolsTest(unittest.IsolatedAsyncioTestCase):
         await deliver()
         await self.station.close()
         del app
+
+    async def test_a_calibration_is_corrected_for_the_focus_in_flight(self):
+        """Measured on our camera: 1.4% less zoom at focus 0.67 than at 2.99."""
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "camera.json"
+            save(dict(image_size=list(SIZE), camera_matrix=LENS.tolist(), distortion=BENT.tolist(), lens_position=2.99), path)
+            config = dict(calibration=str(path))
+            await self.station.handle(dict(do="camera", on=True, settings=dict(lens_position=.67)))
+            far = Lens(self.station.pipeline_config(config), SIZE).full
+            await self.station.handle(dict(do="camera", on=True, settings=dict(lens_position=2.99)))
+            same = Lens(self.station.pipeline_config(config), SIZE).full
+            replay = Lens(PipelineConfig(calibration=path), SIZE).full
+        np.testing.assert_allclose(same, LENS)
+        np.testing.assert_allclose(replay, LENS)
+        self.assertAlmostEqual(far[0, 0] / LENS[0, 0], .9864, places=3)
+        self.assertEqual((far[0, 2], far[1, 2]), (LENS[0, 2], LENS[1, 2]))
+        await self.station.close()
 
     async def test_a_cut_off_calibration_carries_on(self):
         camera = dict(do="camera", on=True, settings=dict(lens_position=.67))

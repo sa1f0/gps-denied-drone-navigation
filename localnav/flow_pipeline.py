@@ -18,6 +18,11 @@ from .flow_odometry import FlowOdometry
 from .geometry import body_to_ned
 
 
+# The Camera Module 3 zooms a little as it focuses: 1.4% from focus 2.99 to 0.67. Measured on our camera on
+# 1 January 2027, seven times on a still scene, give or take 0.1%. A thin lens of 4.74 mm would give 1.1%.
+ZOOM_PER_DIOPTRE = .00586
+
+
 @dataclass(frozen=True)
 class PipelineConfig:
     calibration: Path | None = None
@@ -29,6 +34,7 @@ class PipelineConfig:
     attitude_delay_ms: float = 0.
     camera_frd: tuple = (0., 0., 0.)
     range_frd: tuple = (0., 0., 0.)
+    lens_position: float | None = None    # The camera's focus now. Corrects a calibration made at another focus.
 
 
 @dataclass(frozen=True)
@@ -50,6 +56,9 @@ class Lens:
                 raise ValueError("The calibration must use the same image size as the recording.")
             self.full = np.asarray(data["camera_matrix"], float)
             distortion = np.asarray(data["distortion"], float)
+            made_at = data.get("lens_position")
+            if made_at is not None and config.lens_position is not None:
+                self.full[[0, 1], [0, 1]] *= 1 - ZOOM_PER_DIOPTRE * (made_at - config.lens_position)
             if distortion.any():
                 self.maps = cv2.initUndistortRectifyMap(self.full, distortion, None, self.full, size, cv2.CV_16SC2)
         else:

@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.field.build_lab_review import build as build_reviewer
 
 ROOT = Path(__file__).resolve().parents[2]
-FIELD_KIT = ROOT / "output/lab_2026-11-11_12/X500_LAB_KIT"
+FIELD_KIT = ROOT / "output/archive/lab_2026-11-11_12/X500_LAB_KIT"
 SCENARIOS = {
     "auto_loiter": "AUTO takeoff → LOITER",
     "guided_takeoff": "GUIDED takeoff → LAND",

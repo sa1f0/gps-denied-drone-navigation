@@ -4,7 +4,7 @@ Part of [GPS-denied drone navigation](../README.md).
 
 ## Set up the 8 m path
 
-Print `output/flow_targets_8m/targets_A4.pdf`: 17 sheets, single-sided, at **100% / actual size** (not "fit to page"). Use matte paper. Your current crosshairs all look the same to the computer. These have crosshair lines plus a unique pattern, so each sheet identifies itself.
+Print `output/documents/flow_targets_8m/targets_A4.pdf`: 17 sheets, single-sided, at **100% / actual size** (not "fit to page"). Use matte paper. Your current crosshairs all look the same to the computer. These have crosshair lines plus a unique pattern, so each sheet identifies itself.
 
 1. Measure one printed black square. It should be **150 mm** wide. If not, fix the print scale.
 2. Lay a tape in a straight line for 8 m.
@@ -36,10 +36,10 @@ The ground between sheets needs visible texture such as asphalt, worn concrete o
 ## Score it
 
 ```powershell
-python tools/flow/flow_bench.py "C:\path\to\session" --layout output/flow_targets_8m/layout.json --calibration calibration/camera.json
+python tools/flow/flow_bench.py "C:\path\to\session" --layout output/documents/flow_targets_8m/layout.json --calibration calibration/camera.json
 ```
 
-`calibration/camera.json` doesn't exist yet. It will come from the calibration-board photos. Without `--calibration` the tool assumes an ideal 66° lens, which is only good enough for a first look.
+`calibration/camera.json` comes from [calibrating the lens](hardware/x500_station.md#calibrate-the-lens). Without `--calibration` the tool assumes an ideal 66° lens, which is only good enough for a first look.
 
 Add `--include-disarmed` for a carried test. The pass mark is error never above 0.5 m, at least 95% of frames tracked and at least 7.5 m covered.
 
@@ -99,10 +99,10 @@ ArduPilot treats the least-delayed of its recent messages as having no delay. An
 
 ## Results so far
 
-Plots are in `output/flow_plots_20261228/`. To redraw them, use the Python in `~/venvs/x500_station`:
+Plots are in `output/pictures_and_videos/flow_plots_20261228/`. To redraw them, use the Python in `~/venvs/x500_station`:
 
 ```powershell
-& "$HOME\venvs\x500_station\Scripts\python.exe" tools/flow/plot_flow_results.py output/flow_hold_20261228_232739 output/flow_hold_20261228_234434 --pi-timing output/flow_pi_timing_20261228 --output output/my_plots
+& "$HOME\venvs\x500_station\Scripts\python.exe" tools/flow/plot_flow_results.py output/simulation/flow_hold_20261228_232739 output/simulation/flow_hold_20261228_234434 --pi-timing output/real_flights/flow_pi_timing_20261228 --output output/my_plots
 ```
 
 ### Simulation (Gazebo, ArduCopter 4.7.2, no wind, ideal lens, sharp ground texture)
@@ -123,7 +123,7 @@ Errors use the simulator's true position. The limit is 0.5 m.
 - One of the five clean flights moved 0.16 m suddenly at 55 s, then corrected itself. The computer was busy at that moment, which is the likely cause, but it isn't confirmed.
 - These flights were made before the tracker began picking corners in each part of the picture separately. Later flights are listed below.
 
-Three holds repeated with the newer corner picking (`output/flow_hold_20261229_001908`), all 60 s: no fault 0.061 m, vision lost for 1 s 0.051 m, camera turned 5° 0.081 m.
+Three holds repeated with the newer corner picking (`output/simulation/flow_hold_20261229_001908`), all 60 s: no fault 0.061 m, vision lost for 1 s 0.051 m, camera turned 5° 0.081 m.
 
 ### The X500 Station Pi program, flown in Gazebo
 
@@ -187,7 +187,7 @@ A [script on the Pixhawk](hardware/stick_takeover.md) now does the same when the
 
 ### Again on ArduCopter 4.7.3
 
-4.7.2 has a [throttle fault](hardware/preflight_card.md), so every case of the station program was flown again on simulated 4.7.3, on 31 December 2026 (`output/flow_station_sitl_20261231_115040`). One flight each, **35 of 35 passed**:
+4.7.2 has a [throttle fault](hardware/preflight_card.md), so every case of the station program was flown again on simulated 4.7.3, on 31 December 2026 (`output/simulation/flow_station_sitl_20261231_115040`). One flight each, **35 of 35 passed**:
 
 | Cases | Result |
 |---|---|
@@ -211,7 +211,7 @@ The app now flies on vision only with 4.7.3. All of this is simulation. The new 
 
 With the app's live picture on as well: 20 images/s, 64 ms typical, 78 ms slow. When tracking is lost, the search slows it to about 15 images/s.
 
-On a recorded flight, where the picture moves, all four cores are needed for 20 images/s. The [Pi tests](results/pi_and_real_flight.md) have those numbers and show that the height sensor rarely answers above 1 m.
+On a recorded flight, where the picture moves, all four cores are needed for 20 images/s. The [Pi tests](results/pi_and_real_flight.md) have those numbers and show that the height sensor is only right below about 0.6 m.
 
 ### Not tested yet
 

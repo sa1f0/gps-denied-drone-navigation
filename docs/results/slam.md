@@ -6,19 +6,19 @@
 
 ## Mapping a new place
 
-Our real X500 flight of 17 November, Pi camera, about 1 to 2 m high, worked out on a PC. Nothing about the place was given beforehand. The true positions come from a separate map made from all photos.
+Our real X500 flight of 17 November, Pi camera, about 0.5 to 3 m high, worked out on a PC. Worked out again on 1 January 2027 with the calibrated lens and the camera turned the right way ([why](pi_and_real_flight.md#accuracy-on-the-real-flight)). Nothing about the place was given beforehand. The true positions come from a separate map made from all photos.
 
 | Two passes over the courtyard | First, 16 m wide | Second, 7 m wide |
 |---|---|---|
 | Lost | 0% | 0% |
-| Typical error | 0.07 m | 0.13 m |
-| 95% of the time within | 0.17 m | 0.26 m |
+| Typical error | 0.11 m | 0.08 m |
+| 95% of the time within | 0.30 m | 0.23 m |
 | Photos kept | 81 | 65 |
 | Memory | 16 MB | 12 MB |
 
 This used **pictures only**. The size, direction and starting point were then fitted to the true positions, because pictures alone don't give those.
 
-With the Pixhawk's tilt and the true height and heading, the map isn't fitted: typically 0.12 and 0.07 m, 95% within 0.40 and 0.23 m. Optical flow alone gave 0.11 and 0.23 m, 95% within 0.39 and 0.72 m. **So SLAM helped clearly in the second pass and not in the first.**
+With the Pixhawk's tilt and the true height and heading, the map isn't fitted: typically 0.13 and 0.10 m, 95% within 0.27 and 0.21 m. Optical flow alone gave 0.15 and 0.27 m, 95% within 0.37 and 0.69 m. **So SLAM helped clearly in the second pass and a little in the first.** The tables further down that use this flight are from before the correction.
 
 ## Correcting the drone in flight, in simulation
 

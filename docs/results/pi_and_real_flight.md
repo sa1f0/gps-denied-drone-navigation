@@ -38,17 +38,26 @@ With the matcher running, neither a lower priority nor separate cores brought ba
 
 ## Accuracy on the real flight
 
+**Corrected on 1 January 2027.** The first [lens calibration](../guides/camera_geometry.md) showed two mistakes in our earlier numbers for this flight:
+
+- **The picture was 48° wide, not 66°.** The camera was in a mode that reads only the middle of its sensor. All heights had come out about 1.5 times too low.
+- **The camera was mounted backwards**, turned 180° from the Pixhawk's forward. The tilt was corrected the wrong way. Two things show it: the tilt seen in the photos, and the way the drone sped up, which put the picture at 174° and 178° in the two passes.
+
+With both put right, the height worked out from the photos agrees with the height sensor to 2 cm below 0.6 m, where the sensor works. Flow and the height sensor below are new. The two rows about the old map are from before and have not been run again.
+
 The true positions come from a [map made from all photos](../guides/mapping.md), lined up with the other drone's map. Leftover disagreement between the two is about 4 cm, so differences smaller than that mean little.
 
 | | Typical | 95% |
 |---|---|---|
-| Optical flow after 8 m, first pass | 0.18 m | 0.49 m |
-| Optical flow after 4 m, first pass / second pass | 0.20 / 0.12 m | 0.50 / 0.25 m |
+| Optical flow after 8 m, first pass | 0.15 m | 0.29 m |
+| Optical flow after 4 m, first pass | 0.13 m | 0.27 m |
+| Optical flow after 2 m, first pass / second pass | 0.12 / 0.07 m | 0.28 / 0.20 m |
 | Place on the 12-day-old map, one photo, west side | 0.07 m | 0.10 m |
 | Same with 4 s of photos | 0.10 m | 0.38 m |
 
 - **Flow was given the true height and heading.** With the drone's own height sensor it could not have worked, see below.
-- **Flow lost track** 2 times in the first pass and 6 times in the second. Distances across a loss are not counted.
+- **Flow lost track** 5 times in the first pass and 10 times in the second. Distances across a loss are not counted, which leaves too few 4 m stretches in the second pass to score.
+- **Left as it was mounted, but not told to the program,** the same flow is off by 0.29 m typically and 0.72 m at 95% after 8 m. So the setting **Camera turned clockwise** matters as much as the height.
 - **The place on the map** needs a rough position within about half a metre. It was found at 33 of 40 moments on the west side, but 1 of 40 on the east side (9 with 4 s of photos). No place found was wrong, also when the rough position was 2.5 m off on purpose.
 - **Heading matters.** With the heading the Pixhawk gave, the west side still worked (31 of 40). On the east side that heading was 27 to 55° wrong, and nothing was found.
 - **The matcher used in the flight program found nothing** in 40 tries on this old map. It wants 16 agreeing points and usually got 5 to 11. The strip matcher works there, but it is not in the flight program yet.
@@ -57,14 +66,29 @@ The true positions come from a [map made from all photos](../guides/mapping.md),
 
 | True height | Photos with a reading |
 |---|---|
-| below 0.6 m | 99% |
-| 0.6 to 0.8 m | 75% |
-| 0.8 to 1.0 m | 41% |
-| 1.0 to 1.2 m | 27% |
-| 1.2 to 1.4 m | 13% |
-| above 1.4 m | 2 to 9% |
+| below 0.6 m | 100% |
+| 0.6 to 0.8 m | 95% |
+| 0.8 to 1.0 m | 85% |
+| 1.0 to 1.2 m | 70% |
+| 1.2 to 1.4 m | 43% |
+| 1.4 to 1.6 m | 36% |
+| above 1.6 m | 9% |
 
-Above about 1.2 m, the few readings that came were also far too low. The sensor claims 3 m. **Flying this flight on optical flow would have failed for lack of height.** One flight in daylight can't tell whether the sensor, its mounting or the light is to blame.
+The readings also get too low: right to 2 cm below 0.6 m, 0.17 m too low at 0.8 to 1.0 m, and about 0.6 m too low at 1.4 to 1.6 m. The sensor claims 3 m. **Flying this flight on optical flow would have failed for lack of height.** One flight in daylight can't tell whether the sensor, its mounting or the light is to blame.
+
+### Height from air pressure
+
+The Pixhawk logged two pressure sensors on this flight. We tested whether they can replace the height sensor higher up. The drone was 0.65 to 3.1 m high in the first pass and 0.2 to 2.2 m in the second. Errors are typical / 95%.
+
+| Height used for optical flow, first pass | Height error | Flow lost track | Flow error after 8 m |
+|---|---|---|---|
+| True height | none | 5 times | 0.15 / 0.29 m |
+| **Pressure, set by the height sensor below 0.6 m** | 0.15 / 0.38 m | 5 times | 0.22 / 0.43 m |
+| As the flight program works now | 0.75 / 2.01 m | 31 times | never got that far |
+
+In the second pass, pressure was off by 0.14 / 0.40 m and the present way by 0.30 / 0.96 m.
+
+The flight program uses the height sensor and only bridges gaps of 2 seconds with pressure. So it believes the sensor when it reads too low. **Using pressure this way is not in the flight program yet.** This is one flight on one day, worked out afterwards, with the true heading. Wind, warming up and flying close to the ground all move the pressure reading.
 
 ## Live map
 

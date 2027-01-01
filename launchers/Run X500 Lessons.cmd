@@ -6,7 +6,7 @@ set "X500_PYTHON=%USERPROFILE%\anaconda3\python.exe"
 if not exist "%X500_PYTHON%" set "X500_PYTHON=python"
 set "X500_GUIDED=E:\geolocalization\guided\20261117_160829_014680\trajectory.csv"
 set "X500_FRAME=E:\geolocalization\datasets\20261117_154145_159924\frames\005418.jpg"
-set "X500_PICTURE=%~dp0..\output\x500_learning\known_shift.jpg"
+set "X500_PICTURE=%~dp0..\output\documents\x500_learning\known_shift.jpg"
 
 if not exist "%X500_GUIDED%" (
   echo Cannot find "%X500_GUIDED%".

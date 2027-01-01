@@ -2,7 +2,7 @@
 
 Double-click **Open Pi Workbench.cmd** in the `launchers` folder. The browser shows the hardware test stages, available RAM and storage, measured ARM clock, and the model comparison. Expand **Measurements** in a finished stage to see the actual timing data. The launcher opens a dashboard on the Windows PC that is accessible from this PC only. If the Pi goes offline, the page keeps the most recent saved snapshot and labels it accordingly.
 
-The dashboard follows the `overnight` run in `output/pi_workbench_20261129` by default. The **Open results JSON** link gives you a copyable, machine-readable record. Numerical results and the compact model are saved locally under the same folder. The Pi retains its camera recordings under `~/geolocalization-dev/output/pi_workbench_20261129/overnight`.
+The dashboard follows the `overnight` run in `output/real_flights/pi_workbench_20261129` by default. The **Open results JSON** link gives you a copyable, machine-readable record. Numerical results and the compact model are saved locally under the same folder. The Pi retains its camera recordings under `~/geolocalization-dev/output/pi_workbench_20261129/overnight`.
 
 ## Compare a second run
 

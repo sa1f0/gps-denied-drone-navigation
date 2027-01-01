@@ -21,9 +21,9 @@ from localnav.retrieval import Encoder, digest
 from localnav.grid_validation import read_image, match_reference_image, transform
 from tools.field.review_x500_field import plausible_footprint
 
-OUT = ROOT / 'output/ranked_fallback_20261122'
+OUT = ROOT / 'output/training/ranked_fallback_20261122'
 DATA = Path('E:/geolocalization/datasets/20261117_154145_159924')
-PRIOR = ROOT / 'output/x500_20261117_review'
+PRIOR = ROOT / 'output/real_flights/x500_20261117_review'
 
 
 def evaluate(image, reference, features, matcher, seed):

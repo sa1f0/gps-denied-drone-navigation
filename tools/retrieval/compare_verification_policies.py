@@ -19,8 +19,8 @@ from localnav.feature_matching import indexed_ratio_matches
 from localnav.retrieval import Encoder,digest
 from tools.field.review_x500_field import plausible_footprint
 
-OUT=ROOT/'output/policy_comparison_20261122'
-PRIOR=ROOT/'output/x500_20261117_review'
+OUT=ROOT/'output/training/policy_comparison_20261122'
+PRIOR=ROOT/'output/real_flights/x500_20261117_review'
 DATA=Path('E:/geolocalization/datasets/20261117_154145_159924')
 NAMES={'paired':'Paired encoder','same':'Same encoder','rotation':'Same + rotations','temporal':'Rotations + smoothing'}
 

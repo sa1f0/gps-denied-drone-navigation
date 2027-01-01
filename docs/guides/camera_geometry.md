@@ -107,9 +107,11 @@ python tools/camera/calibrate_camera.py PHOTOS --columns 9 --rows 6 --square-m 0
 - Tilt the board. If every photo is straight on, the computer can't tell a longer lens from a board that is further away.
 - The result gives an error in pixels. Below about 0.5 is good.
 
-**The camera's mode changes f too.** Until 1 January 2027 our programs let the Pi pick a faster mode that reads only the middle two thirds of the sensor. The picture was then 47° wide, not the published 66°. A first lens calibration showed it. New recordings use the whole sensor. Older Pi recordings need `--hfov-deg 46.8`, and distances worked out from them with 66° and a measured height come out about 1.5 times too long.
+**The camera's mode changes f too.** Until 1 January 2027 our programs let the Pi pick a faster mode that reads only the middle two thirds of the sensor. The picture was then 48° wide, not the published 66°. A first lens calibration showed it. New recordings use the whole sensor. Older Pi recordings need `--hfov-deg 48.2`, and distances worked out from them with 66° and a measured height come out about 1.5 times too long.
 
-No calibration of the Pi camera has been saved yet. Until then we use the published 66°, and any error in it becomes an error in every distance.
+**Our calibration** of 1 January 2027: f = 960 pixels at 1280 pixels across, so 67.4° wide, with corners fitting to 0.19 pixels. Two halves of its 16 photos agree to 0.2%.
+
+**Focus changes f a little as well.** We made it at focus 2.99 (33 cm) and fly at 0.67 (1.5 m). On a still scene, seven times, that change of focus made the picture 1.4% smaller, give or take 0.1%. The program corrects for it, so the calibration can be used at any focus. Left alone it would be 11 cm in 8 m.
 
 ## Try it
 

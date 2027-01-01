@@ -31,7 +31,7 @@ def main():
             r[key]=float(r[key]) if r[key] else None
         r['accepted']=r['accepted']=='True'
     lookup={(r['sequence'],r['reference_id']):r for r in measured}
-    ranked=list(csv.DictReader((ROOT/'output/ranked_fallback_20261122/candidate_metrics.csv').open(newline='')))
+    ranked=list(csv.DictReader((ROOT/'output/training/ranked_fallback_20261122/candidate_metrics.csv').open(newline='')))
     sequences=sorted({int(r['sequence']) for r in ranked})
     orders={seq:sorted([r for r in ranked if int(r['sequence'])==seq],key=lambda r:int(r['ai_rank'])) for seq in sequences}
     paths={}

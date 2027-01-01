@@ -1,6 +1,6 @@
 # What changes at 30, 60 and 100 m?
 
-30 December 2026. **Drawn by a computer, not a flight.** The long-term aim is to fly high and navigate alone, and all our own flights so far were at 1 to 2 m. This test checks whether the same optical flow and [SLAM](slam.md) still work up there, and what limits them.
+30 December 2026. **Drawn by a computer, not a flight.** The long-term aim is to fly high and navigate alone, and all our own flights so far were below about 3 m. This test checks whether the same optical flow and [SLAM](slam.md) still work up there, and what limits them.
 
 ## The test
 

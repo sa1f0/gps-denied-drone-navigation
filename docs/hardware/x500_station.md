@@ -85,7 +85,7 @@ This installs the ArduCopter version our simulated flights used (4.7.3), and the
 
 Every lens bends the picture a little. This measures how much, using a chessboard on your laptop's screen. No printer needed.
 
-1. Lock the focus where it will be in flight.
+1. Lock the focus where the board on the screen is sharp. The program corrects for the focus you fly with.
 2. On **Camera**, press **Calibrate the lens…** and turn the screen's brightness up.
 3. Hold the camera 0.4 to 1 m from the screen and follow the green text. Hold still at each place. It takes a photo by itself.
 4. After 16 photos press **Finish**. It passes only if all three checks pass.
@@ -93,9 +93,9 @@ Every lens bends the picture a little. This measures how much, using a chessboar
 
 **If the Pi or the link stops halfway,** connect again, start the camera with the same focus and press **Calibrate the lens…**. It carries on with the photos it had, for up to 12 hours. **Start again** throws them away.
 
-Do it again if you change the focus, the picture size or the lens. If the board looks blurred at this distance, use a bigger screen from farther away, so that the focus can stay where it is.
+Do it again if you change the picture size or the lens.
 
-The whole way to the saved file has been tested only with drawn pictures of a known lens.
+Done once with the real camera: corners fit to 0.19 pixels ([what we found](../guides/camera_geometry.md)).
 
 ## 4. Draw a map
 
@@ -272,8 +272,9 @@ Every mission is recorded on the Pi if the camera is on. On **Logs**, choose a r
 
 ## Before the first vision hold
 
-- **Height sensor:** in our real flight it answered 99% of the time below 0.6 m, but only 27% between 1.0 and 1.2 m and less above that. The vision hold flies at 1.5 m or higher, so this must be fixed or the sensor replaced first. [The measurements](../results/pi_and_real_flight.md).
-- Calibration file made at flight focus and image size, saved on the Pi as `calibration/camera.json`. [Calibrate the lens](#calibrate-the-lens) makes one, and so do the [3D-printed tiles](tag_tiles.md).
+- **Height sensor:** in our real flight it was right below 0.6 m. At 1.4 to 1.6 m it answered only 36% of the time, and read about 0.6 m too low. The vision hold flies at 1.5 m or higher, so this must be fixed or the sensor replaced first. [The measurements](../results/pi_and_real_flight.md).
+- **Which way the camera faces.** In our November recording it was mounted backwards. Set **Camera turned clockwise** in **Setup** to 180 if the top of the picture shows what is behind the drone.
+- Calibration file made at the image size you fly with, saved on the Pi as `calibration/camera.json`. [Calibrate the lens](#calibrate-the-lens) makes one, and so do the [3D-printed tiles](tag_tiles.md).
 - Camera and height sensor positions measured and entered in **Setup**.
 - Vision parameters set on the Pixhawk, with **Flying on vision** in [Update and set up the Pixhawk](#update-and-set-up-the-pixhawk). They have not been applied. The app checks them and refuses to start a vision hold if they are wrong.
 - With `VISO_TYPE` set to 1, the Pixhawk **won't arm in any mode unless the Pi is running and connected in this app**. Set it back to 0 to fly without the Pi.

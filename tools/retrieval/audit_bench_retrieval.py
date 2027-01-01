@@ -56,13 +56,13 @@ def main():
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[2]
     cv2.setNumThreads(1)
-    field_labels = json.loads((root/'output/x500_20261117_review/marker_audit.json').read_text())['marker_ids']
+    field_labels = json.loads((root/'output/real_flights/x500_20261117_review/marker_audit.json').read_text())['marker_ids']
     field_queries = [(int(seq), field_labels[str(seq)], args.field_images/Path(original).name)
                      for seq, original in json.loads(args.field_paths.read_text(encoding='utf-8-sig'))]
     if len(field_queries) != len(field_labels) or {str(q[0]) for q in field_queries} != set(field_labels):
         raise ValueError('Expected the complete 29-frame frozen marker audit.')
     field_gallery = [(image.stem, image) for image in sorted((root/'data/grid_labels_20261120').glob('*.jfif'))]
-    with (root/'output/policy_comparison_20261122/all_geometry_candidates.csv').open(newline='') as stream:
+    with (root/'output/training/policy_comparison_20261122/all_geometry_candidates.csv').open(newline='') as stream:
         gate = {(int(row['sequence']), row['reference_id']) for row in csv.DictReader(stream)
                 if row['accepted']=='True' and int(row['inliers'])>=16 and float(row['ratio'])>=.45
                 and float(row['query_coverage'])>=.08}

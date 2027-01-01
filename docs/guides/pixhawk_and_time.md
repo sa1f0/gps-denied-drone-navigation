@@ -80,7 +80,7 @@ Height decides the size of everything, so it is worth understanding each source:
 
 | Source | Good at | Bad at |
 |---|---|---|
-| Distance sensor | True distance to the ground, to a few cm | Range. Ours rarely answered above 1 m in a real flight. Sunlight and dark or shiny ground can make it worse |
+| Distance sensor | True distance to the ground, to a few cm | Range. Ours read too low above 0.8 m in a real flight, and mostly stopped answering above 1.2 m. Sunlight and dark or shiny ground can make it worse |
 | Air pressure | Works at any height | Drifts with weather, wind and the propellers' own air. Fine for a second or two |
 | GPS height | Works everywhere outside | Wrong by metres. We don't use it |
 

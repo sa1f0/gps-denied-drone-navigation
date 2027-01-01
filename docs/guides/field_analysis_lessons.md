@@ -25,7 +25,7 @@ Open PowerShell in the project folder. Paste these lines into that window once. 
 Set-Location 'C:\path\to\gps-denied-drone-navigation'
 $dataset = 'E:\geolocalization\datasets\20261117_154145_159924'
 $guided = 'E:\geolocalization\guided\20261117_160829_014680\trajectory.csv'
-$lessons = '.\output\x500_learning'
+$lessons = '.\output\documents\x500_learning'
 python --version
 Test-Path $dataset
 Test-Path $guided
@@ -156,7 +156,7 @@ Invoke-Item (Join-Path $lessons 'flight_pair.jpg')
 
 The known-shift test recovered **(+12.00, −8.00) px**. The actual frames 5418 → 5420 gave **(+1.83, −10.73) px** at the image center with **334** RANSAC inliers. That shift measures scene motion in the image. The actual camera displacement would need scene geometry, camera orientation and a scale. The gap pair 2374 → 2376 had **248** inliers, but only **63.9%** of candidate tracks agreed with one transform. It missed the **65%** gate. Counts and decimals can vary with OpenCV builds.
 
-In the saved images the dots mark a subset of the fitted correspondences. The arrows show where each starting point moved in frame B's image coordinates. Example flight pair (`output/x500_learning/flight_pair.jpg`, not in the repository)
+In the saved images the dots mark a subset of the fitted correspondences. The arrows show where each starting point moved in frame B's image coordinates. Example flight pair (`output/documents/x500_learning/flight_pair.jpg`, not in the repository)
 
 Work through the code in sections. Type a section, print the intermediate result and look at its type or shape before moving on. [Runnable Lesson 2 source](../../tools/field/learn_x500_flow.py)
 
@@ -292,7 +292,7 @@ Here is the next lesson's code map so you can trace where the numbers came from.
 1. **Build a gallery.** In `run_retrieval()`, `sorted(references.glob("*.jfif"))` finds the nine reference photos. `path.stem` turns `08.jfif` into the string `"08"`. Kept as a string, it preserves the leading zero. `sat.onnx` is the reference encoder's legacy filename. These input photographs are your iPhone reference views. The export metadata and file hashes verify which pair of models we used. [Retrieval analysis source](../../tools/field/review_x500_field.py) · Export record (`weights/onnx/export.json`, not in the repository)
 2. **Make the images fit the model.** `preprocess()` reverses OpenCV's BGR order to RGB, resizes with PIL to 256 × 256, converts values to fractional numbers in `[0, 1]`, and applies the same per-channel mean and standard deviation as training. The transpose changes height, width, channels into channels, height, width. `[None]` adds a batch dimension for one image. The final input shape is `(1, 3, 256, 256)`. The model returns a `(1, 512)` array. It is a description of the image in 512 numbers called an embedding. [Encoder and preprocessing source](../../localnav/retrieval.py)
 3. **Rank places.** The encoder divides each embedding by its length. `scores = np.asarray(embeddings) @ drone(image)[0]` compares one query to all nine references. For vectors normalized to length 1, this dot product equals cosine similarity. `np.argsort(scores)[::-1]` orders the sample indices from highest score to lowest. A score is a similarity, without a built-in interpretation as probability or position error. An exhaustive nine-way comparison avoids depending on the old simulator's search index.
-4. **Check labels independently.** I scanned contact sheets of the camera footage, then compared distinctive tape color, shape and paving to the reference photos before using model scores. That produced 29 manually identified images across seven IDs. The full geometry run sampled approximately one frame per second in the flight windows and included all manually identified images, for 165 query frames. `rank` is filled in only when we have a marker identity to compare. The right ID appeared first in 3 of the 29 audited frames and in the top three in 18. Those frames were deliberately selected for visible marks and some are close together in time. The numbers describe this audit, with no claim about the other sections of the grid. Recorded marker audit (`output/x500_20261117_review/marker_audit.json`, not in the repository)
+4. **Check labels independently.** I scanned contact sheets of the camera footage, then compared distinctive tape color, shape and paving to the reference photos before using model scores. That produced 29 manually identified images across seven IDs. The full geometry run sampled approximately one frame per second in the flight windows and included all manually identified images, for 165 query frames. `rank` is filled in only when we have a marker identity to compare. The right ID appeared first in 3 of the 29 audited frames and in the top three in 18. Those frames were deliberately selected for visible marks and some are close together in time. The numbers describe this audit, with no claim about the other sections of the grid. Recorded marker audit (`output/real_flights/x500_20261117_review/marker_audit.json`, not in the repository)
 5. **Check geometry.** For each of the top five candidates, SIFT finds distinctive points and creates a numeric descriptor of each surrounding patch. We look at the two closest descriptor matches. When the best distance is less than `0.8 ×` the runner-up distance, the best is sufficiently distinct for a geometric check. A RANSAC homography uses a **3 px** inlier threshold in the resized reference. We require at least **16** inliers, **45%** agreement and **8%** query image coverage. The final check projects the four query corners into the reference. Their perspective divisors must have the same sign and the polygon must be finite, convex and face the expected way. Its area must be between **3% and five times** the reference area, with more than **4%** overlap with the reference itself. These are basic checks for a plausible image warp. They rejected all four preliminary candidates, including a repeated grate fit that had 145 inliers but collapsed the image. [Registration source](../../localnav/grid_validation.py) · [Footprint check](../../tools/field/review_x500_field.py) · [OpenCV geometric registration tutorial](https://docs.opencv.org/4.x/d1/de0/tutorial_py_feature_homography.html)
 
 To verify your tape change, compare the old and new designs under similar height, lighting and approach angles. Score each pass independently with labels read from the images before looking at the model. Count wrong first picks, correct IDs somewhere in the top three, and frames where geometry abstained. If we later fit a model or tune a threshold on these clips, reserve a separate pass for evaluation. That is what lets you tell whether the change helped beyond the examples you already saw.
@@ -303,14 +303,14 @@ On this laptop the previous run used a local package folder to resolve a NumPy a
 
 ```powershell
 $env:PYTHONPATH = (Resolve-Path '.\output\x500_review_plot_deps').Path
-$audit = '.\output\x500_20261117_review\marker_audit.json'
+$audit = '.\output\real_flights\x500_20261117_review\marker_audit.json'
 $practice = '.\output\x500_practice_' + (Get-Date -Format 'yyyyMMdd_HHmmss')
 python .\tools\review_x500_field.py --dataset $dataset --guided-csv $guided --references '.\data/grid_labels_20261120' --audit $audit --output $practice
 python .\tools\render_x500_flow_replay.py --dataset $dataset --samples (Join-Path $practice 'flow_samples.csv') --output (Join-Path $practice 'flow_replay.mp4')
 Invoke-Item $practice
 ```
 
-Let the first command finish before running the replay command. It prints `Optical flow complete, 1360 samples` and `Model complete, 165 query frames` on this recording. It produces the CSVs, `summary.json`, and the plots and example images. The second command uses `flow_samples.csv` to create the MP4. The original review page is an interpretation written from those results. Its prose lives in `index.html` alongside the original plots. Original field review (`output/x500_20261117_review/index.html`, not in the repository)
+Let the first command finish before running the replay command. It prints `Optical flow complete, 1360 samples` and `Model complete, 165 query frames` on this recording. It produces the CSVs, `summary.json`, and the plots and example images. The second command uses `flow_samples.csv` to create the MP4. The original review page is an interpretation written from those results. Its prose lives in `index.html` alongside the original plots. Original field review (`output/real_flights/x500_20261117_review/index.html`, not in the repository)
 
 | File | What to open it for |
 | --- | --- |

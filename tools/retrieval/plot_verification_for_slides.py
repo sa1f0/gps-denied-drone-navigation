@@ -6,7 +6,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 
 ROOT=Path(__file__).resolve().parents[2]
-OUT=ROOT/'output/policy_comparison_20261122'
+OUT=ROOT/'output/training/policy_comparison_20261122'
 rows=list(csv.DictReader((OUT/'conservative_policy_by_k.csv').open(newline='')))
 k=[int(r['top_k']) for r in rows]
 matches=[int(r['marker_agreement']) for r in rows]
