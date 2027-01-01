@@ -48,4 +48,4 @@ Reports are in `Documents\X500 Station\Pixhawk tests`. Beside each one is a `.pa
 
 ## What it can't tell you
 
-Motor order and direction, propellers, the flight battery, vibration, and how it flies. Use the [preflight card](preflight_card.md) for those.
+Motor order and direction: use [Turn the motors](x500_station.md#turn-the-motors) on the **Debug** page. Propellers, the flight battery, vibration and how it flies: use the [preflight card](preflight_card.md).

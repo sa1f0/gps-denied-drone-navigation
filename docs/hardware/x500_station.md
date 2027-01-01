@@ -77,7 +77,7 @@ This installs the ArduCopter version our simulated flights used (4.7.3), and the
 4. Aim for 200 or more **trackable points**.
 5. Test it: enter the camera's height, press **Start tracking** and slide the camera sideways, keeping it level. The orange line follows the movement.
 
-**Record without flying:** propellers off, Pi and Pixhawk connected. Tick **Record**, then press **Start tracking**. The drone doesn't have to be armed. [How to carry it and turn it into a map](../guides/mapping.md#without-flying).
+**Record without flying:** use [Record by hand](#record-by-hand) on the **Debug** page.
 
 ### Calibrate the lens
 
@@ -190,7 +190,35 @@ One button looks at everything at once. In simulation it took 4 seconds and read
 
 **Firmware shows red on 4.7.2.** That version has a [throttle fault](preflight_card.md). [Update to 4.7.3](#update-and-set-up-the-pixhawk), which [passed all 35 simulated flights](../optical_flow_hold.md#again-on-arducopter-473). The app flies on vision only with 4.7.3. GPS missions are allowed on every version, but don't fly on one that shows red.
 
-It can't check motors, propellers, screws or the battery's health. Use the [preflight card](preflight_card.md) for those.
+It can't check motors, propellers, screws or the battery's health. The [Debug page](#find-out-what-stops-a-takeoff) turns the motors. Use the [preflight card](preflight_card.md) for the rest.
+
+### Find out what stops a takeoff
+
+![The Debug page](../images/station_debug.png)
+
+**Debug** shows live what still stops the drone from arming in Guided. Every red line says what to do. These are the same limits a mission uses, so a mission can't start while one is red. Reading them changes nothing.
+
+| Line | Green when |
+|---|---|
+| Guided mode | The Pixhawk is in Guided |
+| GPS lock, GPS quality | 3D fix, and the spread of the satellites (HDOP) is within the Pixhawk's own limit. The page also shows how long the lock took and how often it was lost |
+| Position estimate, home position | The Pixhawk knows where it is. If not, it says which part is missing |
+| Pixhawk's own checks | Passed. If not, its reasons stand there in its own words |
+| On the ground, stands still | It reads less than 0.5 m and 0.35 m/s |
+| Transmitter, throttle, other sticks | Connected, throttle all the way down, the rest centred |
+| Battery | Yellow under 15.2 V, or if the Pixhawk can't measure it |
+| Losing the transmitter is noticed | You switched it off for a few seconds and the Pixhawk saw it |
+
+### Turn the motors
+
+**Propellers off, flight battery plugged in, drone on the ground.** Tick the box first.
+
+- **One motor:** press its place on the drone. It turns for 0.8 s at 8% power, without GPS and in any mode. The page says which way it should turn. Check that the right motor turned, and the right way round.
+- **Arm in Guided for 4 seconds:** works once nothing on the left is red. It looks for 5 seconds whether the drone stands still, then you press **Arm now**. It arms the same way as a mission, all four motors turn slowly, and it disarms.
+
+**Stop** or moving any stick or switch ends the armed test and disarms. So does closing the app or losing the Wi-Fi. If the Pi itself stops, the Pixhawk disarms by itself after `DISARM_DELAY`, normally 10 seconds. If the page ever says that the drone may still be armed, disarm it with the transmitter.
+
+Tested [in simulation](../optical_flow_hold.md#the-x500-station-pi-program-flown-in-gazebo) with the real firmware, not yet on the real drone.
 
 ## 7. Fly a mission
 
@@ -282,7 +310,19 @@ GPS itself drifts by a metre or more, so a large difference isn't always the cam
 
 ![The Logs page](../images/station_logs.png)
 
-Every mission is recorded on the Pi if the camera is on. On **Logs**, choose a recording and press **Copy to this PC**. Replay it with `tools/flow/flow_bench.py`.
+Every mission is recorded on the Pi if the camera is on. On **Logs**, choose a recording and press **Copy to this PC**. Replay it with `tools/flow/flow_bench.py`. Copying also makes `video.mp4` from the pictures.
+
+### Record by hand
+
+To collect data without a flight permit: **propellers off**, then carry the drone.
+
+1. On **Camera**, start the camera and fix the focus for the height you will hold it at.
+2. Connect the Pixhawk too. Without it you only get pictures, with no tilt, heading, height or GPS.
+3. On **Debug**, press **Start recording**. Nothing is armed.
+4. Hold the drone level, camera down, and walk slowly. [How to carry it and turn it into a map](../guides/mapping.md#without-flying).
+5. Press **Stop and save**, then **Copy it to this PC**. It goes to `Documents\X500 Station\Recordings`.
+
+The page shows how long it has recorded and how many minutes still fit on the Pi. It stops and saves by itself before the card is full. If you recorded outdoors with the Pixhawk, **Report** compares the camera's path with GPS.
 
 ## Before the first vision hold
 
@@ -323,6 +363,7 @@ To run from source instead, make the Pi files once, then start the app:
 | Flight modes and their settings | `localnav/flight_modes.py`, `tools/station/station_ui/modes.py` |
 | Missions | `localnav/flow_mission.py`, `localnav/crosshair_search.py` |
 | Check page and bench test | `localnav/quick_check.py`, `tools/station/station_ui/check_page.py`, `bench_report.py` |
+| Debug page | `localnav/takeoff_debug.py`, `localnav/guided_bench.py`, `tools/station/station_ui/debug_page.py`, `video.py` |
 | Updating and setting up the Pixhawk | `localnav/pixhawk_setup.py`, `tools/station/station_ui/pixhawk_setup_card.py` |
 | SLAM in flight | `localnav/slam_runtime.py` |
 | Map | `localnav/station_map.py`, `localnav/slam_tracker.py`, `localnav/slam_map.py` |

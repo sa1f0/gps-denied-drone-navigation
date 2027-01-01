@@ -257,6 +257,20 @@ A [script on the Pixhawk](hardware/stick_takeover.md) now does the same when the
 
 The app now flies on vision only with 4.7.3. All of this is simulation. The new version has not flown on our drone yet.
 
+**The Debug page**, on simulated 4.7.3, 2 January 2027 (case `debug`, one run):
+
+| Case | Result |
+|---|---|
+| Each motor alone, before GPS was ready | The right one of the four turned each time, then disarmed |
+| Arm in Guided for 4 seconds, twice | Armed, all four motors idled, disarmed |
+| Stop right after arming, Stop while the motors turn, a stick moved | Disarmed each time |
+| Cancelled, or a wrong confirmation | Never armed |
+| Transmitter lost and back | Both noticed |
+| Record by hand, disarmed | Pictures, flow and Pixhawk data saved |
+| A normal GPS hover straight afterwards | Took off and landed |
+
+The first version armed and then ran the Pixhawk's motor test. That leaves ArduCopter 4.7 counting itself as armed after the motors stop, so every later arming does nothing until a restart. Arming and single motors are therefore separate tests now. The older Ground Station's motor check (`localnav/guided_bench.py`, `pulse`) still works the old way: **restart the Pixhawk after using it**.
+
 ### Real Pi 5 and Camera Module 3 (still scene, nothing sent to a Pixhawk)
 
 | | 20 images/s | 30 images/s |

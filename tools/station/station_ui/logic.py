@@ -135,6 +135,56 @@ def plan_words(plan):
     return f"{name}: " + ", ".join(parts)
 
 
+# Debug page ----------------------------------------------------------------------------
+
+# In the order ArduPilot's motor test uses: clockwise from the front right, for the X500's X frame.
+MOTORS = {1: ("Front right", "counter-clockwise"), 2: ("Back right", "clockwise"), 3: ("Back left", "counter-clockwise"), 4: ("Front left", "clockwise")}
+
+
+def motor_words(event):
+    """(words, level) for what the motor test is doing or did."""
+    stage = event["stage"]
+    if stage == "checking":
+        return "Checking that the drone stands still and may arm. This takes 5 seconds or more.", "none"
+    if stage == "ready":
+        return "Ready to arm in Guided. Press Arm now.", "warn"
+    if stage == "turning":
+        return "Now. Keep away from the motors.", "warn"
+    if event.get("still_armed"):
+        return "THE DRONE MAY STILL BE ARMED. Disarm it with the transmitter now. " + (event.get("error") or ""), "bad"
+    if event.get("error"):
+        return event["error"], "bad"
+    if event["arm"]:
+        count = event.get("motors_idled", 0)
+        if count < 4:
+            return f"It armed in Guided and disarmed again, but only {count} of 4 motors got power. MOT_SPIN_ARM sets how fast they idle.", "warn"
+        return "It armed in Guided, all four motors got power, and it is disarmed again. All four should have turned slowly.", "good"
+    name, way = MOTORS[event["motor"]]
+    return (f"{name} got power for 0.8 s and the Pixhawk is disarmed again. "
+            f"Seen from above, it should have turned {way}. If another motor turned, or the wrong way round, fix it before flying."), "good"
+
+
+def gps_words(gps):
+    """(title, details, level) for the GPS card."""
+    parts = [f"{gps['satellites']} satellites" if gps["satellites"] is not None else None, f"spread {gps['spread']:.1f} (needs {gps['limit']:.1f} or less)" if gps["spread"] is not None else None,
+             f"right to about {gps['accuracy_m']:.1f} m" if gps["accuracy_m"] else None]
+    words = ", ".join(p for p in parts if p) or "Nothing received from the GPS."
+    if gps["locked_after_s"] is not None:
+        words += f". First lock {gps['locked_after_s']} s after this page opened"
+    if gps["losses"]:
+        words += f". Lost {gps['losses']} time{'s' * (gps['losses'] != 1)} since"
+    return ("Locked" if gps["locked"] else "No lock yet") + f": {gps['fix']}", words + ".", "good" if gps["locked"] else "bad"
+
+
+def room_words(free_mb, used_mb, seconds):
+    """How long the Pi's card lasts, from what this recording has used so far."""
+    if free_mb is None:
+        return ""
+    if used_mb is None or seconds < 5 or used_mb < 5:
+        return f"{free_mb / 1000:.0f} GB free on the Pi."
+    return f"{free_mb / 1000:.0f} GB free on the Pi, enough for about {max(0, (free_mb - 1500) / (used_mb / seconds) / 60):.0f} more minutes."
+
+
 # Updating the Pixhawk ------------------------------------------------------------------
 
 SETUP_GROUPS = {"safety": "Safety settings", "script": "Stick takeover on the Pixhawk", "vision": "Flying on vision"}

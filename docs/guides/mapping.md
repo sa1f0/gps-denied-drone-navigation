@@ -119,9 +119,9 @@ The drone can be carried instead. Take the **propellers off**. The Pixhawk still
 
 1. In [X500 Station](../hardware/x500_station.md), connect the Pi and then the Pixhawk. Check that **height** and **heading** change when you move the drone.
 2. On the **Camera** page, start the camera and hold it at the height you will walk with. Press **Focus once and lock**. Turn automatic exposure off and use about 2 ms.
-3. Tick **Record**, then press **Start tracking**.
+3. On the **Debug** page, press **Start recording**.
 4. Carry the drone level, camera straight down, at 1.2 to 1.8 m, with feet and shadows out of the picture. Walk slowly, about 0.5 m/s. Overlap the passes by half, cross your own path and finish where you began.
-5. Press **Stop tracking**, then copy the recording from the **Logs** page.
+5. Press **Stop and save**, then **Copy it to this PC**.
 6. Build the map, adding `--include-disarmed`:
 
 ```bash

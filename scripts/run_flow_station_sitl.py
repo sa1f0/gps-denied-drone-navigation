@@ -74,6 +74,8 @@ CASES = {
     "search_pilot": dict(plan=SEARCH | dict(map_all=True), ground=dict(seed=26, side=5.), phase="searching on vision", at=10., stick=(1, 1650)),
     # The one-button check on the ground, with the Pixhawk's script running, then sticks moved for the hands-on part.
     "check": dict(plan=dict(pattern="hover", height_m=1.5, distance_m=2., hold_s=5.), lua=True, check=True),
+    # The Debug page: what stops arming, every motor alone, then arming in Guided and every way to stop that.
+    "debug": dict(plan=dict(pattern="hover", height_m=1.5, distance_m=2., hold_s=5.), debug=True),
     # No mission: the pilot chooses each mode, then moves a stick. First the Pi must react, then only the Pixhawk's script.
     "every_mode": dict(plan=dict(pattern="hover", height_m=4., distance_m=2., hold_s=60.)),
     "lua_every_mode": dict(plan=dict(pattern="hover", height_m=4., distance_m=2., hold_s=60.), lua=True),
@@ -171,6 +173,83 @@ async def try_check(station, seen, sticks, result, config):
                               and all(ok for n, ok in rows.items() if "stick" in n) and not rows["Lift it by half a metre"] and not station.armed())
 
 
+async def try_debug(station, seen, sticks, result, config):
+    """The Debug page on the real firmware. Nothing may stay armed, and each motor must be the one that was asked for."""
+    found = result["debug"] = dict(motors={}, armed={})
+    last = lambda kind: next((e for e in reversed(seen) if e["kind"] == kind), {})
+    line = lambda name: next((r for r in last("debug").get("rows", []) if r["name"] == name), {})
+    await station.handle(dict(do="debug", on=True))
+    await until(lambda: last("debug"), 20, "No debug lines")
+    found["mode_before"] = line("Guided mode").get("level")
+    raised = []
+
+    async def turn(motor, arm=False, act=None, after="turning", wait=0., **more):
+        count = len(seen)
+        new = lambda stage: next((e for e in seen[count:] if e["kind"] == "motor" and e["stage"] == stage), None)
+        await station.handle(dict(do="motor", motor=motor, arm=arm, props_off=True) | more)
+        if arm:
+            await until(lambda: new("ready") or new("done"), 100, "No confirmation request")
+            if new("ready"):
+                raised.append(station.armed())                  # It must not be armed before the confirmation.
+                await station.handle(dict(do="motor_go", token="wrong"))
+                raised.append(station.armed())
+                if after == "ready":
+                    await act()
+                else:
+                    await station.handle(dict(do="motor_go", token=new("ready")["token"]))
+        if act and after == "turning":
+            await until(lambda: station.armed() or new("done"), 10, "It never armed")
+            await asyncio.sleep(wait)
+            await act()
+        await until(lambda: new("done"), 90, "The motor test never ended")
+        await until(lambda: not station.armed(), 10, "STILL ARMED")
+        sticks[:] = [1500, 1500, 1000, 1500]
+        await asyncio.sleep(1.5)
+        return {k: v for k, v in new("done").items() if k not in ("kind", "t", "stage")}
+
+    for motor in (1, 2, 3, 4):
+        found["motors"][motor] = await turn(motor)
+    await station.handle(dict(do="motor", motor=1))
+    found["props"] = last("error").get("text")
+    await station.handle(dict(do="mode", name="GUIDED"))
+    await until(lambda: last("debug").get("ready"), 90, "Never ready")
+    found["gps"] = last("debug")["gps"]
+
+    async def stop():
+        await station.handle(dict(do="motor_stop"))
+        await station.handle(dict(do="motor_stop"))
+
+    async def stick():
+        sticks[0] = 1700
+    found["armed"]["normal"] = await turn(None, arm=True)
+    found["armed"]["stop"] = await turn(None, arm=True, act=stop)
+    found["armed"]["stop_turning"] = await turn(None, arm=True, act=stop, wait=3.)
+    found["armed"]["stick"] = await turn(None, arm=True, act=stick)
+    found["armed"]["cancel"] = await turn(None, arm=True, act=stop, after="ready")
+    found["motors"][1] = await turn(1)            # After all this, one motor and arming must still work.
+    found["armed"]["again"] = await turn(None, arm=True)
+    found["armed_too_early"] = any(raised)
+    await station.parameters.read(["SIM_RC_FAIL"])
+    await station.parameters.write("SIM_RC_FAIL", 1)           # Without packets, the simulator repeats the last sticks.
+    await until(lambda: line("Transmitter").get("level") == "bad", 15, "A lost transmitter was not noticed")
+    await station.parameters.write("SIM_RC_FAIL", 0)
+    await until(lambda: line("Losing the transmitter is noticed").get("level") == "good", 15, "Its return was not noticed")
+    await until(lambda: last("debug").get("ready"), 60, "Not ready again")
+    await station.handle(dict(do="debug", on=False))
+    await station.handle(dict(do="vision", on=True, config=config, record=True, assume_level_height_m=None))      # Record by hand: disarmed.
+    await asyncio.sleep(6)
+    await station.handle(dict(do="vision", on=False))
+    found["recorded"] = dict(pictures=last("recorded").get("summary", {}).get("frames"), files=sorted(p.name for p in (station.output / "datasets" / last("recorded").get("folder", "-")).glob("*.jsonl")))
+    top = lambda r: max((v, k) for k, v in r["observed_peak_outputs_us"].items() if k in [f"servo{i}_raw" for i in range(1, 5)])[1]
+    found["turned"] = {m: top(r) for m, r in found["motors"].items()}
+    print(f"debug: {json.dumps(found)}", flush=True)
+    result["debug_ok"] = bool(found["turned"] == {1: "servo1_raw", 2: "servo4_raw", 3: "servo2_raw", 4: "servo3_raw"} and found["mode_before"] == "bad" and "propellers" in found["props"]
+        and all(r["disarm_confirmed"] and not r.get("error") and not r["still_armed"] for r in (*found["motors"].values(), found["armed"]["normal"])) and found["armed"]["normal"]["normal_arm_confirmed"]
+        and all(r.get("error") and not r["still_armed"] for n, r in found["armed"].items() if n not in ("normal", "again")) and "transmitter" in found["armed"]["stick"]["error"]
+        and (found["recorded"]["pictures"] or 0) > 30 and {"frames.jsonl", "telemetry.jsonl"} <= set(found["recorded"]["files"])
+        and found["armed"]["normal"]["motors_idled"] == 4 and found["armed"]["again"]["normal_arm_confirmed"] and not found["armed_too_early"] and not station.armed())
+
+
 async def every_mode(station, sticks, result, clock):
     """Choose modes like the pilot's switch does, move a stick, and time how long Alt Hold takes."""
     mode = lambda: station.link.fresh("HEARTBEAT", 3)["custom_mode"]
@@ -259,6 +338,8 @@ async def fly(name, case, binary, folder, run=0):
             ask = await try_modes(station, seen, result) if name == "modes" else None
             if case.get("check"):
                 await try_check(station, seen, sticks, result, config)
+            if case.get("debug"):
+                await try_debug(station, seen, sticks, result, config)
             await station.handle(dict(do="mode", name="GUIDED"))
             if name == "slam_no_start":
                 def broken(**_):
@@ -421,6 +502,9 @@ def judge(name, case, result, folder):
         return
     if case.get("check"):
         result["passed"] = bool(result.get("check_ok") and done and done["landed"])
+        return
+    if case.get("debug"):
+        result["passed"] = bool(result.get("debug_ok") and done["landed"])
         return
     if name.endswith("every_mode"):
         rows = result.get("every_mode", [])

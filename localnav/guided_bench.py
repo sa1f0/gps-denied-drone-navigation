@@ -12,10 +12,36 @@ from .x500_preflight import observe, read_parameters
 
 PULSE_PERCENT = 8
 PULSE_SECONDS = 0.8
+ARMED_SECONDS = 4.                     # The firmware holds the motors still for the first two.
 
 
 def confirmed_ground(link):
     return (link.fresh("EXTENDED_SYS_STATE", 1.5) or {}).get("landed_state") == 1
+
+
+async def one_pulse(link, motor, result):
+    """Turn one motor briefly and watch until the Pixhawk reports disarmed again."""
+    start_status = len(link.status_text)
+    issued = time.monotonic()
+    await link.command(209, [motor, 0, PULSE_PERCENT, PULSE_SECONDS, 1, 0, 0], timeout=4)
+    result["motor_command_accepted"] = True
+    peaks = {}
+    deadline = time.monotonic() + 6
+    while time.monotonic() < deadline:
+        sample = link.fresh("SERVO_OUTPUT_RAW", 0.35) or {}
+        for name, value in sample.items():
+            if name.startswith("servo") and name.endswith("_raw") and value:
+                peaks[name] = max(peaks.get(name, 0), value)
+        stamp, heartbeat = link.latest.get("HEARTBEAT", (0, {}))
+        if stamp > issued + PULSE_SECONDS and not heartbeat.get("base_mode", 0) & ARMED:
+            result["disarm_confirmed"] = True
+            break
+        await asyncio.sleep(0.05)
+    result["observed_peak_outputs_us"] = peaks
+    if any("Motor Test: cancelled" in (message or "") for message in link.status_text[start_status:]):
+        raise MissionStopped("The flight controller cancelled the motor test.")
+    if not result["disarm_confirmed"]:
+        raise MissionStopped("Timed motor test ran without a confirmed disarm.")
 
 
 async def pulse(link, params, motor, result):
@@ -48,40 +74,70 @@ async def pulse(link, params, motor, result):
         require_guided(link, armed=True)
         if not confirmed_ground(link):
             raise MissionStopped("On-ground confirmation was lost before the pulse.")
-        start_status = len(link.status_text)
-        issued = time.monotonic()
-        await link.command(209, [motor, 0, PULSE_PERCENT, PULSE_SECONDS, 1, 0, 0], timeout=4)
-        result["motor_command_accepted"] = True
-        peaks = {}
-        deadline = time.monotonic() + 6
-        while time.monotonic() < deadline:
-            sample = link.fresh("SERVO_OUTPUT_RAW", 0.35) or {}
-            for name, value in sample.items():
-                if name.startswith("servo") and name.endswith("_raw") and value:
-                    peaks[name] = max(peaks.get(name, 0), value)
-            stamp, heartbeat = link.latest.get("HEARTBEAT", (0, {}))
-            if stamp > issued and not heartbeat.get("base_mode", 0) & ARMED:
-                result["disarm_confirmed"] = True
-                break
-            await asyncio.sleep(0.05)
-        result["observed_peak_outputs_us"] = peaks
-        if any("Motor Test: cancelled" in (message or "") for message in link.status_text[start_status:]):
-            raise MissionStopped("The flight controller cancelled the motor test.")
-        if not result["disarm_confirmed"]:
-            raise MissionStopped("Timed motor test ran without a confirmed disarm.")
+        await one_pulse(link, motor, result)
     finally:
-        if arm_attempted and not result["disarm_confirmed"] and confirmed_ground(link):
-            try:
-                disarm_request = time.monotonic()
-                await link.command(400, [0, 0, 0, 0, 0, 0, 0], timeout=3)
-                for _ in range(30):
-                    stamp, heartbeat = link.latest.get("HEARTBEAT", (0, {}))
-                    if stamp > disarm_request and not heartbeat.get("base_mode", 0) & ARMED:
-                        result["disarm_confirmed"] = True
-                        break
-                    await asyncio.sleep(0.1)
-            except (RuntimeError, asyncio.TimeoutError) as error:
-                result["disarm_request_error"] = str(error) or type(error).__name__
+        if arm_attempted:
+            await make_safe(link, result)
+
+
+async def make_safe(link, result):
+    """Disarm if the Pixhawk hasn't already done so by itself. In the air it refuses this command."""
+    for _ in range(3):
+        if result["disarm_confirmed"]:
+            return
+        try:
+            disarm_request = time.monotonic()
+            await link.command(400, [0, 0, 0, 0, 0, 0, 0], timeout=3)
+            for _ in range(20):
+                stamp, heartbeat = link.latest.get("HEARTBEAT", (0, {}))
+                if stamp > disarm_request and not heartbeat.get("base_mode", 0) & ARMED:
+                    result["disarm_confirmed"] = True
+                    break
+                await asyncio.sleep(0.1)
+        except (RuntimeError, asyncio.TimeoutError) as error:
+            result["disarm_request_error"] = str(error) or type(error).__name__
+
+
+async def spin_one(link, motor, result):
+    """Turn one motor of a disarmed drone. This needs no GPS: the Pixhawk's own motor test checks the radio and the ground."""
+    heartbeat = flight_heartbeat(link)
+    if heartbeat.get("base_mode", 0) & ARMED or not confirmed_ground(link):
+        raise MissionStopped("The Pixhawk must be disarmed and report that it is on the ground.")
+    try:
+        await one_pulse(link, motor, result)
+    finally:
+        await make_safe(link, result)
+
+
+async def arm_briefly(link, params, result):
+    """Arm normally in Guided on the ground, let the motors idle for a moment and disarm.
+
+    Don't follow a normal arming with a motor test, as pulse() does: ArduCopter 4.7 then stops the motors but still
+    counts itself as armed (AP_Arming::armed), so every later arming does nothing until it restarts.
+    If the Pi vanishes, DISARM_DELAY disarms the Pixhawk.
+    """
+    preflight(link, params)
+    outputs = lambda: {k: v for k, v in (link.fresh("SERVO_OUTPUT_RAW", 1.) or {}).items() if k.startswith("servo") and k.endswith("_raw") and v}
+    rest, peaks = outputs(), {}
+    try:
+        issued = time.monotonic()
+        await link.command(400, [1, 0, 0, 0, 0, 0, 0], timeout=4)
+        while not (link.latest["HEARTBEAT"][0] > issued and link.latest["HEARTBEAT"][1].get("base_mode", 0) & ARMED):
+            if time.monotonic() - issued > 7:
+                raise MissionStopped("The Pixhawk accepted the command but didn't arm. Restart it and try again.")
+            await asyncio.sleep(0.05)
+        result["normal_arm_confirmed"] = True
+        end = time.monotonic() + ARMED_SECONDS
+        while time.monotonic() < end:
+            require_guided(link, armed=True)
+            if not confirmed_ground(link):
+                raise MissionStopped("The Pixhawk no longer reports that it is on the ground.")
+            for name, value in outputs().items():
+                peaks[name] = max(peaks.get(name, 0), value)
+            await asyncio.sleep(0.05)
+    finally:
+        result["motors_idled"] = sum(value - rest.get(name, value) >= 20 for name, value in peaks.items())
+        await make_safe(link, result)
 
 
 async def run_bench(address, motor, confirm, status):

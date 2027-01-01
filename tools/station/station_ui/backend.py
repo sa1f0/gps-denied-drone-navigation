@@ -20,6 +20,8 @@ from localnav.flow_pipeline import PipelineConfig
 from localnav.station_map import StationMap
 from x500_gcs_transport import StationLink
 
+from .video import make_video
+
 
 class PiLink(StationLink):
     """The existing Ground Station link, starting the new Pi program."""
@@ -95,7 +97,15 @@ class Backend(QObject):
 
     def copy_session(self, kind, name, folder):
         note = lambda file: None
-        self._background(lambda: str(self.link.download(kind, name, Path(folder), note)), self.copied)
+
+        def copy():
+            path = self.link.download(kind, name, Path(folder), note)
+            try:
+                make_video(path)
+            except Exception as error:         # The pictures are there, so this is no reason to fail.
+                self.event.emit(dict(kind="log", text=f"No video was made: {error}"))
+            return str(path)
+        self._background(copy, self.copied)
 
 
 # Example settings for the demo, not read from any drone.
@@ -180,6 +190,7 @@ class DemoBackend(QObject):
         self.map, self.map_way, self.board = None, 0., None
         self.hands, self.lanes, self.place = None, [], None
         self.updating, self.updated = None, False
+        self.debug, self.motor = None, None
         self.timer.timeout.connect(self.tick)
 
     def open(self, *_):
@@ -194,7 +205,7 @@ class DemoBackend(QObject):
 
     def emit_state(self):
         self.event.emit(dict(kind="state", camera=self.camera, vision=self.vision, fc=self.fc, map=self.map is not None, calibrating=self.board is not None, recording=self.recording is not None,
-                             mission=self.plan is not None, phase=self.phase, camera_settings=self.settings if self.camera else None))
+                             mission=self.plan is not None, motor=self.motor is not None, phase=self.phase, camera_settings=self.settings if self.camera else None))
 
     def send(self, action, **f):
         if action == "camera":
@@ -218,6 +229,8 @@ class DemoBackend(QObject):
             self.event.emit(dict(kind="mode_saved", saved=f["changes"], before=before, failure=None, backup="demo.json"))
         elif action == "vision":
             self.slam = bool((f.get("config") or {}).get("slam"))
+            if self.recording and not f["on"]:
+                self.event.emit(dict(kind="recorded", folder="20270102_120000", summary=dict(frames=round(30 * (time.monotonic() - self.recording)))))
             self.vision, self.recording = f["on"], time.monotonic() if f["on"] and f.get("record") else None
         elif action == "map":
             self.stop_map()
@@ -246,6 +259,16 @@ class DemoBackend(QObject):
         elif action == "bench_settings":
             self.hands = None
             self.event.emit(dict(kind="bench_settings", values=dict(self.values)))
+        elif action == "debug":
+            self.debug = time.monotonic() if f["on"] else None
+        elif action == "motor":
+            self.motor = dict(motor=f["motor"], arm=f["arm"], at=time.monotonic(), stage="checking" if f["arm"] else "turning")
+            self.event.emit(dict(kind="motor", stage=self.motor["stage"]))
+        elif action == "motor_go" and self.motor:
+            self.motor.update(stage="turning", at=time.monotonic())
+            self.event.emit(dict(kind="motor", stage="turning"))
+        elif action == "motor_stop" and self.motor:
+            self.end_motor("Stopped.")
         elif action == "save_good":
             self.event.emit(dict(kind="good_saved", settings=1412))
         elif action == "hands_on":
@@ -270,6 +293,11 @@ class DemoBackend(QObject):
         if self.map:
             self.map.close()
         self.map, self.map_way = None, 0.
+
+    def end_motor(self, error=None):
+        motor, self.motor = self.motor, None
+        self.event.emit(dict(kind="motor", stage="done", motor=motor["motor"], arm=motor["arm"], still_armed=False, motors_idled=4, error=error))
+        self.emit_state()
 
     def enter(self, phase):
         self.phase, self.since = phase, time.monotonic()
@@ -358,6 +386,23 @@ class DemoBackend(QObject):
             x, y = .1 + .5 * (done % 4) / 3, .1 + .4 * (done // 4 % 3) / 2
             self.event.emit(dict(kind="calibration", words="That's enough. Press Finish." if done >= 16 else "Taken. Now bring the board into the bottom right of the picture.",
                 seen=True, photos=done, enough=16, cells=cells, tilted=6, ready=done >= 16, outline=[[x, y], [x + .3, y], [x + .3, y + .4], [x, y + .4]]))
+        if self.debug:
+            seconds = round(now - self.debug)
+            locked, row = seconds > 6, quick_check.row
+            tell = lambda name, ok, yes, no, fix: row("Before arming", name, "good" if ok else "bad", yes if ok else no, fix)
+            self.event.emit(dict(kind="debug", ready=locked and self.mode == "GUIDED", gps=dict(locked=locked, has_fix=locked, fix="3D" if locked else "No satellites fixed", satellites=min(16, 2 * seconds), spread=.8 if locked else 9.9, limit=1.4,
+                accuracy_m=1.2 if locked else None, locked_after_s=7 if locked else None, losses=0), rows=[
+                tell("Guided mode", self.mode == "GUIDED", "GUIDED", self.mode, "Flip the transmitter's switch to Guided, or use Set mode on the Fly page."),
+                tell("GPS lock", locked, "3D", "No satellites fixed", "Go outside, with open sky, and wait a few minutes."), tell("Position estimate", locked, "Ready", "Not ready", "Missing: position. It needs GPS lock."),
+                tell("Pixhawk's own checks", locked, "Passed", "Not passed", "GPS 1: Bad fix"), tell("Throttle down", True, "Yes", "", ""),
+                row("Before arming", "Battery", "warn", "Not measured", "The Pixhawk has no battery monitor set up. Measure it yourself before every flight."),
+                row("Before arming", "Losing the transmitter is noticed", "warn", "Not tried", "With the propellers off, switch the transmitter off for a few seconds.")]))
+        if self.motor and now - self.motor["at"] > 2:
+            if self.motor["stage"] == "checking":
+                self.motor["stage"] = "ready"
+                self.event.emit(dict(kind="motor", stage="ready", token="demo", seconds=60))
+            elif self.motor["stage"] == "turning":
+                self.end_motor()
         if self.updating:
             passed = now - self.updating["at"]
             steps = [("Reading every setting", 1, None)] + [("Erasing", 2, None), ("Writing", 6, "share"), ("Starting the new firmware", 2, None)] * bool(self.updating["firmware"]) + [("Restarting the Pixhawk", 2, None)]

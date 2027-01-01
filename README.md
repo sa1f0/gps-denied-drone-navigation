@@ -102,6 +102,7 @@ This is **SLAM**. No map, markers or GPS are needed beforehand. When the drone r
 | Search an unknown 8 × 8 m area for a crosshair, on vision with SLAM | Simulation, nine flights | Found all 7 and hovered within 11 cm. Nothing found in an empty area or among decoys. [More](docs/simulation/crosshair_search.md) |
 | Take over by moving any stick, in seven modes where a computer flies | Simulation, one flight for the Pi and one for the Pixhawk script | Alt Hold within 0.2 s every time. [More](docs/hardware/stick_takeover.md) |
 | Check the whole drone with one button | Simulation | 4 s, all 1,410 Pixhawk settings read. [More](docs/hardware/x500_station.md#6-check-the-drone) |
+| Show what stops a takeoff, turn one motor, arm in Guided for 4 seconds | Simulation | Every way of stopping it disarmed the drone. [More](docs/hardware/x500_station.md#find-out-what-stops-a-takeoff) |
 | Match drone frames to phone photos of the ground | Recorded real flight | 16 of 29 checked frames matched, none to the wrong place |
 | Pick the right satellite photo out of 951, new buildings | University-1652 test photos | **84.5%** right first time (first version: 8.9%) |
 | Same, out of four places in Hong Kong | 24 photos | 17 of 24 (first version: 15) |

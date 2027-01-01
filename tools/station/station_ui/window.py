@@ -17,6 +17,7 @@ from localnav import flight_modes
 
 from . import logic
 from .check_page import CheckPage
+from .debug_page import DebugPage
 from .pixhawk_setup_card import PixhawkSetup
 from .lens_window import LensWindow
 from .map_page import MapPage
@@ -81,7 +82,7 @@ class Window(QMainWindow):
         backend.closed.connect(self.on_close)
         backend.trust.connect(self.on_trust)
         backend.sessions.connect(self.show_sessions)
-        backend.copied.connect(lambda path: (self.log(f"Copied to {path}"), os.startfile(path) if hasattr(os, "startfile") else None))
+        backend.copied.connect(lambda path: (self.log(f"Copied to {path}"), self.debug.copied(), os.startfile(path) if hasattr(os, "startfile") else None))
         self.clock = QTimer(self, interval=200)
         self.clock.timeout.connect(self.refresh)
         self.clock.start()
@@ -129,7 +130,7 @@ class Window(QMainWindow):
         side = QVBoxLayout(rail)
         side.setContentsMargins(6, 12, 6, 12)
         self.pages, self.group = QStackedWidget(), QButtonGroup(self)
-        for index, (icon, text, page) in enumerate((("fly", "Fly", self.build_fly()), ("check", "Check", self.build_check()), ("map", "Map", self.build_map()), ("mode", "Modes", self.build_modes()),
+        for index, (icon, text, page) in enumerate((("fly", "Fly", self.build_fly()), ("check", "Check", self.build_check()), ("debug", "Debug", self.build_debug()), ("map", "Map", self.build_map()), ("mode", "Modes", self.build_modes()),
                                                     ("camera", "Camera", self.build_camera()), ("report", "Report", self.build_report()),
                                                     ("logs", "Logs", self.build_logs()), ("setup", "Setup", self.build_setup()))):
             tab = RailButton(icon, text)
@@ -153,8 +154,25 @@ class Window(QMainWindow):
 
     def build_check(self):
         self.check = CheckPage(self.backend.send, self.vision_config, None if self.backend.demo else
-                               Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)) / "X500 Station" / "Pixhawk tests")
+                               self.documents() / "Pixhawk tests")
         return self.check
+
+    def build_debug(self):
+        self.debug = DebugPage(self.backend.send, self.record_by_hand, self.copy_recording)
+        return self.debug
+
+    def documents(self):
+        return Path(QStandardPaths.writableLocation(QStandardPaths.StandardLocation.DocumentsLocation)) / "X500 Station"
+
+    def record_by_hand(self, on):
+        """Pictures and, if it is connected, everything the Pixhawk measures. Nothing is armed or sent to it."""
+        if on and not self.state.get("camera"):
+            self.backend.send("camera", on=True, settings=self.camera_settings())
+        self.backend.send("vision", on=on, config=self.vision_config(), record=True, assume_level_height_m=None if self.state.get("fc") else self.settings["desk_height_m"])
+
+    def copy_recording(self, name):
+        self.log("Copying the recording. Large ones take a while.")
+        self.backend.copy_session("datasets", name, str(self.documents() / "Recordings"))
 
     def build_map(self):
         self.map_height = number(self.settings["desk_height_m"], .3, 5, .05, " m")
@@ -668,6 +686,7 @@ class Window(QMainWindow):
         self.modes.forget()
         self.map.forget()
         self.check.forget()
+        self.debug.forget()
         self.pixhawk_setup.forget()
         self.lens_window.close()
         self.device_box.clear()
@@ -721,6 +740,10 @@ class Window(QMainWindow):
                 self.log(f"Check: {logic.check_summary(event)[0]}")
             elif kind == "good_saved":
                 self.notify(f"Saved {event['settings']} settings as good, on the Pi.")
+        elif kind in ("debug", "motor"):
+            self.debug.on_event(event)
+            if kind == "motor" and event["stage"] == "done":
+                self.log(f"Motor test: {logic.motor_words(event)[0]}")
         elif kind in ("setup_plan", "setup", "setup_done", "setup_changed"):
             if kind == "setup_changed":
                 for name, before, now in event["changed"]:
@@ -783,6 +806,7 @@ class Window(QMainWindow):
             self.token = None
         elif kind == "recorded":
             summary = event["summary"]
+            self.debug.on_event(event)
             self.log(f"Saved {event['folder']}: {summary.get('frames', 0)} images, {summary.get('records_dropped') or 0} dropped")
         elif kind == "error":
             self.log(f"Problem: {event['text']}")
@@ -790,6 +814,7 @@ class Window(QMainWindow):
             if event.get("action") in ("mode_settings", "save_mode_settings"):
                 self.modes.failed()
             self.check.failed(event.get("action"), event["text"])
+            self.debug.failed(event.get("action"), event["text"])
             self.pixhawk_setup.failed(event.get("action"), event["text"])
             if event.get("action") == "report":
                 self.report.failed(event["text"])
@@ -906,6 +931,7 @@ class Window(QMainWindow):
                                 self.pages.currentWidget() is self.modes)
         self.map.refresh(self.connected, self.state)
         self.check.refresh(self.connected, self.state)
+        self.debug.refresh(self.connected, self.state, self.pages.currentWidget() is self.debug, shown if live else {}, t, self.settings["lens_position"] is not None)
         self.pixhawk_setup.refresh(self.connected, self.state)
         for control in (self.report.show_button, self.report.reload_button):
             control.setEnabled(idle)

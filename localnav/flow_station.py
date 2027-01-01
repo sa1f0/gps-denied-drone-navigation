@@ -22,28 +22,31 @@ import time
 import cv2
 import numpy as np
 
-from . import flight_modes, pixhawk_setup
+from . import flight_modes, pixhawk_setup, takeoff_debug
 from .crosshair_search import SearchRuntime, draw_result
 from .flight_report import make_report
 from .flow_mission import ON_VISION, FlowMission, Plan
 from .flow_pipeline import FlowPipeline, PipelineConfig
 from .flow_runtime import SILENCE_S, STREAMS as FLOW_STREAMS, FlowRuntime, Output, Recorder
 from .geometry import body_to_ned
+from .guided_bench import arm_briefly, spin_one
 from .lens_calibration import Collector, finish, save
 from .live_camera import LiveCamera, picture_quality
 from .mavlink import Link
 from .pixhawk_setup import SetupError
-from .quick_check import HandsOn, ask_version, differences, run_check, save_good
+from .quick_check import HandsOn, ask_version, differences, prearm_messages, run_check, save_good
 from .slam_runtime import SlamPipeline, SlamRuntime, map_photo, save_map, slam_process, stop_process
 from .station_map import StationMap
-from .x500_guided import STREAMS as FLIGHT_STREAMS, MissionStopped, StickGuard
+from .x500_guided import STREAMS as FLIGHT_STREAMS, MissionStopped, StickGuard, stable_preflight
 from .x500_preflight import MODES, FIRMWARE, FIRMWARE_COMMIT, RC_RECEIVER_BIT, firmware_commit, firmware_version, observe, read_parameters, sensor_health, snapshot
 
 CONFIRM_S = 60.
-URGENT = {"land", "cancel", "go"}   # These never wait behind a slower request.
+URGENT = {"land", "cancel", "go", "motor_go", "motor_stop"}   # These never wait behind a slower request.
 SAVE_MAP_S = 15.
+LEAST_FREE = 1.5e9                   # A recording by hand stops here, before the Pi's card is full.
 BOARD_EVERY_S, BOARD_THREADS = .25, 2     # Looking without a pause on all four cores took the Pi from 2.6 to 7.1 W.
 SLAM_EVERY_S = .4                    # More often slows the flow on the Pi and corrects no better.
+channels = lambda link: [(link.fresh("RC_CHANNELS", 1.2) or {}).get(f"chan{i}_raw") or 0 for i in range(1, 9)]
 CONFIG_KEYS = ("hfov_deg", "camera_yaw_deg", "max_range_m", "use_pressure", "camera_frd", "range_frd")
 
 
@@ -124,6 +127,8 @@ class Station:
         self.hands_task, self.all_values, self.picture_at, self.quality = None, None, deque(maxlen=60), None
         self.usb, self.address, self.setup, self.setup_task = usb or pixhawk_setup.Usb(), None, None, None
         self.script_folder = pixhawk_setup.SCRIPT_FOLDER
+        self.debug_task = self.motor_task = self.motor_answer = self.motor_token = None
+        self.motor_stopping = False
         self.board_busy, self.jobs, self.calibration_file = False, set(), Path("calibration/camera.json")
         self.unfinished, self.board_at, self.cv_threads = self.output / "lens_calibration_unfinished.json", 0., cv2.getNumThreads()
 
@@ -147,13 +152,15 @@ class Station:
 
     def state(self):
         return dict(camera=self.camera is not None, vision=self.runtime is not None, fc=self.link is not None,
-                    recording=self.recorder is not None, map=self.map is not None, calibrating=self.collector is not None, mission=self.mission is not None, phase=self.phase,
+                    recording=self.recorder is not None, map=self.map is not None, calibrating=self.collector is not None, mission=self.mission is not None, motor=self.motor_task is not None, phase=self.phase,
                     folder=str(self.folder) if self.folder else None,
                     camera_settings=self.camera.settings if self.camera else None)
 
     def idle(self):
         if self.mission:
             raise RuntimeError("Wait for the mission to finish first.")
+        if self.motor_task:
+            raise RuntimeError("Wait for the motor test to finish first.")
 
     async def do_camera(self, on, settings=None):
         self.idle()
@@ -198,6 +205,7 @@ class Station:
             self.guard_task.cancel()
             self.guard_task = None
         await self.stop_hands_on()
+        await self.stop_debug()
         self.all_values = None
         if self.link:
             link, self.link = self.link, None
@@ -504,6 +512,123 @@ class Station:
             job.cancel()
             await asyncio.gather(job, return_exceptions=True)
 
+    # Debugging before takeoff -----------------------------------------------------------
+
+    async def do_debug(self, on):
+        """Show live what still stops the drone from arming. This only reads."""
+        await self.stop_debug()
+        if on:
+            self.idle()
+            if not self.link:
+                raise RuntimeError("Connect the Pixhawk first.")
+            watcher = takeoff_debug.Watcher(await takeoff_debug.read_settings(self.parameters))
+            self.debug_task = asyncio.create_task(self._debug(self.link, watcher))
+
+    async def _debug(self, link, watcher):
+        async def ask():
+            while True:
+                if not self.armed() and not self.motor_task and not self.mission:
+                    watcher.reasons = await prearm_messages(link)
+                await asyncio.sleep(4)
+        asking = asyncio.create_task(ask())
+        try:
+            while self.link is link and not self.mission:
+                try:
+                    self.emit("debug", **watcher.update(link))
+                except Exception as error:
+                    self.emit("log", text=f"Debug: {error!r}")
+                await asyncio.sleep(.5)
+        finally:
+            asking.cancel()
+            await asyncio.gather(asking, return_exceptions=True)
+
+    async def stop_debug(self):
+        job, self.debug_task = self.debug_task, None
+        if job:
+            job.cancel()
+            await asyncio.gather(job, return_exceptions=True)
+
+    async def do_motor(self, motor=None, arm=False, props_off=False):
+        """Turn one motor for a moment. Or, with `arm`, arm in Guided as a mission does, after a second confirmation, and disarm."""
+        self.require_disarmed()
+        if props_off is not True:
+            raise RuntimeError("Take the propellers off and confirm it first.")
+        if not arm and motor not in (1, 2, 3, 4):
+            raise ValueError("Choose one of the four motors.")
+        volts = (self.link.fresh("SYS_STATUS", 3) or {}).get("voltage_battery") or 0
+        if 0 < volts < 10_000:
+            raise RuntimeError(f"The flight battery reads {volts / 1000:.1f} V. The motors need it: plug it in, with the propellers off.")
+        await self.stop_hands_on()
+        self.motor_stopping = False
+        self.motor_task = job = asyncio.create_task(self._turn_motor(self.link, motor, bool(arm)))
+
+        def ended(_):
+            if self.motor_task is job:           # Stopped before it even began.
+                self.motor_task = None
+                self.emit("motor", stage="done", motor=motor, arm=bool(arm), still_armed=False, error="Stopped.")
+                self.emit("state", **self.state())
+        job.add_done_callback(ended)
+
+    async def _turn_motor(self, link, motor, arm):
+        result = dict(normal_arm_confirmed=False, motor_command_accepted=False, disarm_confirmed=False)
+        try:
+            await observe(link, ((36, 12),))
+            if arm:
+                params = await read_parameters(link, ("AHRS_EKF_TYPE", "EK3_ENABLE", "EK3_SRC1_POSXY", "GPS_HDOP_GOOD", "ARMING_SKIPCHK", "FS_THR_ENABLE", "DISARM_DELAY"))
+                if not (params["DISARM_DELAY"] or 0) > 0:
+                    raise MissionStopped("DISARM_DELAY must be above 0, so the Pixhawk disarms by itself if the Pi stops.")
+                if params["ARMING_SKIPCHK"] != 0 or not (params["FS_THR_ENABLE"] or 0) > 0:
+                    raise MissionStopped("Every check before arming and the action for a lost transmitter must be on. Setup can do both.")
+                self.emit("motor", stage="checking")
+                await stable_preflight(link, params)
+                await self._confirm_motor()
+                self.emit("motor", stage="turning")
+                sticks = asyncio.create_task(self._stop_on_sticks(link, channels(link), result))
+                try:
+                    await arm_briefly(link, params, result)
+                finally:
+                    sticks.cancel()
+            else:
+                self.emit("motor", stage="turning")
+                await spin_one(link, motor, result)
+        except asyncio.CancelledError:
+            result["error"] = "You moved the transmitter, so it stopped." if result.pop("moved", False) else "Stopped."
+        except Exception as error:
+            result["error"] = str(error) or type(error).__name__
+        finally:
+            self.motor_task = None
+            self.emit("motor", stage="done", motor=motor, arm=arm, still_armed=self.armed() and not result["disarm_confirmed"], **result)
+            self.emit("state", **self.state())
+
+    async def _stop_on_sticks(self, link, before, result):
+        """Any stick or switch ends the armed test. The usual stick takeover only works in the air."""
+        while True:
+            if any(a and b and abs(a - b) > 100 for a, b in zip(before, channels(link))):
+                result["moved"] = True
+                return await self.do_motor_stop()
+            await asyncio.sleep(.05)
+
+    async def _confirm_motor(self):
+        self.motor_token, self.motor_answer = secrets.token_hex(8), asyncio.get_running_loop().create_future()
+        self.emit("motor", stage="ready", token=self.motor_token, seconds=CONFIRM_S)
+        try:
+            await asyncio.wait_for(self.motor_answer, CONFIRM_S)
+        except asyncio.TimeoutError as error:
+            raise MissionStopped("Nobody confirmed, so nothing was armed.") from error
+        finally:
+            self.motor_token = self.motor_answer = None
+
+    async def do_motor_go(self, token):
+        if not self.motor_answer or self.motor_answer.done() or not secrets.compare_digest(str(token), self.motor_token or ""):
+            raise RuntimeError("This confirmation has expired. Start the motor test again.")
+        self.motor_answer.set_result(True)
+
+    async def do_motor_stop(self):
+        """Ends the test. The test itself then disarms the Pixhawk."""
+        if self.motor_task and not self.motor_stopping:      # A second stop must not interrupt the disarming.
+            self.motor_stopping = True
+            self.motor_task.cancel()
+
     async def do_mode_settings(self):
         """Read everything the Modes page shows. This changes nothing."""
         self.idle()
@@ -576,6 +701,7 @@ class Station:
         await self.stop_vision()
         await self.stop_map()       # In a mission, all of the Pi's time belongs to the vision that holds the drone.
         await self.stop_hands_on()
+        await self.stop_debug()
         self.collector = None
         folder = self.new_folder()
         if self.camera:
@@ -605,6 +731,8 @@ class Station:
             if not self.mission.airborne:
                 return await self.do_cancel()
             return self.mission.land_now()
+        if self.motor_task:
+            return await self.do_motor_stop()
         await self.do_mode("LAND")
 
     # Map, lens and report --------------------------------------------------------------
@@ -952,6 +1080,10 @@ class Station:
                 self.emit("telemetry", **self.telemetry())
             except Exception as error:
                 self.emit("log", text=f"Telemetry: {error!r}")
+            if self.recorder and not self.mission and shutil.disk_usage(self.output).free < LEAST_FREE:
+                await self.stop_vision()
+                self.emit("error", text="The Pi's card is almost full, so the recording was stopped and saved.")
+                self.emit("state", **self.state())
             await asyncio.sleep(interval)
 
     async def close(self):
@@ -960,6 +1092,11 @@ class Station:
         if self.setup_task:                      # Never leave a half written Pixhawk behind.
             await asyncio.gather(self.setup_task, return_exceptions=True)
         await self.stop_hands_on()
+        await self.stop_debug()
+        if self.motor_task:                      # It disarms before it ends.
+            job = self.motor_task
+            await self.do_motor_stop()
+            await asyncio.gather(job, return_exceptions=True)
         if self.mission_task:
             if not self.mission.airborne:
                 self.mission_task.cancel()

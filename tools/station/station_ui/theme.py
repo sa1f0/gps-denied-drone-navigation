@@ -14,7 +14,7 @@ SKY, GROUND = "#2b6ca3", "#6d4a30"
 # Glyphs from Segoe MDL2 Assets, which every Windows 10 and 11 PC has.
 ICONS = dict(fly="\ue709", camera="\ue722", logs="\ue8a5", setup="\ue713", ok="\ue73e", bad="\ue783", wait="\ue823",
              link="\ue839", gps="\ue81d", battery="\ue83f", radio="\uec05", temp="\ue9ca", mode="\ue7fc", height="\ue74a",
-             record="\ue7c8", eye="\ue7b3", land="\ue74b", map="\ue707", report="\ue9d9", none="\ue738", check="\ue9d5")
+             record="\ue7c8", eye="\ue7b3", land="\ue74b", map="\ue707", report="\ue9d9", none="\ue738", check="\ue9d5", debug="\uebe8")
 
 
 def color(name, alpha=255):
