@@ -30,6 +30,26 @@ class HoldSettings:
     timeout_s: float = 30.
 
 
+def route_path(corners, speed, pause):
+    """Metres from the start at each second: straight legs with a pause at every corner.
+
+    Returns the path, its length in seconds, and when the pause at each corner ends."""
+    legs, t = [], pause
+    for a, b in zip(corners, corners[1:]):
+        a, b = np.array(a, float), np.array(b, float)
+        seconds = np.linalg.norm(b - a) / speed
+        legs.append((t, seconds, a, b))
+        t += seconds + pause
+
+    def at(now):
+        place = np.array(corners[0], float)
+        for begin, seconds, a, b in legs:
+            if now >= begin:
+                place = a + (b - a) * min(1., (now - begin) / seconds)
+        return place
+    return at, t, [begin + seconds + pause for begin, seconds, _, _ in legs]
+
+
 class VisionLost(MissionStopped):
     pass
 
@@ -48,6 +68,7 @@ class HandOver:
         self.on_vision = False
         self.finish = False   # Set True to end the hold early and return to GPS.
         self.path = None      # Optional: seconds into the hold -> metres north, east of the hold point.
+        self.yaw = None       # Optional: keep the nose this way. Otherwise the FC turns it along the path.
 
     def receive(self, name, fields, received_s):
         if name == "LOCAL_POSITION_NED":
@@ -141,7 +162,7 @@ class HandOver:
                     if last_target is None or now - last_target >= (.1 if self.path else .5):
                         aim = target + self.path(now - begun) if self.path else target
                         await self.link.send("SET_POSITION_TARGET_LOCAL_NED",
-                                             position_target(float(aim[0]), float(aim[1]), self.down))
+                                             position_target(float(aim[0]), float(aim[1]), self.down, self.yaw))
                         last_target = now
                 flags = (self.link.fresh("EKF_STATUS_REPORT", 3) or {}).get("flags", 0)
                 if flags & NO_POSITION:

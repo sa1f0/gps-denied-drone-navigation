@@ -226,6 +226,10 @@ class PartsTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Plan(**(dict(pattern="hover") | bad)).check()
         Plan("flow_hold", 1.8, 2., 60.).check(2.)
+        for route in ("flow_line", "flow_square"):
+            Plan(route, 3., 5., 5.).check(PipelineConfig(use_pressure=True).reach_m)
+            with self.assertRaises(ValueError):      # Too high for the laser alone.
+                Plan(route, 3., 5., 5.).check(PipelineConfig().reach_m)
         with self.assertRaises(ValueError):
             Plan("flow_hold", 3., 2., 60.).check(PipelineConfig().reach_m)
         Plan("flow_hold", 5., 2., 60.).check(PipelineConfig(use_pressure=True).reach_m)

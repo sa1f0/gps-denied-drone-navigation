@@ -30,7 +30,7 @@ import numpy as np
 from localnav.fused_runtime import FusedPipeline, FusedRuntime, map_process, match_photo
 from localnav.geometry import body_to_ned
 from localnav.slam_runtime import SlamPipeline, SlamRuntime, map_photo, save_map, slam_process
-from localnav.flow_hold import HandOver, HoldSettings, VisionLost, drift
+from localnav.flow_hold import HandOver, HoldSettings, VisionLost, drift, route_path
 from localnav.flow_pipeline import FlowPipeline, PipelineConfig
 from localnav.flow_runtime import STREAMS as FLOW_STREAMS, FlowRuntime, Recorder, check_vision_parameters
 from localnav.mavlink import Link
@@ -100,12 +100,12 @@ def real_sensors(simulator, rng, laser=True, air=True):
     return change
 
 
-async def blow(link, air, clock, note=lambda **_: None):
+async def blow(link, air, clock, note=lambda **_: None, begin_s=0.):
     """Recorded pressure wander. The FC feels it too, so it also climbs and sinks with it."""
     wander = json.loads((ROOT / "config/pressure_wander.json").read_text(encoding="utf-8"))[air]
     t0 = clock()
     while True:
-        at = clock() - t0      # Forwards, then backwards, so there is never a jump.
+        at = clock() - t0 + begin_s      # Forwards, then backwards, so there is never a jump.
         value = float(np.interp(at % (2 * len(wander) - 2), range(2 * len(wander) - 1), wander + wander[-2::-1]))
         for name in ("SIM_BARO_GLITCH", "SIM_BAR2_GLITCH"):
             await link.send("PARAM_SET", dict(target_system=1, target_component=1, param_id=name, param_value=value, param_type=9))
@@ -181,14 +181,14 @@ class Simulator:
             self.truth.close()
 
 
-def start_gazebo(folder, stack, ground=ground_texture):
+def start_gazebo(folder, stack, ground=ground_texture, metres=12):
     plugins = Path.home() / "ardupilot_gazebo"
     if not (plugins / "build/libArduPilotPlugin.so").is_file() or not shutil.which("gz"):
         raise RuntimeError("Run this in the Ubuntu VM with Gazebo and ardupilot_gazebo")
     ground(folder / "ground.png")
     world = folder / "world.sdf"
     world.write_text((ROOT / "worlds/flow_hold.sdf").read_text(encoding="utf-8").replace(
-        "<albedo_map>TEXTURE<", f"<albedo_map>{folder / 'ground.png'}<"), encoding="utf-8")
+        "<albedo_map>TEXTURE<", f"<albedo_map>{folder / 'ground.png'}<").replace("<size>12 12<", f"<size>{metres} {metres}<"), encoding="utf-8")
     os.environ["GZ_PARTITION"] = f"flow_hold_{os.getpid()}_{folder.name}"
     env = os.environ | {"LIBGL_ALWAYS_SOFTWARE": "1", "GZ_SIM_SYSTEM_PLUGIN_PATH": str(plugins / "build"),
                         "GZ_SIM_RESOURCE_PATH": f"{ROOT / 'models'}:{plugins / 'models'}:{plugins / 'worlds'}"}
@@ -356,7 +356,7 @@ async def fly(name, fault, binary, folder, hold_s, encoders=None, laps=0, own_ma
             if laps:
                 lap = [(0, -3), (-4, -3), (-4, 3), (0, 3), (0, 0)]
                 path, seconds, stops = route_path([(0, 0), *lap * laps], .5, 4.)
-                hand.path = path
+                hand.path, hand.yaw = path, yaw
                 hand.settings = HoldSettings(hold_s=seconds, lost_grace_s=fault.get("grace", 0.))
             holding = asyncio.create_task(hand.hold(begin))
             tasks.append(holding)
@@ -430,24 +430,6 @@ async def fly(name, fault, binary, folder, hold_s, encoders=None, laps=0, own_ma
     else:
         judge(name, fault, result, folder, hold_s)
     return result
-
-
-def route_path(corners, speed, pause):
-    """Metres from the start at each second: straight legs with a pause at every corner."""
-    legs, t = [], pause
-    for a, b in zip(corners, corners[1:]):
-        a, b = np.array(a, float), np.array(b, float)
-        seconds = np.linalg.norm(b - a) / speed
-        legs.append((t, seconds, a, b))
-        t += seconds + pause
-
-    def at(now):
-        place = np.array(corners[0], float)
-        for begin, seconds, a, b in legs:
-            if now >= begin:
-                place = a + (b - a) * min(1., (now - begin) / seconds)
-        return place
-    return at, t, [begin + seconds + pause for begin, seconds, _, _ in legs]
 
 
 def judge_route(result, folder, stops, path, clock_start):

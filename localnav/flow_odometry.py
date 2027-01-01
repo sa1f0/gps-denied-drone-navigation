@@ -5,6 +5,9 @@ follows ground texture between frames and also compares each frame with a saved
 keyframe, so a hover does not collect error. It does no camera, file or network work,
 which lets live flight and replay run exactly the same estimate.
 
+With `heights` (a HeightFilter) it also measures how height and heading changed since the keyframe. Those replace
+the less exact height and heading given with each image.
+
 The image must be free of lens distortion. Position is the camera's, in metres north
 and east of the first usable frame.
 """
@@ -16,6 +19,8 @@ import cv2
 import numpy as np
 
 from .field_replay import ground_offsets
+from .geometry import body_to_ned
+from .ground_motion import ground_motion
 from .moving_things import even_out, on_mask, still_mask
 
 WAITING, TRACKING, DEGRADED, LOST = "waiting", "tracking", "degraded", "lost"
@@ -39,6 +44,7 @@ class FlowConfig:
     distance_error: float = .04       # 3% height and 1.5 degrees of yaw combined.
     keyframe_noise_m: float = .01
     unseen_drift_m_s: float = .5
+    compass_s: float = 300.           # How slowly the camera's heading goes back to the given one.
     ignore_moving: bool = False       # Leave out leaves and grit that the propellers blow about.
 
 
@@ -67,6 +73,9 @@ class View:
     position: np.ndarray | None = None
     sigma_m: float = 0.
     index: int = -1
+    ratio: float = 1.                 # Height over the keyframe's, and its error.
+    ratio_sigma: float = 0.
+    height_sigma: float = 0.
     descriptors: tuple | None = field(default=None, repr=False)
     evened: tuple | None = field(default=None, repr=False)       # Picture and points with strong edges capped.
 
@@ -142,7 +151,9 @@ def fit_displacement(before, after, tolerance, min_ratio, min_count):
 
 
 class FlowOdometry:
-    def __init__(self, intrinsics, config=None):
+    def __init__(self, intrinsics, config=None, heights=None):
+        self.heights = heights
+        self.turn = 0.                # Add this to the given heading. The caller applies it to `rotation`.
         self.intrinsics = np.asarray(intrinsics, float)
         self.config = config or FlowConfig()
         self.keyframes = deque(maxlen=self.config.keyframes_kept)
@@ -181,6 +192,8 @@ class FlowOdometry:
         step = self._track(self.previous, view, self.velocity * elapsed)
         if step is not None and np.linalg.norm(step[0]) > self.config.max_speed_m_s * elapsed:
             step = None
+        if step is not None and self.heights:
+            step = (step[3].moved[:2] * self.previous.height, *step[1:])
         predicted = self.position + (step[0] if step is not None else self.velocity * elapsed)
         anchored = self._track(self.keyframe, view, predicted - self.keyframe.position)
         position = self.keyframe.position + anchored[0] if anchored is not None else None
@@ -188,14 +201,35 @@ class FlowOdometry:
             limit = self.config.max_speed_m_s * (view.time - self.last_valid) + .05
             if np.linalg.norm(position - self.position) > limit:
                 position = anchored = None
+        if position is not None and self.heights:
+            position = self.keyframe.position + self._settle(self.keyframe, view, anchored)[0]
         if position is None and step is None:
             return self._failed(time, "no_consistent_motion")
+        if position is None and self.heights:
+            predicted = self.position + self._settle(self.previous, view, step)[0]
         ratio = anchored[1] if anchored is not None else step[1]
         moved = step[0] / elapsed if step is not None else (position - self.position) / elapsed
         reason = "keyframe" if position is not None else "frame_to_frame"
         overlap = anchored[2] if anchored is not None else 0.
         return self._accept(view, position if position is not None else predicted, moved, reason,
                             degraded, ratio, overlap)
+
+    def _settle(self, source, view, fit):
+        """Take height and heading from the camera's own measurement, and work out the movement again with them."""
+        motion = fit[3]
+        view.ratio = motion.ratio * source.ratio
+        view.ratio_sigma = view.ratio * math.hypot(motion.ratio_sigma / motion.ratio, source.ratio_sigma / source.ratio)
+        known = self.heights.seen(view.time, view.ratio, view.ratio_sigma / view.ratio)
+        if known is None:
+            return fit
+        self._turn(view, motion.turn)
+        self.keyframe.height, below = known
+        view.height, view.height_sigma = below, self.heights.sigma()
+        return (motion.moved[:2] * source.height, *fit[1:])
+
+    def _turn(self, view, angle):
+        view.rotation = body_to_ned(0., 0., angle) @ view.rotation
+        self.turn += angle
 
     def _input_problem(self, rotation, height):
         if rotation is None or not np.isfinite(rotation).all():
@@ -245,7 +279,7 @@ class FlowOdometry:
         good = ((ok.ravel() == 1) & (back_ok.ravel() == 1)
                 & (np.linalg.norm(back - begin, axis=2).ravel() < 1.))
         fit = self._fit(source, view, points[inside][good], end[good])
-        return None if fit is None else (*fit, float(inside.mean() if moving is None else moving))
+        return None if fit is None else (*fit[:2], float(inside.mean() if moving is None else moving), fit[2])
 
     @staticmethod
     def _leave_out_moving(old, new, predicted, expected):
@@ -287,7 +321,12 @@ class FlowOdometry:
         after = ground_offsets(second, self.intrinsics, view.rotation, view.height)
         tolerance = max(.02, 4 * max(source.height, view.height) / self.intrinsics[0, 0])
         moved = fit_displacement(before, after, tolerance, self.config.min_inlier_ratio, min_inliers)
-        return None if moved is None else (moved, float(inliers.mean()))
+        motion = None
+        if moved is not None and self.heights:
+            motion = ground_motion(first, second, self.intrinsics, source.rotation, view.rotation)
+        if moved is None or self.heights and motion is None:
+            return None
+        return moved, float(inliers.mean()), motion
 
     def _descriptors(self, view):
         if view.descriptors is None:
@@ -320,6 +359,9 @@ class FlowOdometry:
             if np.linalg.norm(position - self.position) <= reach:
                 self.reset_count += 1
                 self.sigma_m, self.keyframe = keyframe.sigma_m, keyframe
+                if self.heights:
+                    self.heights.mark_known(keyframe.height, max(keyframe.height_sigma, .02 * keyframe.height))
+                    position = keyframe.position + self._settle(keyframe, view, fit)[0]
                 return self._accept(view, position, None, "relocalised", degraded, fit[1], fit[2])
         elapsed = view.time - self.previous.time
         step = self._track(self.previous, view, np.zeros(2)) if elapsed <= self.config.lost_after_s else None
@@ -335,6 +377,11 @@ class FlowOdometry:
         return self._accept(view, self.position, step[0] / elapsed, "resumed_without_place", degraded, step[1])
 
     def _add_keyframe(self, view):
+        if self.heights:
+            if self.keyframe is not None:
+                self._turn(view, -self.turn * (1 - math.exp((self.keyframe.time - view.time) / self.config.compass_s)))
+            view.ratio, view.ratio_sigma, view.height_sigma = 1., 0., self.heights.sigma()
+            self.heights.mark()
         view.index = self.next_index
         self.next_index += 1
         self.keyframes.append(view)

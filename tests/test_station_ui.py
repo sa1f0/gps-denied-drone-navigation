@@ -45,6 +45,13 @@ class LogicTest(unittest.TestCase):
         self.assertIn("SLAM corrects", logic.plan_words(dict(pattern="flow_hold", height_m=1.5, distance_m=2, hold_s=60, slam=True)))
         self.assertIn("only watches", logic.plan_words(dict(pattern="hover", height_m=1.5, distance_m=2, hold_s=60, slam=True)))
         self.assertEqual(logic.focus_distance(.67), "1.49 m")
+        self.assertEqual(logic.plan_words(dict(pattern="flow_square", height_m=3, distance_m=5, hold_s=5)),
+                         "Vision square: 3.0 m high, 5.0 m on each side, 5 s hover at the end")
+        self.assertIn("5.0 m forward", logic.plan_words(dict(pattern="flow_line", height_m=3, distance_m=5, hold_s=5)))
+
+    def test_the_app_and_the_pi_know_the_same_flights(self):
+        from localnav.flow_mission import ON_VISION, PATTERNS
+        self.assertEqual((set(logic.MISSIONS), logic.ON_VISION), (set(PATTERNS), ON_VISION))
 
 
     def test_search_words_and_checks(self):

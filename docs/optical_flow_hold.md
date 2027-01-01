@@ -144,18 +144,42 @@ Flown on 1 January 2027 (Gazebo, ArduCopter 4.7.3, `output/simulation/pressure_h
 
 The pilot's stick takeover, a GPS jump, losing vision and a stopped Pi passed again too. A crosshair search in rough air found the crosshair and landed 0.44 m from it.
 
-**Routes are not good enough yet.** All four 20 m loops broke the 0.5 m limit. We then replayed the photos of each flight with the true height:
+**Routes were not good enough with this.** All four 20 m loops broke the 0.5 m limit, by 0.58 to 1.00 m. Flow multiplies every distance by the height. A hold hardly moves, so it doesn't notice a wrong height. A route does. At 5 m there was a second cause: the Pixhawk's heading jumped by 8 to 12° in a fast turn and stayed wrong. The next section fixes both.
 
-| 20 m loop on vision | Largest error at a corner | Replay, estimated height | Replay, true height |
-|---|---|---|---|
-| Calm air, 1.5 m | **0.62 m** | 0.58 m | 0.18 m |
-| Rough air, 1.5 m | **1.00 m** | 1.12 m | 0.29 m |
-| Rough air, 3 m | **0.58 m** | 0.81 m | 0.30 m |
-| Rough air, 5 m | **0.83 m** | 0.96 m | 1.08 m |
+The first 3 m flight failed. Three stray low laser readings in 28 s pulled the height down to 0.5 m. Low readings must now go on for 0.3 s without a gap, and the flights above were made after that fix.
 
-- At 1.5 and 3 m, height is the cause. Flow multiplies every distance by the height, so a hold, which hardly moves, doesn't notice, and a route does.
-- At 5 m something else is the cause. We haven't found it yet.
-- The first 3 m flight failed. Three stray low laser readings in 28 s pulled the height down to 0.5 m. Low readings must now go on for 0.3 s without a gap, and the flights above were made after that fix.
+### Routes on the camera
+
+Flown on 1 January 2027 (Gazebo, ArduCopter 4.7.3, `output/simulation/vision_routes_20270101`), without GPS between takeoff and landing.
+
+![22 flights on top of each other](images/vision_routes.png)
+
+**What is new: the camera measures height and heading too.** When the drone climbs, everything on the ground shrinks in the picture, by exactly the share it climbed. When it turns, the picture turns. Compared with one reference photo, that gives both changes ([`ground_motion.py`](../localnav/ground_motion.py)). The laser still says how high the drone is near the ground. The camera carries that up and along, and pressure only stops slow drift ([`height_filter.py`](../localnav/height_filter.py)).
+
+Each flight had different ground, different sensor noise and a different part of our roughest recorded air. Misses are sideways. "Tape" is what you would measure from a tape laid straight ahead of the nose. "Compass" is measured from true north, and is larger because the simulated compass is about 2° wrong.
+
+| Route | Height | Passed | Largest corner miss, tape | Same, compass |
+|---|---|---|---|---|
+| 5 m line | 1.5 m | 6 of 6 | 0.08 m | 0.21 m |
+| 5 m line | 3 m | 5 of 5 | 0.11 m | 0.23 m |
+| 5 m square | 1.5 m | 6 of 6 | 0.13 m | 0.34 m |
+| 5 m square | 3 m | 5 of 5 | 0.19 m | 0.34 m |
+
+The limit is 0.5 m, by compass. **Two more flights never took off:** in that part of the rough air, the parked Pixhawk believed it was more than 0.5 m high, and the check before takeoff refused. That is intended. Wait and try again.
+
+| Other flights, one each | Largest corner error |
+|---|---|
+| 20 m loop, rough air, 1.5 m | **0.16 m**, 1.00 m before |
+| 20 m loop, rough air, 5 m | **0.17 m**, 0.83 m before |
+| 5 m square with SLAM, 1.5 m | 0.27 m by compass, 0.08 m by tape |
+
+The other safety cases were flown again with the new code, one flight each, and all passed: pilot takeover and LAND in the middle of a route, holds with and without SLAM (at most 0.11 m), a GPS jump, lost vision, a lost laptop, SLAM killed, crosshair searches, and the stick takeover on the Pixhawk. **When the Pi stopped completely, the drone drifted 5.3 m before it had landed by itself,** so keep 8 m free and be ready to take over.
+
+The same method on our [real flight of 17 November](results/pi_and_real_flight.md#the-camera-helps-with-the-height), worked out afterwards, is good too, but less exact than here.
+
+```bash
+python3 scripts/run_flow_station_sitl.py vision_line vision_square vision_line_3m vision_square_3m --repeat 5
+```
 
 ### The X500 Station Pi program, flown in Gazebo
 

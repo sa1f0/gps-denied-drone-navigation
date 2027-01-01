@@ -119,6 +119,8 @@ class FlowPipeline:
             return Pose()
         body = body_to_ned(*angles)
         rotation = (body_to_ned(0, 0, angles[2]) if self.config.stabilised else body) @ self.mount
+        if self.flow:
+            rotation = body_to_ned(0, 0, self.flow.turn) @ rotation      # Heading as the camera has followed it.
         if self.config.constant_height_m:
             return Pose(angles, rotation, self.config.constant_height_m)
         measured = self.heights.at(time, body)
@@ -128,7 +130,7 @@ class FlowPipeline:
         size = gray.shape[::-1]
         if self.lens is None:
             self.lens = Lens(self.config, size)
-            self.flow = FlowOdometry(self.lens.small)
+            self.flow = FlowOdometry(self.lens.small, heights=self.heights if self.config.use_pressure and not self.config.constant_height_m else None)
         if size != self.lens.size:
             raise ValueError("The image size changed during the recording.")
         return self.lens(gray)

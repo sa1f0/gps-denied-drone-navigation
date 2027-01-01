@@ -209,9 +209,21 @@ It can't check motors, propellers, screws or the battery's health. Use the [pref
 | Out and back | Flies forward and returns on GPS, lands | Height, distance |
 | Square | Flies a 2 × 2 m square on GPS, lands | Height |
 | Vision hold | Flies out on GPS, compares vision with GPS for 5 s, holds on vision, returns to GPS, lands | Height, distance, time |
+| Vision line | Takes off, compares vision with GPS for 5 s, flies straight ahead on the camera, hovers, returns to GPS, lands there | Height, distance, time at the end |
+| Vision square | The same, around a square that ends where it began. Each side is the distance you set | Height, distance, time at the end |
 | Find crosshair | Takes off in the middle of an area, searches it on vision, hovers over the crosshair, lands there | Height, area, time over the crosshair, whole area first |
 
 ![A vision hold in the air](../images/station_hold.png)
+
+### Fly a line or a square on the camera
+
+![A vision square in the air](../images/station_route.png)
+
+GPS is used to take off and land, and not in between. The drone flies 0.5 m/s, waits 3 s at each corner and keeps its nose pointing the same way. The square goes forward, right, back and left, so keep that side free, and at least 8 m more on every side.
+
+**To measure a real flight:** put tape on the ground under the drone before takeoff and where the line should end, straight ahead of the nose. Fly the line, and measure from the tape to the middle of the drone after it has landed. Repeat it five times. Landing is on GPS, which adds its own error, so also film the drone over the end tape.
+
+**Only flown in simulation.** [Results](../optical_flow_hold.md#routes-on-the-camera).
 
 ### Find a crosshair
 
@@ -219,7 +231,7 @@ It can't check motors, propellers, screws or the battery's health. Use the [pref
 
 The drone starts in the **middle** of the area. It compares vision with GPS, then flies the dashed lanes on the camera alone. When it has seen the crosshair five times in the same place, it flies there, hovers, goes back to GPS and lands. If there is none, it says so and lands.
 
-- **Area:** 3 to 8 m on each side. Keep at least 5 m free around it.
+- **Area:** 3 to 8 m on each side. Keep at least 8 m free around it.
 - **Whole area first:** it finishes the map before flying to the crosshair.
 - SLAM is always on. If it stops in the air, the search continues on optical flow.
 - Afterwards the **Map** page shows the ground it saw, the path and the crosshair. It is saved as `search_map.jpg` in the recording.
@@ -233,7 +245,7 @@ Tick **SLAM** beside **Prepare flight**. It is off unless you tick it, and the s
 
 | Where | What SLAM does |
 |---|---|
-| Vision hold, Find crosshair | Draws a map during the flight. When it recognises the ground, it slowly moves the position back to where it should be |
+| Vision hold, Vision line, Vision square, Find crosshair | Draws a map during the flight. When it recognises the ground, it slowly moves the position back to where it should be |
 | Hover, Out and back, Square | Only watches. The drone flies on GPS, and the recording shows how SLAM would have done |
 | Start tracking, on the Camera page | The same without flying, so you can carry the drone by hand |
 
@@ -249,7 +261,7 @@ Try it in this order: by hand with the propellers off, then a GPS mission where 
 - **Why the throttle must be in the middle:** Alt Hold uses it to climb and descend. If you take over with the throttle down, for example during the climb, the drone descends at once.
 - **The Pi does the stick takeover.** If the Pi stops or its cable comes loose, the sticks can't end Guided or Return. Then **use the mode switch**, which goes straight to the Pixhawk. Keep a thumb near it. A [small script for the Pixhawk](stick_takeover.md) closes this gap, so far tested only in simulation.
 - **Laptop disconnects:** the Pi finishes the mission and lands.
-- **Pi stops during a vision hold:** in simulation the Pixhawk took about 8 s to notice, and the drone drifted 3.7 m before it landed. **The pilot must take over at once.** Keep at least 5 m clear on every side.
+- **Pi stops during a vision hold:** in simulation the Pixhawk took about 8 s to notice, and the drone drifted 3.7 m, and 5.3 m another time, before it landed. **The pilot must take over at once.** Keep at least 8 m clear on every side.
 
 ## 8. Read the flight report
 

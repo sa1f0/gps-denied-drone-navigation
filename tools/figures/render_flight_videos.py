@@ -29,7 +29,7 @@ BLUE, ORANGE, YELLOW, RED, GREEN = (88, 166, 255), (255, 150, 60), (255, 214, 60
 WHITE, GREY, PANEL = (238, 240, 243), (150, 158, 168), (18, 22, 28)
 MODES = {0: "Stabilize", 2: "Alt Hold", 3: "Auto", 4: "Guided", 5: "Loiter", 6: "Return to launch", 7: "Circle", 9: "Land", 16: "PosHold",
          17: "Brake", 20: "Guided without GPS", 21: "Smart return"}
-PHASES = {"takeoff": "Taking off", "comparing vision with GPS": "Comparing vision with GPS", "holding on vision": "Holding on the camera alone",
+PHASES = {"takeoff": "Taking off", "comparing vision with GPS": "Comparing vision with GPS", "holding on vision": "Holding on the camera alone", "flying on vision": "Flying on the camera alone",
           "searching on vision": "Searching on the camera alone", "flying to the crosshair": "Flying to the crosshair",
           "hovering over the crosshair": "Hovering over the crosshair", "landing": "Landing", "hover on GPS": "Hovering on GPS",
           "stopped": "The pilot has it", "done": "Landed", "nothing found": "No crosshair here. Going down", "returning to GPS": "Going back to GPS"}

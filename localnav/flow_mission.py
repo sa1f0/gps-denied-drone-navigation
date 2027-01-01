@@ -13,17 +13,18 @@ import time
 import numpy as np
 
 from .crosshair_search import CrosshairSearch, lanes, longest_s, view_angles
-from .flow_hold import HandOver, HoldSettings
+from .flow_hold import HandOver, HoldSettings, route_path
 from .flow_runtime import check_vision_parameters
 from .x500_guided import (FIELDS, MAX_DISTANCE, MAX_HEIGHT, MIN_HEIGHT, Flight, MissionStopped, PilotTakeover,
                           preflight, require_guided, route_offsets, stable_preflight, ARMED)
 from .x500_preflight import FIRMWARE, firmware_version, read_parameters
 
-PATTERNS = ("hover", "line", "square", "flow_hold", "search")
-ON_VISION = ("flow_hold", "search")      # These fly on the camera, so they need it and the height sensor.
+PATTERNS = ("hover", "line", "square", "flow_hold", "flow_line", "flow_square", "search")
+ON_VISION = ("flow_hold", "flow_line", "flow_square", "search")      # These fly on the camera, so they need it and the height sensor.
 SAFETY = ("AHRS_EKF_TYPE", "EK3_ENABLE", "EK3_SRC1_POSXY", "GPS_HDOP_GOOD", "ARMING_SKIPCHK", "FS_THR_ENABLE",
           "GUID_OPTIONS", "FS_EKF_ACTION")
 MIN_IMAGE_HZ = 10.
+SPEED_M_S, PAUSE_S = .5, 3.               # Of a route on vision.
 THROTTLE_WAIT_S = 15.
 
 
@@ -32,7 +33,7 @@ class Plan:
     pattern: str = "hover"
     height_m: float = 1.5
     distance_m: float = 2.
-    hold_s: float = 10.          # For a search: how long to hover over the crosshair.
+    hold_s: float = 10.          # For a search: how long to hover over the crosshair. For a route on vision: at its end.
     side_m: float = 4.           # Search: the area is this wide and long, with the drone in its middle.
     map_all: bool = False        # Search: finish the whole area before flying to the crosshair.
 
@@ -148,6 +149,8 @@ class FlowMission:
             return
         if plan.pattern == "search":
             return await self.search(yaw, down)
+        if plan.pattern in ("flow_line", "flow_square"):
+            return await self.vision_route(yaw, down)
         route = route_offsets("square" if plan.pattern == "square" else "line", plan.distance_m, yaw)
         start = (0., 0.)
         for number, end in enumerate(route[:1] if plan.pattern == "flow_hold" else route, 1):
@@ -159,6 +162,26 @@ class FlowMission:
             self.hand = HandOver(self.link, self.runtime, down, HoldSettings(hold_s=plan.hold_s, lost_grace_s=self.lost_grace_s),
                                  self.result, self.camera_frd)
             await self.hand.hold(lambda: self.phase("holding on vision"))
+
+    async def vision_route(self, yaw, down):
+        """A straight line, or a square that ends where it began, flown on vision. The landing follows there."""
+        plan, runtime, d = self.plan, self.runtime, self.plan.distance_m
+        ahead = [(d, 0.)] if plan.pattern == "flow_line" else [(d, 0.), (d, d), (0., d), (0., 0.)]
+        c, s = math.cos(yaw), math.sin(yaw)
+        corners = [(0., 0.)] + [(f * c - r * s, f * s + r * c) for f, r in ahead]
+        path, seconds, stops = route_path(corners, SPEED_M_S, PAUSE_S)
+        self.result["vision_route"] = dict(corners_ne_m=corners, reached_s=stops)
+        self.phase("comparing vision with GPS")
+        self.hand = HandOver(self.link, runtime, down, HoldSettings(hold_s=seconds + plan.hold_s, lost_grace_s=self.lost_grace_s),
+                             self.result, self.camera_frd)
+        # The nose stays where it points. Turning at the corners once made the simulated Pixhawk's heading 12 degrees wrong.
+        self.hand.path, self.hand.yaw = path, yaw
+
+        def begin():
+            if runtime.recorder:
+                runtime.recorder.add("events", dict(t=runtime.clock(), event="vision_hold"))
+            self.phase("flying on vision")
+        await self.hand.hold(begin)
 
     async def search(self, yaw, down):
         """Search the area on vision, fly to the crosshair and hover. The landing follows there."""
@@ -209,7 +232,7 @@ class FlowMission:
             self.phase(words["SEARCHING"])
             tell()
 
-        runtime.on_place, self.hand.path = search.seen, path
+        runtime.on_place, self.hand.path, self.hand.yaw = search.seen, path, yaw      # The lanes count on a nose that doesn't turn.
         await self.hand.hold(begin)
         # Newer looks at the crosshair may have moved it a little.
         found["place_ne_m"] = None if search.place is None else [float(v) for v in search.place]

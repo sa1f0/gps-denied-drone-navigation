@@ -15,6 +15,7 @@ from PySide6.QtCore import QObject, QTimer, Signal
 
 from localnav import flight_modes, quick_check
 from localnav.crosshair_search import CrosshairSearch, lanes
+from localnav.flow_hold import route_path
 from localnav.flow_pipeline import PipelineConfig
 from localnav.station_map import StationMap
 from x500_gcs_transport import StationLink
@@ -287,7 +288,8 @@ class DemoBackend(QObject):
         elif self.phase == "takeoff":
             self.height = min(plan["height_m"], .2 + .7 * passed)
             if passed > 3.5:
-                self.enter({"hover": "hover on GPS", "search": "comparing vision with GPS"}.get(plan["pattern"], "leg 1"))
+                self.enter({"hover": "hover on GPS", "search": "comparing vision with GPS", "flow_line": "comparing vision with GPS",
+                            "flow_square": "comparing vision with GPS"}.get(plan["pattern"], "leg 1"))
         elif self.phase == "leg 1":
             self.north = min(plan["distance_m"], .45 * passed)
             if self.north >= plan["distance_m"] and passed > plan["distance_m"] / .45 + 1:
@@ -308,6 +310,14 @@ class DemoBackend(QObject):
             if math.dist((self.north, self.east), hidden) < .7:
                 self.search.seen(hidden)
             if self.search.finished:
+                self.enter("landing")
+        elif self.phase == "comparing vision with GPS" and passed > 5 and plan["pattern"] in ("flow_line", "flow_square"):
+            d = plan["distance_m"]
+            self.route = route_path([(0, 0), (d, 0)] + ([(d, d), (0, d), (0, 0)] if plan["pattern"] == "flow_square" else []), .5, 3.)
+            self.enter("flying on vision")
+        elif self.phase == "flying on vision":
+            self.north, self.east = self.route[0](passed)
+            if passed > self.route[1] + plan["hold_s"]:
                 self.enter("landing")
         elif self.phase == "comparing vision with GPS" and passed > 5:
             self.enter("holding on vision")
@@ -373,7 +383,7 @@ class DemoBackend(QObject):
         if self.vision:
             good = self.height > .3 or not self.fc
             values["vision"] = dict(state="tracking" if good else "waiting", reason="keyframe" if good else "too_low", rate_hz=20,
-                sending=self.phase in ("comparing vision with GPS", "holding on vision", "searching on vision", "flying to the crosshair", "hovering over the crosshair"), delay_ms=52, skipped=0, speed=.02, sigma=.02,
+                sending=self.phase in ("comparing vision with GPS", "holding on vision", "flying on vision", "searching on vision", "flying to the crosshair", "hovering over the crosshair"), delay_ms=52, skipped=0, speed=.02, sigma=.02,
                 north=north + .015 * math.sin(now * 2) if good else None, east=east + .012 * math.cos(now * 2) if good else None, quality=100, resets=0)
             if self.slam:
                 values["vision"]["slam"] = dict(state="working" if good else "waiting", photos=9 if good else 0, used=40, correction_m=.03)

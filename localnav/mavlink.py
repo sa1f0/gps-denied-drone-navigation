@@ -21,12 +21,12 @@ def odometry_fields(north, east, down, attitude, sigma, timestamp, reset=0, qual
             "reset_counter":reset%256,"estimator_type":2,"quality":quality}
 
 
-def position_target(north,east,down):
+def position_target(north,east,down,yaw=None):
     if not all(math.isfinite(x) for x in (north,east,down)):
         raise ValueError("Nonfinite waypoint")
     return {"time_boot_ms":0,"target_system":1,"target_component":1,"coordinate_frame":1,
-            "type_mask":3576,"x":north,"y":east,"z":down,"vx":0.,"vy":0.,"vz":0.,
-            "afx":0.,"afy":0.,"afz":0.,"yaw":0.,"yaw_rate":0.}
+            "type_mask":3576 if yaw is None else 2552,"x":north,"y":east,"z":down,"vx":0.,"vy":0.,"vz":0.,
+            "afx":0.,"afy":0.,"afz":0.,"yaw":0. if yaw is None else yaw,"yaw_rate":0.}
 
 
 class Link:

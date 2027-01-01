@@ -97,6 +97,7 @@ This is **SLAM**. No map, markers or GPS are needed beforehand. When the drone r
 | Find the X500's position on the 12-day-old map, given a rough position | Recorded real flight, PC | 43 of 80 found with 4 s of photos (34 of 40 west, 9 of 40 east), typically within 10 cm, none wrong |
 | Draw a map live from pictures alone (SLAM) | Recorded real flight, accuracy on a PC, speed on the Pi 5 | Never lost, typically 7 to 13 cm off, 20 photos a second. [More](docs/results/slam.md) |
 | Correct optical flow with SLAM on an 80 m route, four cases | Simulation | Safe, but no better than flow alone: corner error 0.19 to 0.66 m, against 0.13 to 0.77 m. A 5° heading error failed the 0.5 m limit both ways. [More](docs/results/slam.md#correcting-the-drone-in-flight-in-simulation) |
+| **Fly a 5 m line or square on the camera, without GPS in between** | Simulation, rough air | All 22 flights passed: at most 0.11 m off at the end of the line and 0.19 m at a corner of the square, measured from straight ahead of the nose. Two more were refused before takeoff. [More](docs/optical_flow_hold.md#routes-on-the-camera) |
 | Hold for 60 s with SLAM on, flown by the app's Pi program | Simulation | 6 cm at most, twice. Also held when SLAM was killed or frozen in the air. [More](docs/optical_flow_hold.md#the-x500-station-pi-program-flown-in-gazebo) |
 | Search an unknown 8 × 8 m area for a crosshair, on vision with SLAM | Simulation, nine flights | Found all 7 and hovered within 11 cm. Nothing found in an empty area or among decoys. [More](docs/simulation/crosshair_search.md) |
 | Take over by moving any stick, in seven modes where a computer flies | Simulation, one flight for the Pi and one for the Pixhawk script | Alt Hold within 0.2 s every time. [More](docs/hardware/stick_takeover.md) |
@@ -185,9 +186,9 @@ This code can arm motors and fly a real drone. Test with the propellers off, kee
 
 ## Next
 
-1. Make the height exact enough for routes. [Air pressure and the laser together](docs/optical_flow_hold.md#height-from-air-pressure) are enough for a hold, in simulation. Also put the strip matcher in the flight program.
-2. Map a place with the calibrated camera, and test optical flow along a measured path.
-3. Hold position by camera in a real flight.
+1. Map a place with the calibrated camera, and test optical flow along a measured path.
+2. Hold position by camera in a real flight, then fly the [5 m line](docs/hardware/x500_station.md#fly-a-line-or-a-square-on-the-camera).
+3. Put the strip matcher in the flight program.
 4. Let the live map (SLAM) correct the real drone's position. The [app](docs/hardware/x500_station.md#correct-the-drift-with-slam) has a switch for it, tested in simulation.
 5. Fly higher, and tie the live map to a satellite map. [What changes at 30 to 100 m](docs/results/high_altitude.md).
 

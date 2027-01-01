@@ -928,7 +928,7 @@ class Station:
                 skipped=self.runtime.counts["frames_skipped"])
             pipeline = self.runtime.pipeline
             if self.vision_config.use_pressure and pipeline.attitude.times:
-                known = pipeline.heights.at(self.clock() - .05, body_to_ned(*pipeline.attitude.values[-1]))
+                known = pipeline.heights.look(self.clock() - .05, body_to_ned(*pipeline.attitude.values[-1]))
                 values["vision"]["height"] = number(known[0]) if known else None
             if isinstance(self.runtime, SlamRuntime):
                 values["vision"]["slam"] = self.watch_slam()

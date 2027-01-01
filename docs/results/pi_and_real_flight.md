@@ -98,6 +98,24 @@ At 1.5 m, 0.2 m is 13% of every distance. At 5 m the same 0.2 m would be 4%. We 
 
 **In simulation,** with this pressure and this laser, 60 s holds at 1.5 to 5 m passed and 20 m routes did not. [The flights](../optical_flow_hold.md#height-from-air-pressure).
 
+### The camera helps with the height
+
+The camera now also measures how much the height and heading changed between photos ([how](../optical_flow_hold.md#routes-on-the-camera)). We replayed the real flight of 17 November with it, this time with the heading from the Pixhawk as well. Nothing true went in. Both columns got the same recorded data. Errors are typical / 95%, and the flow errors are sideways.
+
+| | Before | With the camera's help |
+|---|---|---|
+| Height, first pass | 0.19 / 0.36 m | **0.09 / 0.19 m** |
+| Height, second pass | 0.11 / 0.41 m | **0.07 / 0.14 m** |
+| Flow after 5 m, first pass | 0.45 / 0.85 m | **0.25 / 0.36 m** |
+| Flow after 8 m, first pass | 0.71 / 1.14 m | **0.30 / 0.49 m** |
+| Flow after 4 m, second pass | 0.37 / 0.47 m | **0.26 / 0.38 m** |
+| How much the heading wandered, second pass | 10.2° | **1.7°** |
+
+- **Few samples:** the longest distances come from a handful of starting points on one flight. We also improved the method on this same flight, so a new one may do worse.
+- **The recording had the tilt only 10 times a second,** so we filled in the values between. The app asks the Pixhawk for more.
+- **Photos on the real drone are less exact:** about 1% of the height each, because of vibration and the rolling shutter. In simulation it is a few tenths of a percent. The program learns this during the flight.
+- **Speed on the Pi 5,** with these photos: 40 ms each, slowest 5% above 48 ms. That was 37 ms before, and 20 photos a second allow 50 ms.
+
 ## Live map
 
 This is the first version. The [new one](slam.md) is lost far less often.

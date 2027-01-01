@@ -7,7 +7,9 @@ import argparse
 import asyncio
 from contextlib import ExitStack
 from datetime import datetime
+from functools import partial
 import json
+import math
 import os
 from pathlib import Path
 import shutil
@@ -21,7 +23,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
-from run_flow_hold_sitl import (blow, real_sensors, CAMERA_FRD, LIMIT_M, RANGE_FRD, RC_PORT, UDP_PORT, Simulator, firmware_binary, grounded,
+from run_flow_hold_sitl import (blow, ground_texture, real_sensors, CAMERA_FRD, LIMIT_M, RANGE_FRD, RC_PORT, UDP_PORT, Simulator, firmware_binary, grounded,
                                 start_arducopter, start_gazebo, until)
 import cv2
 import numpy as np
@@ -37,6 +39,14 @@ CASES = {
     "hold": dict(plan=HOLD),
     "line": dict(plan=dict(pattern="line", height_m=1.5, distance_m=2., hold_s=10.)),
     "square": dict(plan=dict(pattern="square", height_m=1.5, distance_m=2., hold_s=10.)),
+    # Routes on vision, without GPS. Try them with --repeat: each time other ground, other air and other sensor noise.
+    "vision_line": dict(plan=dict(pattern="flow_line", height_m=1.5, distance_m=5., hold_s=5.), metres=18),
+    "vision_line_3m": dict(plan=dict(pattern="flow_line", height_m=3., distance_m=5., hold_s=5.), metres=18),
+    "vision_square": dict(plan=dict(pattern="flow_square", height_m=1.5, distance_m=5., hold_s=5.), metres=18),
+    "vision_square_3m": dict(plan=dict(pattern="flow_square", height_m=3., distance_m=5., hold_s=5.), metres=18),
+    "vision_square_slam": dict(plan=dict(pattern="flow_square", height_m=1.5, distance_m=5., hold_s=5.), metres=18, slam=True),
+    "vision_land_now": dict(plan=dict(pattern="flow_square", height_m=1.5, distance_m=5., hold_s=5.), metres=18, phase="flying on vision", at=20.),
+    "vision_pilot": dict(plan=dict(pattern="flow_square", height_m=1.5, distance_m=5., hold_s=5.), metres=18, phase="flying on vision", at=20., stick=(1, 1650)),
     "land_now": dict(plan=HOLD, at=12.),
     "laptop_gone": dict(plan=HOLD | dict(hold_s=20.), at=8.),
     "pilot": dict(plan=HOLD, at=12.),
@@ -76,7 +86,7 @@ CASES = {
     "lua_no_move": dict(plan=HOLD | dict(hold_s=20.), lua=True),
 }
 
-PILOT = ("pilot", "yaw", "throttle", "small_roll", "landing", "slam_pilot", "search_pilot")     # The pilot moves one stick.
+PILOT = ("pilot", "yaw", "throttle", "small_roll", "landing", "slam_pilot", "search_pilot", "vision_pilot")     # The pilot moves one stick.
 
 
 class SimCamera:
@@ -211,10 +221,11 @@ async def every_mode(station, sticks, result, clock):
     sticks[2] = 1000
 
 
-async def fly(name, case, binary, folder):
-    result, seen = dict(case=name, passed=False), []
+async def fly(name, case, binary, folder, run=0):
+    result, seen = dict(case=name, run=run, passed=False), []
     with ExitStack() as stack:
-        start_gazebo(folder, stack, *([lambda path: draw_ground(path, **case["ground"])] if "ground" in case else []))
+        start_gazebo(folder, stack, *([lambda path: draw_ground(path, **case["ground"])] if "ground" in case else
+                                       [partial(ground_texture, seed=4 + run, metres=case["metres"], pixels=6144), case["metres"]] if "metres" in case else []))
         if case.get("lua"):
             (folder / "scripts").mkdir()
             shutil.copy(ROOT / "tools/pixhawk/stick_takeover.lua", folder / "scripts")
@@ -234,7 +245,7 @@ async def fly(name, case, binary, folder):
         station = Station(emit, folder, make_camera=lambda s, d: SimCamera(simulator, s, d), clock=simulator.clock, need_pilot=not case.get("lua"),
                           make_link=lambda **k: Link(server_port=50058, **k))
         texts, inner = [], station._message
-        real = real_sensors(simulator, np.random.default_rng(5))      # Our laser and air pressure as recorded, not perfect ones.
+        real = real_sensors(simulator, np.random.default_rng(5 + run))      # Our laser and air pressure as recorded, not perfect ones.
         station._message = lambda n, f, ns: (texts.append(dict(f)) if n == "STATUSTEXT" else None, inner(n, real(n, f), ns))
         sticks = [1500, 1500, 1000, 1500]     # The Pixhawk only arms with the throttle down.
         config = dict(hfov_deg=66., camera_frd=CAMERA_FRD, range_frd=RANGE_FRD, use_pressure=True, slam=bool(case.get("slam")))
@@ -244,7 +255,7 @@ async def fly(name, case, binary, folder):
             await station.handle(dict(do="camera", on=True, settings=dict(lens_position=.67)))
             await station.handle(dict(do="fc", address=f"udpin://127.0.0.1:{UDP_PORT}"))
             await until(lambda: (station.link.fresh("GPS_RAW_INT", 3) or {}).get("fix_type", 0) >= 3, 90, "No GPS fix")
-            jobs.append(asyncio.create_task(blow(station.link, "rough", simulator.clock)))
+            jobs.append(asyncio.create_task(blow(station.link, "rough", simulator.clock, begin_s=17. * run)))
             ask = await try_modes(station, seen, result) if name == "modes" else None
             if case.get("check"):
                 await try_check(station, seen, sticks, result, config)
@@ -354,6 +365,31 @@ def judge_search(name, result, mission, done, folder, recording):
     return good and mission["pilot_takeover"]["confirmed"] and mission["gps_restored"]
 
 
+def judge_route(result, mission, done, folder, recording):
+    """True distance from every corner of a route on vision, and how good the estimate was on the way."""
+    begin, route = mission["vision_started_s"], mission["vision_route"]
+    rows = np.array([(r["t"], r["n"], r["e"], r["up"], *r["q"]) for r in map(json.loads, (folder / "truth.jsonl").open())])
+    true = lambda t: np.array([np.interp(t, rows[:, 0], rows[:, k]) for k in (1, 2)])
+    start = true(begin)
+    # The corners above follow the compass, which is about 2 degrees wrong here. A tape laid straight ahead of the nose isn't.
+    w, x, y, z = rows[0, 4:]
+    off = math.pi / 2 - math.atan2(2 * (w * z + x * y), 1 - 2 * (y * y + z * z)) - math.atan2(*route["corners_ne_m"][1][::-1])
+    turn = np.array([[math.cos(off), -math.sin(off)], [math.sin(off), math.cos(off)]])
+    misses = [(true(begin + s) - start - np.array(corner)).tolist() for s, corner in zip(route["reached_s"], route["corners_ne_m"][1:])]
+    tape = [float(np.linalg.norm(true(begin + s) - start - turn @ corner)) for s, corner in zip(route["reached_s"], route["corners_ne_m"][1:])]
+    flow = [r for r in map(json.loads, (recording / "flow.jsonl").open()) if begin <= r["seconds"] <= begin + mission["held_s"]]
+    good = [r for r in flow if r["quality"] >= 0]
+    seen, real = np.array([(r["north_m"], r["east_m"]) for r in good]), np.array([true(r["seconds"]) for r in good])
+    error = np.linalg.norm((seen - seen[0]) - (real - real[0]), axis=1)
+    high = np.array([(r["height_m"], np.interp(r["seconds"], rows[:, 0], rows[:, 3]) - rows[:, 3].min() + RANGE_FRD[2] - CAMERA_FRD[2])
+                     for r in good if r["height_m"]])
+    score = result["route_score"] = dict(corner_miss_m=misses, tape_miss_m=tape, compass_error_deg=-math.degrees(math.remainder(off, 2 * math.pi)), largest_corner_m=float(np.linalg.norm(misses, axis=1).max()),
+        end_miss_m=misses[-1], landed_miss_m=(rows[-1, 1:3] - start - np.array(route["corners_ne_m"][-1])).tolist(), estimate_error_m=float(error.max()),
+        height_ratio=float(np.median(high[:, 0] / high[:, 1])), measured=len(good) / len(flow), lost=flow[-1]["resets"] - flow[0]["resets"])
+    print(f"route: {score}", flush=True)
+    return bool(done["landed"]) and score["largest_corner_m"] <= LIMIT_M
+
+
 def judge(name, case, result, folder):
     path = next((folder / "datasets").glob("*/result.json"), None)
     if path is None or "error" in result:
@@ -369,6 +405,17 @@ def judge(name, case, result, folder):
     summary = json.loads((path.parent / "summary.json").read_text()) if (path.parent / "summary.json").is_file() else {}
     result["slam"] = {k: v for k, v in summary.items() if k.startswith("slam")} | dict(counts=summary.get("counts"))
     helped = lambda: (summary.get("slam_used") or 0) > 20 and (path.parent / "slam_map.jpg").is_file()
+    if name == "vision_land_now":
+        result["passed"] = bool(done["landed"] and mission.get("land_requested") and held < 30)
+        return
+    if name == "vision_pilot":
+        result["passed"] = bool(not done["landed"] and mission["pilot_takeover"]["confirmed"] and mission["gps_restored"] and result["takeover_s"] < 1.)
+        return
+    if "vision_route" in mission and "held_s" in mission:
+        result["passed"] = judge_route(result, mission, done, folder, path.parent)
+        return
+    if name.startswith("vision_"):      # It never got to fly on vision.
+        return
     if case["plan"]["pattern"] == "search":
         result["passed"] = judge_search(name, result, mission, done, folder, path.parent)
         return
@@ -405,25 +452,28 @@ def judge(name, case, result, folder):
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("cases", nargs="*", default=list(CASES))
+    parser.add_argument("--repeat", type=int, default=1)
+    parser.add_argument("--first", type=int, default=0, help="number of the first repeat, to continue a series")
     args = parser.parse_args()
     if sys.platform != "linux" or set(args.cases) - set(CASES):
         parser.error(f"Run in the Ubuntu VM with cases from: {', '.join(CASES)}")
     output = ROOT / "output" / f"flow_station_sitl_{datetime.now():%Y%m%d_%H%M%S}"
     output.mkdir(parents=True)
     results = []
-    for name in args.cases:
+    for name, run in ((name, run) for name in args.cases for run in range(args.first, args.first + args.repeat)):
+        label = f"{name}_{run}" if args.repeat > 1 or args.first else name
         with TemporaryDirectory(prefix="flow-station-") as temporary:
             folder = Path(temporary) / name
             folder.mkdir()
             try:
-                result = await fly(name, CASES[name], firmware_binary(folder), folder)
+                result = await fly(name, CASES[name], firmware_binary(folder), folder, run)
             except Exception as error:
                 result = dict(case=name, passed=False, error=f"{type(error).__name__}: {error}")
             (folder / "station.json").write_text(json.dumps(result, indent=2, default=str))
-            shutil.copytree(folder, output / name, ignore=shutil.ignore_patterns(
+            shutil.copytree(folder, output / label, ignore=shutil.ignore_patterns(
                 "arducopter", "eeprom.bin", "ground.png", "terrain", "world.sdf"))
         results.append(result)
-        print(f"{'PASS' if result['passed'] else 'FAIL'} {name}: drift {(result.get('true_drift') or {}).get('max_m')} "
+        print(f"{'PASS' if result['passed'] else 'FAIL'} {label}: drift {(result.get('true_drift') or {}).get('max_m')} "
               f"{result.get('error') or (result.get('mission') or {}).get('error') or ''}", flush=True)
         (output / "summary.json").write_text(json.dumps(results, indent=2, default=str))
     print(output)

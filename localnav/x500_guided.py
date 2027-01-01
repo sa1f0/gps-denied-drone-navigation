@@ -100,8 +100,10 @@ def preflight(link, params, pilot=None):
         raise MissionStopped("The Pixhawk must report on-ground and a live RC input.")
     if pilot:
         pilot.require_neutral()
-    if abs(height) > 0.5 or math.hypot(local["vx"], local["vy"]) > 0.35:
-        raise MissionStopped("Leave the aircraft stationary at its home position.")
+    speed = math.hypot(local["vx"], local["vy"])
+    if abs(height) > 0.5 or speed > 0.35:
+        raise MissionStopped(f"On the ground, the Pixhawk reads a height of {height:.1f} m and a speed of {speed:.1f} m/s. Leave the "
+                             "aircraft stationary at its home position. Changing air pressure can also cause this: wait and try again.")
     return local, height
 
 

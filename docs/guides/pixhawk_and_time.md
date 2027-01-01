@@ -12,7 +12,7 @@ Most errors that look like bad vision are really one of three mix-ups: **which w
 | How often | About 20 times a second | Hundreds of times a second |
 | If it stops | The Pixhawk has to notice and land by itself | The drone falls |
 
-In simulation, stopping the Pi during a vision hold let the drone drift 3.7 m before it had landed by itself. So a pilot must always be ready to take over.
+In simulation, stopping the Pi during a vision hold let the drone drift 3.7 m, and 5.3 m another time, before it had landed by itself. So a pilot must always be ready to take over.
 
 The Pi never controls the motors directly. For holding position it sends one message, `ODOMETRY`: "you are here, and I am this sure". The Pixhawk's own filter, **EKF3**, joins it with the accelerometers and gyros.
 
@@ -86,7 +86,7 @@ Height decides the size of everything, so it is worth understanding each source:
 
 A tilted sensor measures a slanted, longer line. We multiply by the cosine of the tilt: 1.50 m at 15° is really 1.45 m.
 
-**We use them together.** The distance sensor finds the ground on takeoff, and air pressure carries the height from there. The accelerometer feels every climb at once, which keeps the height smooth. This is a Kalman filter with five numbers: height, climb rate, how far pressure has wandered, the gap between the Pixhawk's two pressure sensors, and the accelerometer's own error. It also knows how unsure it is. When that reaches 40% of the height, it gives no height, and so no position.
+**We use them together.** The distance sensor finds the ground on takeoff, and the camera carries the height from there: when the ground looks 10% smaller, the drone is about 11% higher. Air pressure stops slow drift, and takes over when the camera sees nothing useful. The accelerometer feels every climb at once, which keeps the height smooth. This is a Kalman filter with seven numbers: height, climb rate, how far pressure has wandered slowly and how far for a moment, the gap between the Pixhawk's two pressure sensors, the accelerometer's own error, and the height at the reference photo. It also knows how unsure it is. When that reaches 40% of the height, it gives no height, and so no position.
 
 The code is in `localnav/height_filter.py`, and [this is how it did on a real flight](../results/pi_and_real_flight.md#height-from-air-pressure).
 

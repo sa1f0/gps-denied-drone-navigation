@@ -5,9 +5,11 @@ MISSIONS = {
     "line": ("Out and back", "Fly forward, return, land.", ("height_m", "distance_m")),
     "square": ("Square", "Fly a 2 × 2 m square, land.", ("height_m",)),
     "flow_hold": ("Vision hold", "Fly out on GPS, hold on the camera, land.", ("height_m", "distance_m", "hold_s")),
+    "flow_line": ("Vision line", "Forward on the camera, land.", ("height_m", "distance_m", "hold_s")),
+    "flow_square": ("Vision square", "A square on the camera, land.", ("height_m", "distance_m", "hold_s")),
     "search": ("Find crosshair", "Search on the camera, land on it.", ("height_m", "side_m", "hold_s", "map_all")),
 }
-ON_VISION = ("flow_hold", "search")
+ON_VISION = ("flow_hold", "flow_line", "flow_square", "search")
 SEARCH_WORDS = dict(SEARCHING="Searching", GOING="Flying to the crosshair", OVER="Over the crosshair", MISSING="No crosshair found", DONE="Search finished")
 STALE_S = 1.5
 LINK_S = 3.
@@ -124,9 +126,10 @@ def plan_words(plan):
         if plan.get("map_all"):
             parts.append("the whole area first")
     if "distance_m" in fields:
-        parts.append(f"{plan['distance_m']:.1f} m forward")
+        parts.append(f"{plan['distance_m']:.1f} m " + ("on each side" if plan["pattern"] == "flow_square" else "forward"))
     if "hold_s" in fields:
-        parts.append(f"{plan['hold_s']:.0f} s {'over the crosshair' if plan['pattern'] == 'search' else 'hold'}")
+        words = dict(search="over the crosshair", flow_line="hover at the end", flow_square="hover at the end")
+        parts.append(f"{plan['hold_s']:.0f} s {words.get(plan['pattern'], 'hold')}")
     if plan.get("slam"):
         parts.append("SLAM corrects the drift" if plan["pattern"] in ON_VISION else "SLAM only watches")
     return f"{name}: " + ", ".join(parts)
