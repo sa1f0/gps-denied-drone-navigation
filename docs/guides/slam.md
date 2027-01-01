@@ -95,7 +95,40 @@ When the camera loses its place, it looks through every photo it kept:
 
 ![A photo compared with all kept photos](../images/steps/unlost.gif)
 
-Ready-made systems are worth trying on recorded data before writing our own. All need a calibrated camera, and the ones with an IMU need good timing.
+## Why not ORB-SLAM3?
+
+[ORB-SLAM3](https://github.com/UZ-SLAMLab/ORB_SLAM3) is the best-known ready-made SLAM. We wrote our own instead ([`slam_map.py`](../../localnav/slam_map.py), [`slam_tracker.py`](../../localnav/slam_tracker.py)). **We have not run both on the same flight, so we can't say ours is more accurate.** The choice is about what each one expects.
+
+| | ORB-SLAM3 | Ours |
+|---|---|---|
+| World | Any 3D scene: rooms, streets, machines | Flat ground, seen from above |
+| What it finds | The camera's place and tilt in 3D, and a cloud of 3D points | Position north and east and the heading, and a picture of the ground |
+| Following the camera | ORB points, matched from photo to photo | Optical flow |
+| Recognising a place | ORB points and a "vocabulary" of typical ones, then a geometry check | RootSIFT points and RANSAC |
+| Repairing the map | Bundle adjustment: camera places and 3D points | A pose graph: the position, direction and size of each photo |
+| Real size with one camera | Only with an IMU | From the drone's height |
+| Tilt, height and heading from the Pixhawk | No input for them | Used for every photo |
+| Memory | 490 to 790 MB, [measured on a Pi 5](https://arxiv.org/abs/2611.16472) with a depth camera | 12 to 16 MB for the map of [our real flight](../results/slam.md#mapping-a-new-place) |
+| Used and tested by others | Very widely | No |
+| Licence | GPLv3 | MIT |
+
+**Is it 2D against 3D?** Mostly, but not because ORB-SLAM3 can't look at flat ground. It solves a harder problem than ours. It has to work out tilt, height and the depth of every point. Our drone already measures its tilt and height, and the ground has almost no depth. With so much known, only position and heading are left to find.
+
+The other reasons:
+
+- **Size.** One camera alone can't tell 1 m from 2 m. ORB-SLAM3 learns it from an IMU, which [its authors](https://arxiv.org/abs/2007.11898) ran 200 times a second and which learns badly when the camera moves slowly. Our drone hovers, and our November recording has the Pixhawk's tilt only 10 times a second.
+- **The result fits the next step.** We need a ground picture to fly on and to compare with a satellite photo, not a cloud of points.
+- **Safety.** In ours, optical flow steers and SLAM only corrects it slowly. We could kill SLAM in simulated flights, and [the drone flew on](../results/slam.md#correcting-the-drone-in-flight-in-simulation).
+
+Speed is *not* a reason. ORB-SLAM3 took [26 to 62 ms per photo](https://arxiv.org/abs/2611.16472) on a Pi 5, which is fast enough for 15 or more a second.
+
+**Where ORB-SLAM3 is the better choice:** walls, stairs, trees or buildings in view, a camera that looks forward, or a depth camera such as the Gemini 335L. Ours bends the map when the ground isn't flat.
+
+**What a fair comparison needs:** the same real flight through both, with the true positions. ORB-SLAM3's path from pictures alone must first be stretched to the right size, and then ours must be too. This is still to do.
+
+## Other ready-made systems
+
+All need a calibrated camera, and the ones with an IMU need good timing.
 
 | System | Uses | Good to know |
 |---|---|---|
