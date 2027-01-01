@@ -16,6 +16,7 @@ from .field_replay import NADIR_TO_BODY
 from .flow_inputs import ClockMap, HeightTracker, History
 from .flow_odometry import FlowOdometry
 from .geometry import body_to_ned
+from .height_filter import HeightFilter
 
 
 # The Camera Module 3 zooms a little as it focuses: 1.4% from focus 2.99 to 0.67. Measured on our camera on
@@ -34,7 +35,14 @@ class PipelineConfig:
     attitude_delay_ms: float = 0.
     camera_frd: tuple = (0., 0., 0.)
     range_frd: tuple = (0., 0., 0.)
+    use_pressure: bool = False            # Height from pressure and the rangefinder together, at any height.
     lens_position: float | None = None    # The camera's focus now. Corrects a calibration made at another focus.
+
+
+    @property
+    def reach_m(self):
+        """How high the height can be known."""
+        return math.inf if self.use_pressure else self.max_range_m
 
 
 @dataclass(frozen=True)
@@ -77,7 +85,7 @@ class FlowPipeline:
     def __init__(self, config=None):
         self.config = config or PipelineConfig()
         self.attitude, self.clock = History(angular=True), ClockMap()
-        self.heights = HeightTracker(self.config.range_frd, self.config.camera_frd, self.config.max_range_m)
+        self.heights = (HeightFilter if self.config.use_pressure else HeightTracker)(self.config.range_frd, self.config.camera_frd, self.config.max_range_m)
         self.mount = body_to_ned(0, 0, math.radians(self.config.camera_yaw_deg)) @ NADIR_TO_BODY
         self.lens = self.flow = None
 
@@ -88,9 +96,18 @@ class FlowPipeline:
         elif name == "DISTANCE_SENSOR":
             slant = downward_range_m(fields)
             if slant is not None:
-                self.heights.add_range(received_s, slant)
+                if not self.config.use_pressure:
+                    self.heights.add_range(received_s, slant)
+                elif self.attitude.times:
+                    self.heights.add_range(received_s, slant, body_to_ned(*self.attitude.values[-1]))
         elif name == "SCALED_PRESSURE" and finite(fields.get("press_abs")):
             self.heights.add_pressure(received_s, fields["press_abs"])
+        elif name == "RAW_IMU" and self.config.use_pressure and self.attitude.times:
+            if all(finite(fields.get(k)) for k in ("xacc", "yacc", "zacc")):
+                self.heights.add_acceleration(received_s, [fields[k] * 9.80665e-3 for k in ("xacc", "yacc", "zacc")],
+                                              body_to_ned(*self.attitude.values[-1]))
+        elif name == "SCALED_PRESSURE2" and self.config.use_pressure and finite(fields.get("press_abs")):
+            self.heights.add_pressure(received_s, fields["press_abs"], 1)
 
     def ready(self, time):
         """True once attitude from both sides of this capture time has arrived."""

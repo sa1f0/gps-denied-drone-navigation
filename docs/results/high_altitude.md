@@ -28,7 +28,7 @@ Typical error over the whole route, and in brackets the error back at the start,
 
 ## What a high-flying version needs
 
-1. **A height that is right to 1 or 2%.** Our height sensor stops at about 1 m. Either a long-range laser rangefinder, or the Pixhawk's barometer together with the known height of the terrain.
+1. **A height that is right to 1 or 2%.** Our height sensor is right only below about 0.6 m, and [air pressure](pi_and_real_flight.md#height-from-air-pressure) wanders by 10 to 40 cm. Either a long-range laser rangefinder, or the Pixhawk's barometer together with the known height of the terrain.
 2. **Matching to a satellite map**, which the [neural network](../guides/neural_network.md) was made for. A match gives a true position, so it corrects height and heading errors too. The [filter](../guides/sensor_fusion.md) already learns both from map matches in simulation.
 3. **A camera whose tilt is known.** 1° wrong moves the point below the drone by 1.7 m at 100 m. A gimbal or a careful calibration solves this.
 4. **Limits that grow with height**, in the flight program.

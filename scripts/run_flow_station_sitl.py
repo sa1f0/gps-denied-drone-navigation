@@ -21,7 +21,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
-from run_flow_hold_sitl import (CAMERA_FRD, LIMIT_M, RANGE_FRD, RC_PORT, UDP_PORT, Simulator, firmware_binary, grounded,
+from run_flow_hold_sitl import (blow, real_sensors, CAMERA_FRD, LIMIT_M, RANGE_FRD, RC_PORT, UDP_PORT, Simulator, firmware_binary, grounded,
                                 start_arducopter, start_gazebo, until)
 import cv2
 import numpy as np
@@ -234,15 +234,17 @@ async def fly(name, case, binary, folder):
         station = Station(emit, folder, make_camera=lambda s, d: SimCamera(simulator, s, d), clock=simulator.clock, need_pilot=not case.get("lua"),
                           make_link=lambda **k: Link(server_port=50058, **k))
         texts, inner = [], station._message
-        station._message = lambda n, f, ns: (texts.append(dict(f)) if n == "STATUSTEXT" else None, inner(n, f, ns))
+        real = real_sensors(simulator, np.random.default_rng(5))      # Our laser and air pressure as recorded, not perfect ones.
+        station._message = lambda n, f, ns: (texts.append(dict(f)) if n == "STATUSTEXT" else None, inner(n, real(n, f), ns))
         sticks = [1500, 1500, 1000, 1500]     # The Pixhawk only arms with the throttle down.
-        config = dict(hfov_deg=66., camera_frd=CAMERA_FRD, range_frd=RANGE_FRD, slam=bool(case.get("slam")))
+        config = dict(hfov_deg=66., camera_frd=CAMERA_FRD, range_frd=RANGE_FRD, use_pressure=True, slam=bool(case.get("slam")))
         first = lambda kind, **match: next((e for e in seen if e["kind"] == kind and all(e.get(k) == v for k, v in match.items())), None)
         jobs = [asyncio.create_task(radio(sticks)), asyncio.create_task(station.report())]
         try:
             await station.handle(dict(do="camera", on=True, settings=dict(lens_position=.67)))
             await station.handle(dict(do="fc", address=f"udpin://127.0.0.1:{UDP_PORT}"))
             await until(lambda: (station.link.fresh("GPS_RAW_INT", 3) or {}).get("fix_type", 0) >= 3, 90, "No GPS fix")
+            jobs.append(asyncio.create_task(blow(station.link, "rough", simulator.clock)))
             ask = await try_modes(station, seen, result) if name == "modes" else None
             if case.get("check"):
                 await try_check(station, seen, sticks, result, config)

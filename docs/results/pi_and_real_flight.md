@@ -78,17 +78,25 @@ The readings also get too low: right to 2 cm below 0.6 m, 0.17 m too low at 0.8 
 
 ### Height from air pressure
 
-The Pixhawk logged two pressure sensors on this flight. We tested whether they can replace the height sensor higher up. The drone was 0.65 to 3.1 m high in the first pass and 0.2 to 2.2 m in the second. Errors are typical / 95%.
+The flight program now combines air pressure, the height sensor (a VL53L0X laser) and the accelerometer. Each does what it is good at:
 
-| Height used for optical flow, first pass | Height error | Flow lost track | Flow error after 8 m |
-|---|---|---|---|
-| True height | none | 5 times | 0.15 / 0.29 m |
-| **Pressure, set by the height sensor below 0.6 m** | 0.15 / 0.38 m | 5 times | 0.22 / 0.43 m |
-| As the flight program works now | 0.75 / 2.01 m | 31 times | never got that far |
+- **The laser finds the ground.** Of 86 readings below 0.45 m on this flight, 85 were right, nearly always to 5 cm. One odd reading is ignored: low readings must go on for 0.3 s without a gap to overrule pressure. From 0.45 to 0.6 m, 12% were far too low, so those count only if pressure agrees. Higher readings only mean "at least this high", because this laser was never clearly too high.
+- **Pressure carries the height from there,** at any altitude.
+- **The accelerometer keeps it smooth.** Pressure readings jitter by 13 to 20 cm. Optical flow loses track when the height jumps between pictures.
 
-In the second pass, pressure was off by 0.14 / 0.40 m and the present way by 0.30 / 0.96 m.
+We replayed the flight with it, using only readings that had already arrived. The drone was 0.65 to 3.1 m high in the first pass and 0.2 to 2.2 m in the second. Errors are typical / 95%.
 
-The flight program uses the height sensor and only bridges gaps of 2 seconds with pressure. So it believes the sensor when it reads too low. **Using pressure this way is not in the flight program yet.** This is one flight on one day, worked out afterwards, with the true heading. Wind, warming up and flying close to the ground all move the pressure reading.
+| Height used for optical flow | Height error, first pass | Second pass | Flow lost track, first pass | Flow error after 8 m, first pass |
+|---|---|---|---|---|
+| True height | none | none | 5 times | 0.15 / 0.29 m |
+| **Pressure, laser and accelerometer** | 0.19 / 0.37 m | 0.11 / 0.41 m | 5 times | 0.29 / 0.54 m |
+| Laser, with pressure for short gaps (before) | 0.75 / 2.01 m | 0.30 / 0.96 m | 31 times | never got that far |
+
+**How steady is pressure?** We checked every recording that was long enough, nine from four days. Parked, it moved about 0.1 m in 30 seconds and up to 0.35 m. Over 2 to 5 minutes it moved about 0.2 m. It wandered just as much parked as flying, and we saw no clear effect of the propellers. So it is outdoor air, and no filter can remove it without another look at the ground. The flow above used the true heading, and it is one flight on one day.
+
+At 1.5 m, 0.2 m is 13% of every distance. At 5 m the same 0.2 m would be 4%. We have no real recording that high yet.
+
+**In simulation,** with this pressure and this laser, 60 s holds at 1.5 to 5 m passed and 20 m routes did not. [The flights](../optical_flow_hold.md#height-from-air-pressure).
 
 ## Live map
 

@@ -32,7 +32,7 @@ LENSES = {"Standard (66°)": 66., "Wide (102°)": 102.}
 SESSION_WORDS = dict(datasets="Camera and flight data", guided="GPS mission", preflight="Preflight check", lab_focus="Focus test",
                      lab_camera="Photo or clip", hardware="Hardware check", maps="Map")
 DEFAULTS = dict(host="raspberrypi.local", user="pi", project="geolocalization-dev", key="", device="", baud=115200, lens_position=None,
-                exposure_us=None, gain=1., fps=20, size="1280 × 720", lens="Standard (66°)", camera_yaw_deg=0., max_range_m=2.,
+                exposure_us=None, gain=1., fps=20, size="1280 × 720", lens="Standard (66°)", camera_yaw_deg=0., max_range_m=2., use_pressure=True,
                 camera_frd=[0., 0., 0.], range_frd=[0., 0., 0.], calibration=False, height_m=1.5, distance_m=2., hold_s=60., desk_height_m=1., slam=False, side_m=5., over_s=10., map_all=False)
 
 
@@ -113,7 +113,7 @@ class Window(QMainWindow):
 
     def vision_config(self):
         s = self.settings
-        return dict(hfov_deg=LENSES[s["lens"]], camera_yaw_deg=s["camera_yaw_deg"], max_range_m=s["max_range_m"],
+        return dict(hfov_deg=LENSES[s["lens"]], camera_yaw_deg=s["camera_yaw_deg"], max_range_m=s["max_range_m"], use_pressure=s["use_pressure"],
                     camera_frd=s["camera_frd"], range_frd=s["range_frd"], calibration="calibration/camera.json" if s["calibration"] else None, slam=s["slam"])
 
     # Layout ----------------------------------------------------------------------------
@@ -271,7 +271,7 @@ class Window(QMainWindow):
         inner.addWidget(self.attitude, alignment=Qt.AlignmentFlag.AlignHCenter)
         grid = QGridLayout()
         grid.setHorizontalSpacing(18)
-        self.readings = dict(range=Reading("Height above ground", "m", tip="From the downward rangefinder"),
+        self.readings = dict(range=Reading("Height above ground", "m", tip="From the downward rangefinder alone. With vision running: air pressure and rangefinder together, if that is on in Setup"),
                              altitude=Reading("Height above launch", "m", tip="From the Pixhawk"),
                              speed=Reading("Speed", "m/s"), climb=Reading("Climb", "m/s"))
         for index, item in enumerate(self.readings.values()):
@@ -484,6 +484,11 @@ class Window(QMainWindow):
         self.calibration.toggled.connect(lambda v: self.change("calibration", v))
         for name, box in (("Camera turned clockwise", yaw), ("Rangefinder reaches", reach), ("Camera Module 3 lens", lens)):
             inner.addLayout(row(label(name, "muted"), box, stretch=0))
+        pressure = QCheckBox("Height from air pressure and the rangefinder together")
+        pressure.setChecked(s["use_pressure"])
+        pressure.setToolTip("The rangefinder finds the ground on takeoff. Air pressure carries the height from there, above what the rangefinder can see.")
+        pressure.toggled.connect(lambda v: self.change("use_pressure", v))
+        inner.addWidget(pressure)
         inner.addWidget(self.calibration)
         inner.addWidget(label("Without a calibration file the app assumes a perfect lens. That is fine for a first look, not for flying.", "small", wrap=True))
         inner.addStretch()
@@ -852,7 +857,8 @@ class Window(QMainWindow):
 
         self.attitude.set(shown.get("roll"), shown.get("pitch"), shown.get("yaw"))
         for name, reading in self.readings.items():
-            reading.set(shown.get(name))
+            # The rangefinder alone reads too low above about 0.8 m in daylight.
+            reading.set(vision["height"] if name == "range" and vision and "height" in vision else shown.get(name))
         self.show_checks(rows)
 
         notes = []

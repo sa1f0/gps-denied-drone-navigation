@@ -81,12 +81,16 @@ Height decides the size of everything, so it is worth understanding each source:
 | Source | Good at | Bad at |
 |---|---|---|
 | Distance sensor | True distance to the ground, to a few cm | Range. Ours read too low above 0.8 m in a real flight, and mostly stopped answering above 1.2 m. Sunlight and dark or shiny ground can make it worse |
-| Air pressure | Works at any height | Drifts with weather, wind and the propellers' own air. Fine for a second or two |
+| Air pressure | Works at any height | Wanders by 10 to 40 cm outdoors, and each reading jitters |
 | GPS height | Works everywhere outside | Wrong by metres. We don't use it |
 
 A tilted sensor measures a slanted, longer line. We multiply by the cosine of the tilt: 1.50 m at 15° is really 1.45 m.
 
-If the distance sensor drops out, air pressure takes over for up to two seconds. After that the program says it has no height, and gives no position.
+**We use them together.** The distance sensor finds the ground on takeoff, and air pressure carries the height from there. The accelerometer feels every climb at once, which keeps the height smooth. This is a Kalman filter with five numbers: height, climb rate, how far pressure has wandered, the gap between the Pixhawk's two pressure sensors, and the accelerometer's own error. It also knows how unsure it is. When that reaches 40% of the height, it gives no height, and so no position.
+
+The code is in `localnav/height_filter.py`, and [this is how it did on a real flight](../results/pi_and_real_flight.md#height-from-air-pressure).
+
+The older way is still there, by switching off **Height from air pressure and the rangefinder together** in the app's **Setup**. It believes the distance sensor, and uses pressure for gaps of up to two seconds. The picture above shows that one.
 
 ## Heading
 

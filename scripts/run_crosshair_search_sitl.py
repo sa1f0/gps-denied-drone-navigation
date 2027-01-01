@@ -81,7 +81,7 @@ async def fly(name, case, binary, folder):
         stack.callback(simulator.close)
         await sim.until(lambda: simulator.time is not None, 30, "No Gazebo pose messages")
         clock = simulator.clock
-        config = PipelineConfig(hfov_deg=HFOV, camera_frd=sim.CAMERA_FRD, range_frd=sim.RANGE_FRD)
+        config = PipelineConfig(hfov_deg=HFOV, camera_frd=sim.CAMERA_FRD, range_frd=sim.RANGE_FRD, use_pressure=True)
         recorder = Recorder(folder / "session", clock(), dict(case=name, simulation=True))
         stack.callback(recorder.close)
         pool = slam_process(config=config)
@@ -90,8 +90,10 @@ async def fly(name, case, binary, folder):
                                 recorder=recorder, clock=clock)
         hand = None
 
+        real = sim.real_sensors(simulator, np.random.default_rng(5))
+
         def receive(message, fields, _):
-            now = clock()
+            now, fields = clock(), real(message, fields)
             runtime.receive(message, fields, now)
             if hand:
                 hand.receive(message, fields, now)
@@ -110,6 +112,7 @@ async def fly(name, case, binary, folder):
             tasks.append(asyncio.create_task(sim.radio()))
             await link.connect(f"udpin://127.0.0.1:{sim.UDP_PORT}", request_streams=False)
             await observe(link, tuple((dict(STREAMS) | dict(FLOW_STREAMS) | {32: 20, 242: 1}).items()))
+            tasks.append(asyncio.create_task(sim.blow(link, "rough", clock)))
             await sim.until(lambda: "AUTOPILOT_VERSION" in link.latest, 10, "The FC did not report its firmware")
             result["firmware"] = firmware_version(link.latest.get("AUTOPILOT_VERSION", (0, {}))[1])
             if result["firmware"] != FIRMWARE:

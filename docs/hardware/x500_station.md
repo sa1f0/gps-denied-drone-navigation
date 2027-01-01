@@ -272,7 +272,7 @@ Every mission is recorded on the Pi if the camera is on. On **Logs**, choose a r
 
 ## Before the first vision hold
 
-- **Height sensor:** in our real flight it was right below 0.6 m. At 1.4 to 1.6 m it answered only 36% of the time, and read about 0.6 m too low. The vision hold flies at 1.5 m or higher, so this must be fixed or the sensor replaced first. [The measurements](../results/pi_and_real_flight.md).
+- **Height sensor:** in our real flight it was right below 0.6 m. At 1.4 to 1.6 m it answered only 36% of the time, and read about 0.6 m too low. So leave **Height from air pressure and the rangefinder together** switched on in **Setup**. It needs the height sensor only near the ground, so **always take off from the ground with vision running**. It has flown in simulation only: holds passed, and [20 m routes were up to 1 m off](../optical_flow_hold.md#height-from-air-pressure). The drone itself also rises and sinks with the air pressure, by up to 0.5 m in those flights, so leave room below. [The measurements](../results/pi_and_real_flight.md#height-from-air-pressure).
 - **Which way the camera faces.** In our November recording it was mounted backwards. Set **Camera turned clockwise** in **Setup** to 180 if the top of the picture shows what is behind the drone.
 - Calibration file made at the image size you fly with, saved on the Pi as `calibration/camera.json`. [Calibrate the lens](#calibrate-the-lens) makes one, and so do the [3D-printed tiles](tag_tiles.md).
 - Camera and height sensor positions measured and entered in **Setup**.

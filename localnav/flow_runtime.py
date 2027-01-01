@@ -24,8 +24,8 @@ from .flow_pipeline import FlowPipeline, PipelineConfig
 from .geometry import body_to_ned
 from .mavlink import odometry_fields
 
-# message ID, Hz: heartbeat, status, pressure, attitude, rangefinder.
-STREAMS = ((0, 1), (1, 2), (29, 10), (30, 50), (132, 20))
+# message ID, Hz: heartbeat, status, accelerometer, two pressure sensors, attitude, rangefinder.
+STREAMS = ((0, 1), (1, 2), (27, 50), (29, 10), (137, 10), (30, 50), (132, 20))
 # Read from ArduPilot 4.7.2. Source set 1 stays on GPS and set 2 is vision.
 VISION_PARAMETERS = {"AHRS_EKF_TYPE": 3, "EK3_ENABLE": 1, "EK3_SRC2_POSXY": 6, "EK3_SRC2_VELXY": 6,
                      "EK3_SRC2_POSZ": 1, "EK3_SRC2_VELZ": 0, "EK3_SRC2_YAW": 1, "VISO_TYPE": 1}
@@ -238,7 +238,7 @@ async def live(args):
     from .mavlink import Link
     from .x500_preflight import observe
     config = PipelineConfig(calibration=args.calibration, hfov_deg=args.hfov_deg, camera_yaw_deg=args.camera_yaw_deg,
-        max_range_m=args.max_range_m, camera_frd=tuple(args.camera_frd), range_frd=tuple(args.range_frd))
+        max_range_m=args.max_range_m, use_pressure=args.use_pressure, camera_frd=tuple(args.camera_frd), range_frd=tuple(args.range_frd))
     folder = args.output or Path("output") / f"flow_live_{datetime.now():%Y%m%d_%H%M%S}"
     recorder = Recorder(folder, time.monotonic(), dict(settings=clean(vars(args) | {"output": str(folder)})))
     runtime = FlowRuntime(FlowPipeline(config), recorder=recorder)
@@ -296,6 +296,7 @@ def main():
                         help="Camera position from the Pixhawk in metres: forward, right, down")
     parser.add_argument("--range-frd", type=float, nargs=3, default=(0., 0., 0.), metavar=("F", "R", "D"))
     parser.add_argument("--max-range-m", type=float, default=2.)
+    parser.add_argument("--use-pressure", action="store_true", help="height from air pressure and the rangefinder together")
     parser.add_argument("--width", type=int, default=1280)
     parser.add_argument("--height", type=int, default=720)
     parser.add_argument("--fps", type=float, default=20.)

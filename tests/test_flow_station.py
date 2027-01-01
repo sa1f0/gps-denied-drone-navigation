@@ -13,6 +13,7 @@ import unittest
 import numpy as np
 
 from localnav.flow_mission import Plan
+from localnav.flow_pipeline import PipelineConfig
 from localnav.flow_runtime import FlowRuntime
 from localnav.flow_station import Emitter, Station, streams
 from localnav.live_camera import control_values, picture_quality
@@ -225,6 +226,9 @@ class PartsTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 Plan(**(dict(pattern="hover") | bad)).check()
         Plan("flow_hold", 1.8, 2., 60.).check(2.)
+        with self.assertRaises(ValueError):
+            Plan("flow_hold", 3., 2., 60.).check(PipelineConfig().reach_m)
+        Plan("flow_hold", 5., 2., 60.).check(PipelineConfig(use_pressure=True).reach_m)
 
     def test_camera_controls(self):
         self.assertTrue(control_values(dict(fps=20))["AeEnable"])

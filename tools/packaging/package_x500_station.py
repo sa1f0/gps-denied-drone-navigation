@@ -17,7 +17,7 @@ PAGES = "https://github.com/sa1f0/gps-denied-drone-navigation/blob/main/docs"
 PI = ("localnav/__init__.py", "localnav/mavlink.py", "localnav/x500_preflight.py", "localnav/x500_guided.py",
       "localnav/guided_camera.py", "localnav/companion.py", "localnav/dataset.py", "localnav/dataset_camera.py", "localnav/live_camera.py",
       "localnav/geometry.py", "localnav/field_replay.py", "localnav/field_registration.py", "localnav/feature_matching.py",
-      "localnav/retrieval.py", "localnav/tiling.py", "localnav/flow_odometry.py", "localnav/flow_inputs.py",
+      "localnav/retrieval.py", "localnav/tiling.py", "localnav/flow_odometry.py", "localnav/flow_inputs.py", "localnav/height_filter.py",
       "localnav/flow_pipeline.py", "localnav/flow_runtime.py", "localnav/flow_hold.py", "localnav/flow_mission.py",
       "localnav/flow_station.py", "localnav/flight_modes.py", "localnav/moving_things.py", "localnav/fast_math.py",
       "localnav/registration.py", "localnav/registration_verified.py", "localnav/slam_map.py", "localnav/slam_tracker.py", "localnav/slam_runtime.py", "localnav/station_map.py",

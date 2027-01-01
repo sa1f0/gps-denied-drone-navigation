@@ -49,6 +49,11 @@ CASES = {
     "gps_jump": dict(gps_jump=(15., 40.)),
     "loss_long": dict(blank=(20., math.inf)),
     "pi_stops": dict(stop_at=20.),
+    # Air pressure as recorded on 17 November 2026, and the laser as it read in daylight on that flight.
+    "air_calm": dict(air="calm", daylight=True, pressure=True),
+    "air_gusty": dict(air="gusty", daylight=True, pressure=True),
+    "air_rough": dict(air="rough", daylight=True, pressure=True),
+    "air_laser_only": dict(air="calm", daylight=True),      # The height as it was before. Expected to fail.
     "slam_dies": dict(kill_slam=40.),      # Only with --slam: its process is killed in mid-flight.
 }
 ALTITUDE, LEG_M, LIMIT_M = 1.5, 2., .5
@@ -72,6 +77,42 @@ def ground_texture(path, seed=4, metres=12, pixels=4096):
     cv2.imwrite(str(path), cv2.cvtColor(np.clip(image, 0, 255).astype(np.uint8), cv2.COLOR_GRAY2BGR))
 
 
+def daylight(height, rng):
+    """What our VL53L0X answers in cm at a true height: often nothing, and too little (docs/results/pi_and_real_flight.md)."""
+    steps = (.4, .5, .7, .9, 1.1, 1.3, 1.5, 1.8, 2.5)
+    if rng.random() > np.interp(height, steps, (1, 1, .95, .85, .70, .43, .36, .09, .09)):
+        return None
+    share = np.interp(height, steps, (1, .95, .88, .81, .71, .69, .62, .46, .30))
+    return round(100 * height * (share + (rng.normal(0, .08) if height > .6 else 0)))
+
+
+def real_sensors(simulator, rng, laser=True, air=True):
+    """Turns the simulator's perfect laser and pressure messages into ones like our own."""
+    rest = []
+
+    def change(message, fields):
+        if laser and message == "DISTANCE_SENSOR" and simulator.up is not None:
+            rest.append(simulator.up) if not rest else None      # On its legs the laser reads zero.
+            return fields | dict(current_distance=daylight(simulator.up - rest[0], rng) or 0)
+        if air and message.startswith("SCALED_PRESSURE"):        # Each real reading also jitters.
+            return fields | dict(press_abs=fields["press_abs"] - .11 * rng.normal(0, .13 if message.endswith("2") else .2))
+        return fields
+    return change
+
+
+async def blow(link, air, clock, note=lambda **_: None):
+    """Recorded pressure wander. The FC feels it too, so it also climbs and sinks with it."""
+    wander = json.loads((ROOT / "config/pressure_wander.json").read_text(encoding="utf-8"))[air]
+    t0 = clock()
+    while True:
+        at = clock() - t0      # Forwards, then backwards, so there is never a jump.
+        value = float(np.interp(at % (2 * len(wander) - 2), range(2 * len(wander) - 1), wander + wander[-2::-1]))
+        for name in ("SIM_BARO_GLITCH", "SIM_BAR2_GLITCH"):
+            await link.send("PARAM_SET", dict(target_system=1, target_component=1, param_id=name, param_value=value, param_type=9))
+        note(t=clock(), event="air", metres=value)
+        await asyncio.sleep(.5)
+
+
 class Simulator:
     """Camera images, simulation time and a truth log from Gazebo."""
 
@@ -83,7 +124,7 @@ class Simulator:
         self.time = self.wall = None
         self.latest = -math.inf
         self.rate, self.on_image, self.sequence = 1., None, 0
-        self.first = None
+        self.first = self.up = None
         self.truth = truth_path.open("w", encoding="utf-8")
         self.node = Node()
         if not (self.node.subscribe(Pose_V, f"/world/{WORLD}/pose/info", self._pose)
@@ -106,6 +147,7 @@ class Simulator:
                 if pose.name == "local_iris" and not self.truth.closed:
                     # Gazebo is east, north, up.
                     p, q = pose.position, pose.orientation
+                    self.up = p.z
                     self.truth.write(json.dumps(dict(t=stamp, n=p.y, e=p.x, up=p.z, q=[q.w, q.x, q.y, q.z])) + "\n")
 
     def _image(self, message):
@@ -202,7 +244,7 @@ def grounded(link):
     return bool(beat) and not beat["base_mode"] & 128
 
 
-async def fly(name, fault, binary, folder, hold_s, encoders=None, laps=0, own_map=None, slam=False):
+async def fly(name, fault, binary, folder, hold_s, encoders=None, laps=0, own_map=None, slam=False, altitude=ALTITUDE):
     result = dict(case=name, fault={k: str(v) for k, v in fault.items()}, engine="Gazebo Iris, ArduCopter SITL",
                   phase="start", legs=[], passed=False)
     tasks, armed = [], False
@@ -214,7 +256,7 @@ async def fly(name, fault, binary, folder, hold_s, encoders=None, laps=0, own_ma
         await until(lambda: simulator.time is not None, 30, "No Gazebo pose messages")
         clock = simulator.clock
         config = PipelineConfig(hfov_deg=66., camera_yaw_deg=fault.get("camera_yaw_deg", 0.), camera_frd=CAMERA_FRD,
-                                range_frd=RANGE_FRD)
+                                range_frd=RANGE_FRD, use_pressure=fault.get("pressure", False))
         recorder = Recorder(folder / "session", clock(), dict(case=name, simulation=True))
         stack.callback(recorder.close)
         if encoders:
@@ -243,8 +285,11 @@ async def fly(name, fault, binary, folder, hold_s, encoders=None, laps=0, own_ma
         hand = None
         started = []
 
+        real = real_sensors(simulator, np.random.default_rng(5), "daylight" in fault, "air" in fault)
+
         def receive(message, fields, _):
             now = clock()
+            fields = real(message, fields)
             if message == "DISTANCE_SENSOR" and "range_scale" in fault:
                 fields = fields | dict(current_distance=round(fields["current_distance"] * fault["range_scale"]))
             runtime.receive(message, fields, now)
@@ -283,6 +328,8 @@ async def fly(name, fault, binary, folder, hold_s, encoders=None, laps=0, own_ma
             simulator.on_image = image
             flow_task = asyncio.create_task(runtime.run())
             tasks.append(flow_task)
+            if "air" in fault:
+                tasks.append(asyncio.create_task(blow(link, fault["air"], clock, lambda **row: recorder.add("events", row))))
             parameters = await read_parameters(link, (*X500_EKF, "GPS1_TYPE", "GPS_HDOP_GOOD", "ARMING_SKIPCHK"))
             await until(lambda: (link.fresh("GPS_RAW_INT", 3) or {}).get("fix_type", 0) >= 3, 90, "No simulated GPS fix")
             result["phase"] = "preflight"
@@ -293,12 +340,12 @@ async def fly(name, fault, binary, folder, hold_s, encoders=None, laps=0, own_ma
             writer.writeheader()
             flight = Flight(link, parameters, writer, result, on_armed=lambda: recorder.add("events", dict(t=clock(), event="armed")))
             armed = True
-            yaw, down = await flight.arm_and_takeoff(ALTITUDE, baseline)
+            yaw, down = await flight.arm_and_takeoff(altitude, baseline)
             print(f"{name}: took off on GPS", flush=True)
             hand = HandOver(link, runtime, down, HoldSettings(hold_s=hold_s, lost_grace_s=fault.get("grace", 0.)),
                             result, CAMERA_FRD)
             end = route_offsets("line", LEG_M, yaw)[0]
-            await flight.fly_leg(1, (0., 0.), end, yaw, down, ALTITUDE)
+            await flight.fly_leg(1, (0., 0.), end, yaw, down, altitude)
             result["phase"] = "vision hold"
 
             def begin():
@@ -437,6 +484,16 @@ def judge(name, fault, result, folder, hold_s):
         else:
             result["passed"] = bool(landed and result["held_s"] >= hold_s and score["max_m"] <= LIMIT_M)
     heights = [r["up"] for r in truth if begin + 2 < r["t"] < begin + 15]
+    flow = [json.loads(line) for line in (folder / "session/flow.jsonl").read_text().splitlines()]
+    flow = [r for r in flow if begin <= r["seconds"] <= result.get("hold_end_s", 0)]
+    known = np.array([(r["seconds"], r["height_m"]) for r in flow if r["height_m"]]).reshape(-1, 2)
+    up = np.interp(known[:, 0], [r["t"] for r in truth], [r["up"] for r in truth])
+    low = min(r["up"] for r in truth)
+    result["height"] = dict(known=len(known) / max(1, len(flow)), true_lowest=float(min(up - low, default=0)), true_highest=float(max(up - low, default=0)),
+                            resets=flow[-1]["resets"] - flow[0]["resets"] if flow else None,
+                            # The camera is .08 m below the FC, which rests .195 m above the ground.
+                            error_typical=float(np.median(abs(known[:, 1] - (up - low + .115)))) if len(known) else None,
+                            error_95=float(np.percentile(abs(known[:, 1] - (up - low + .115)), 95)) if len(known) else None)
     result["true_height_m"] = float(np.median(heights)) if heights else None
 
 
@@ -446,6 +503,7 @@ async def main():
     parser.add_argument("--repeat", type=int, default=1)
     parser.add_argument("--hold-s", type=float, default=60.)
     parser.add_argument("--laps", type=int, default=0, help="fly this many 20 m loops on vision instead of a hold")
+    parser.add_argument("--height", type=float, default=ALTITUDE)
     parser.add_argument("--map-encoders", type=Path, help="also match a map, with the networks in this folder")
     parser.add_argument("--map", type=Path, help="folder from build_ground_map.py, used instead of a copy of the ground")
     parser.add_argument("--slam", action="store_true", help="correct flow with a map drawn during the flight")
@@ -469,7 +527,7 @@ async def main():
                 try:
                     result = await fly(case, CASES[case], binary, folder, args.hold_s,
                                        args.map_encoders and args.map_encoders.resolve(), args.laps,
-                                       args.map and args.map.resolve(), args.slam)
+                                       args.map and args.map.resolve(), args.slam, args.height)
                 except Exception as error:
                     result = dict(case=case, passed=False, error=f"{type(error).__name__}: {error}")
                 (folder / "result.json").write_text(json.dumps(result, indent=2, default=str))
@@ -478,7 +536,7 @@ async def main():
             results.append(result)
             shown = result.get("true_drift") or result.get("true_drift_until_landed") or {}
             print(f"{'PASS' if result['passed'] else 'FAIL'} {label}: true drift {shown.get('max_m')} m, "
-                  f"held {result.get('held_s')} s, route {result.get('route')} {result.get('error', '')}", flush=True)
+                  f"held {result.get('held_s')} s, route {result.get('route')} height {result.get('height')} {result.get('error', '')}", flush=True)
             (output / "summary.json").write_text(json.dumps(results, indent=2, default=str))
     print(output)
     return 0 if all(r["passed"] for r in results) else 1

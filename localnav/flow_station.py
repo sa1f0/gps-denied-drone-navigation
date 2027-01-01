@@ -28,6 +28,7 @@ from .flight_report import make_report
 from .flow_mission import ON_VISION, FlowMission, Plan
 from .flow_pipeline import FlowPipeline, PipelineConfig
 from .flow_runtime import SILENCE_S, STREAMS as FLOW_STREAMS, FlowRuntime, Output, Recorder
+from .geometry import body_to_ned
 from .lens_calibration import Collector, finish, save
 from .live_camera import LiveCamera, picture_quality
 from .mavlink import Link
@@ -43,7 +44,7 @@ URGENT = {"land", "cancel", "go"}   # These never wait behind a slower request.
 SAVE_MAP_S = 15.
 BOARD_EVERY_S, BOARD_THREADS = .25, 2     # Looking without a pause on all four cores took the Pi from 2.6 to 7.1 W.
 SLAM_EVERY_S = .4                    # More often slows the flow on the Pi and corrects no better.
-CONFIG_KEYS = ("hfov_deg", "camera_yaw_deg", "max_range_m", "camera_frd", "range_frd")
+CONFIG_KEYS = ("hfov_deg", "camera_yaw_deg", "max_range_m", "use_pressure", "camera_frd", "range_frd")
 
 
 def streams():
@@ -557,7 +558,7 @@ class Station:
         self.idle()
         if not self.link:
             raise RuntimeError("Connect the Pixhawk first.")
-        plan = Plan(**plan).check(self.pipeline_config(config).max_range_m)
+        plan = Plan(**plan).check(self.pipeline_config(config).reach_m)
         if plan.pattern in ON_VISION and not self.camera:
             raise RuntimeError("Start the camera first. Flying on vision needs it.")
         if self.camera and self.camera.error:
@@ -573,7 +574,7 @@ class Station:
             await self.start_vision(config, folder, search=plan.pattern == "search")
         self.folder = folder
         self.mission = FlowMission(self.link, plan, folder, confirm=self.confirm, runtime=self.runtime,
-            flow_task=self.flow_task, camera_frd=self.vision_config.camera_frd, max_range_m=self.vision_config.max_range_m,
+            flow_task=self.flow_task, camera_frd=self.vision_config.camera_frd, max_range_m=self.vision_config.reach_m,
             phase=self.set_phase, need_pilot=self.need_pilot, on_search=partial(self.emit, "search"))
         self.mission_task = asyncio.create_task(self.run_mission())
 
@@ -925,6 +926,10 @@ class Station:
             values["vision"] = dict(state=self.runtime.state, rate_hz=len(recent), sending=self.runtime.send is not None,
                 delay_ms=number(1000 * self.runtime.latency[-1], 0) if self.runtime.latency else None,
                 skipped=self.runtime.counts["frames_skipped"])
+            pipeline = self.runtime.pipeline
+            if self.vision_config.use_pressure and pipeline.attitude.times:
+                known = pipeline.heights.at(self.clock() - .05, body_to_ned(*pipeline.attitude.values[-1]))
+                values["vision"]["height"] = number(known[0]) if known else None
             if isinstance(self.runtime, SlamRuntime):
                 values["vision"]["slam"] = self.watch_slam()
             if e:

@@ -185,8 +185,8 @@ This code can arm motors and fly a real drone. Test with the propellers off, kee
 
 ## Next
 
-1. Get a height sensor that works above 0.6 m, and put the strip matcher in the flight program.
-2. Calibrate the real camera and fix its focus, then map a place with it and test optical flow along a measured path.
+1. Make the height exact enough for routes. [Air pressure and the laser together](docs/optical_flow_hold.md#height-from-air-pressure) are enough for a hold, in simulation. Also put the strip matcher in the flight program.
+2. Map a place with the calibrated camera, and test optical flow along a measured path.
 3. Hold position by camera in a real flight.
 4. Let the live map (SLAM) correct the real drone's position. The [app](docs/hardware/x500_station.md#correct-the-drift-with-slam) has a switch for it, tested in simulation.
 5. Fly higher, and tie the live map to a satellite map. [What changes at 30 to 100 m](docs/results/high_altitude.md).

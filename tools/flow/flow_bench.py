@@ -36,6 +36,7 @@ class Options:
     stabilised: bool = False
     constant_height_m: float | None = None
     max_range_m: float = 2.
+    use_pressure: bool = False
     attitude_delay_ms: float = 0.
     wait_ms: float = 100.
     start_s: float = 0.
@@ -60,7 +61,7 @@ def replay(session, options):
     waiting = next(telemetry, None)
     pipeline = FlowPipeline(PipelineConfig(options.calibration, options.hfov_deg, options.camera_yaw_deg,
         options.stabilised, options.max_range_m, options.constant_height_m, options.attitude_delay_ms,
-        options.camera_frd, options.range_frd))
+        options.camera_frd, options.range_frd, use_pressure=options.use_pressure))
     lens = None
     rows = []
 
@@ -195,6 +196,7 @@ def main():
     parser.add_argument("--stabilised", action="store_true", help="The gimbal keeps the camera level")
     parser.add_argument("--constant-height-m", type=float)
     parser.add_argument("--max-range-m", type=float, default=2.)
+    parser.add_argument("--use-pressure", action="store_true", help="height from air pressure and the rangefinder together")
     parser.add_argument("--attitude-delay-ms", type=float, default=0.)
     parser.add_argument("--wait-ms", type=float, default=100.)
     parser.add_argument("--start-s", type=float, default=0.)

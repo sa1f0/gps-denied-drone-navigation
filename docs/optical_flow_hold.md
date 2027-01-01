@@ -82,6 +82,8 @@ In the Ubuntu VM, from the project folder:
 ```bash
 python3 scripts/run_flow_hold_sitl.py clean --repeat 5
 python3 scripts/run_flow_hold_sitl.py gps_jump delay100 height10 yaw5 loss1s loss_long pi_stops
+python3 scripts/run_flow_hold_sitl.py air_calm air_gusty air_rough                 # our real pressure wander and laser faults
+python3 scripts/run_flow_hold_sitl.py air_rough --height 3 --laps 1                # a 20 m route at 3 m
 python3 scripts/run_flow_hold_sitl.py clean --map-encoders weights/onnx_v2_small   # with map matching
 python3 scripts/run_flow_hold_sitl.py clean yaw5 --laps 2                          # a 40 m route instead of a hold
 python3 scripts/run_flow_hold_sitl.py clean lean3 slam_dies --laps 4 --slam        # 80 m, corrected by SLAM
@@ -124,6 +126,36 @@ Errors use the simulator's true position. The limit is 0.5 m.
 - These flights were made before the tracker began picking corners in each part of the picture separately. Later flights are listed below.
 
 Three holds repeated with the newer corner picking (`output/simulation/flow_hold_20261229_001908`), all 60 s: no fault 0.061 m, vision lost for 1 s 0.051 m, camera turned 5° 0.081 m.
+
+### Height from air pressure
+
+Flown on 1 January 2027 (Gazebo, ArduCopter 4.7.3, `output/simulation/pressure_height_20270101`). The simulator's air pressure wanders as it did in our own [17 November recording](results/pi_and_real_flight.md#height-from-air-pressure), and the laser reads too low or stays silent as it did that day. The simulated Pixhawk feels the same pressure, so the drone also rises and sinks. "Rough" wandered most: 0.56 m within 10 s. One flight each, limit 0.5 m.
+
+| 60 s vision hold | Largest true drift | True height during the hold |
+|---|---|---|
+| Gusty air, 1.5 m | 0.068 m | 1.18 to 1.54 m |
+| Rough air, 1.5 m | 0.062 m | 1.14 to 1.90 m |
+| Calm air, 3 m | 0.045 m | 2.84 to 3.15 m |
+| Rough air, 3 m | 0.146 m | 2.76 to 3.47 m |
+| Rough air, 5 m | 0.064 m | 4.66 to 5.40 m |
+| Rough air, 1.5 m, the app's own program | 0.053 m | |
+| The same, with SLAM | 0.225 m | |
+| **The older height, calm air, 1.5 m** | never started: vision was not steady | |
+
+The pilot's stick takeover, a GPS jump, losing vision and a stopped Pi passed again too. A crosshair search in rough air found the crosshair and landed 0.44 m from it.
+
+**Routes are not good enough yet.** All four 20 m loops broke the 0.5 m limit. We then replayed the photos of each flight with the true height:
+
+| 20 m loop on vision | Largest error at a corner | Replay, estimated height | Replay, true height |
+|---|---|---|---|
+| Calm air, 1.5 m | **0.62 m** | 0.58 m | 0.18 m |
+| Rough air, 1.5 m | **1.00 m** | 1.12 m | 0.29 m |
+| Rough air, 3 m | **0.58 m** | 0.81 m | 0.30 m |
+| Rough air, 5 m | **0.83 m** | 0.96 m | 1.08 m |
+
+- At 1.5 and 3 m, height is the cause. Flow multiplies every distance by the height, so a hold, which hardly moves, doesn't notice, and a route does.
+- At 5 m something else is the cause. We haven't found it yet.
+- The first 3 m flight failed. Three stray low laser readings in 28 s pulled the height down to 0.5 m. Low readings must now go on for 0.3 s without a gap, and the flights above were made after that fix.
 
 ### The X500 Station Pi program, flown in Gazebo
 
