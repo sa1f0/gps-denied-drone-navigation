@@ -24,6 +24,7 @@ every picture has an unknown lean o too, and its ground points are moved by it, 
 All places and leans are then solved together by least squares.
 """
 from dataclasses import dataclass, field
+import heapq
 import math
 import time
 
@@ -101,8 +102,11 @@ class SlamConfig:
     new_keyframe_overlap: float = .6
     loop_overlap: float = .25
     loop_tries: int = 4
+    hidden_tries: int = 2             # More loops to try, which drift may have hidden from the overlap test.
     recognise_words: int = 150        # Strongest points of each keyframe used to recognise a place.
     recognise_tries: int = 5
+    drift: float = .2                 # Two saved places are never further off than this share of the way between them,
+    max_speed: float = 15.            # and the camera never moves faster than this (m/s) while nothing is seen.
     new_piece_after: int = 5
     max_keyframes: int = 600
     max_stretch: float = 1.6
@@ -216,6 +220,7 @@ class SlamMap:
         self.short_of = np.zeros(0, int)                  # ...and the keyframe each belongs to.
         self.last, self.view = Place("lost"), None
         self.since, self.lost_for = (0., 0.), 0           # Error added by flow since the last SIFT match.
+        self.leeway, self.seconds = 0., None              # How far the camera may be from where it was last known to be.
         self.counts = dict(loops=0, refused_loops=0, joins=0, found_again=0, carried=0, unsure=0, followed=0)
         self.unpacked = {}                                # Grey pictures of the keyframes used last.
         self.solved = None, None, None                    # The solver behind `sigma`, kept until the map changes.
@@ -313,14 +318,49 @@ class SlamMap:
             shares[n] = ((u > 0) & (u < [w, h])).all(1).mean()
         return shares
 
-    def _recognise(self, words):
-        """Keyframes that look most like this picture, compared with all of them at once."""
-        if not len(self.short):
+    def _ways(self, start):
+        """Shortest way from one keyframe to every other one, going only from linked photo to linked photo."""
+        ways, near = np.full(len(self.keyframes), np.inf), [[] for _ in self.keyframes]
+        ends = np.array([(l.a, l.b) for l in self.links], int).reshape(-1, 2)
+        for (i, j), far in zip(ends.tolist(), abs(self.b[ends[:, 0]] - self.b[ends[:, 1]]).tolist()):
+            near[i].append((far, j))
+            near[j].append((far, i))
+        ways[start], queue = 0., [(0., start)]
+        while queue:
+            way, i = heapq.heappop(queue)
+            if way > ways[i]:
+                continue
+            for far, j in near[i]:
+                if way + far < ways[j]:
+                    ways[j] = way + far
+                    heapq.heappush(queue, (way + far, j))
+        return ways
+
+    def _in_reach(self, start, place, matrix, leeway=0.):
+        """Which keyframes this view could show at all. `start` is the keyframe its place was measured from.
+
+        Nothing gets from one end of the map to the other without passing what lies between, so the place of
+        another keyframe can only be wrong by a share of the way there. A loop is a shortcut, and makes that less.
+        Where unlinked pieces of map lie isn't known, so they always count.
+        """
+        middle = np.array([[self.size[0] / 2, self.size[1] / 2]])
+        turns, places = self._seen(slice(None))
+        saved = np.array([on_ground(k.matrix, middle)[0] for k in self.keyframes])
+        gap = abs(places + turns * saved - place[1] - place[0] * on_ground(matrix, middle)[0])
+        # Two pictures can only overlap if their middles are closer than half of both diagonals, and a bit for tilt.
+        views = .8 * self.size[0] * (np.array([k.pixel for k in self.keyframes]) * abs(turns) + self.pixel_now * abs(place[0]))
+        return gap < views + self.config.drift * self._ways(start) + leeway
+
+    def _recognise(self, words, allowed):
+        """The allowed keyframes that look most like this picture, compared with all of them at once."""
+        use = allowed[self.short_of]
+        short, of = (self.short, self.short_of) if use.all() else (self.short[use], self.short_of[use])
+        if not len(short):
             return []
-        score = similarity(words[:300], self.short)
+        score = similarity(words[:300], short)
         best = score.argmax(1)
         sure = score[np.arange(len(best)), best] > .85
-        votes = np.bincount(self.short_of[best[sure]], minlength=len(self.keyframes))
+        votes = np.bincount(of[best[sure]], minlength=len(self.keyframes))
         order = np.argsort(-votes)[:self.config.recognise_tries]
         return [int(i) for i in order if votes[i] >= 3]
 
@@ -540,18 +580,19 @@ class SlamMap:
         others = np.flatnonzero(self.piece[:n] == self.piece[n])
         others = others[~np.isin(others, done)]
         shares = self._overlap(others, self._seen(n), k.matrix)
-        links = []
+        links, tried = [], []
         for i in np.argsort(-shares)[:c.loop_tries]:
             if shares[i] < c.loop_overlap:
                 break
+            tried.append(others[i])
             found = self._compare(self.keyframes[others[i]], k.points, view[3], k.pixel)
             if found:
                 keep = spread(found.inliers)
                 links.append(Link(int(others[i]), n, found.first[keep], found.second[keep]))
         # Far drift can hide a loop from the overlap test, so ask the recogniser as well.
-        for i in self._recognise(view[3]):
-            if i == n or i in done or any(l.a == i for l in links):
-                continue
+        allowed = self._in_reach(n, self._seen(n), k.matrix)
+        allowed[[n, *done, *tried]] = False
+        for i in self._recognise(view[3], allowed)[:c.hidden_tries]:
             found = self._compare(self.keyframes[i], k.points, view[3], k.pixel)
             if not found or found.inliers < c.sure_inliers:
                 continue
@@ -605,6 +646,13 @@ class SlamMap:
         middle = on_ground(matrix, np.array([[self.size[0] / 2, self.size[1] / 2], [self.size[0] / 2 + 1, self.size[1] / 2]]))
         self.pixel_now = float(abs(middle[1] - middle[0]))
         self.height_now = height or .8 * size[0] * self.pixel_now
+        passed, self.seconds = seconds - (seconds if self.seconds is None else self.seconds), seconds
+        if self.last.known:
+            self.leeway = 0.
+        if moved is not None:             # While lost, the way isn't added to the last place, so all of it counts.
+            self.leeway += abs(moved.step[1] * self.last.a) * (1 + c.drift)
+        else:                             # Without a height nobody knows how long a metre is on this map.
+            self.leeway += c.max_speed * passed if self.metric and passed > 0 else math.inf
         guess = None
         if moved is not None and self.last.known:
             guess = compose(self.last.seen, moved.step)
@@ -688,7 +736,9 @@ class SlamMap:
         if guess is not None:
             order = self._expected(guess, view[1], 3)
         else:
-            order = ([self.last.keyframe] if self.last.keyframe >= 0 else []) + self._recognise(view[3])
+            last = self.last.keyframe
+            allowed = self._in_reach(last, self.last.seen, view[1], self.leeway) if last >= 0 else np.ones(n, bool)
+            order = ([last] if last >= 0 else []) + self._recognise(view[3], allowed)
         found = None
         for i in dict.fromkeys(order):
             found = self._compare(self.keyframes[i], view[2], view[3], self.pixel_now)

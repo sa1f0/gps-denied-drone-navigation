@@ -27,6 +27,16 @@ On 2 January 2027 we made SLAM faster and ran it against [ORB-SLAM3](https://git
 
 **What made ours faster.** When optical flow already says roughly where the camera is, the map no longer runs SIFT. It draws the saved photo as the camera should see it now, and measures the few pixels that are left. SIFT still runs for every photo that is kept, and whenever the quick way isn't clear. The solver now works only on the parts of its equations that aren't zero, with the same result to a billionth of a metre.
 
+**Impossible places are skipped.** While the place is known, SLAM always looked only at saved photos that overlap the view. Two searches still went through the whole map: the second check for loops after each saved photo, and finding the place again when lost. In the first, a third to nearly half of the photos it suggested were too far away to be seen. Now a saved photo only counts if the camera could have got there. The drone can't cross the map without passing what lies between, so the limit is a fifth of the shortest way through linked photos, plus the size of the view. When lost, 15 m for every second is added, or no limit if the height isn't known.
+
+| On a PC, one thread, one run each | Search of the whole map | Comparing photos | Whole map work |
+|---|---|---|---|
+| Real flight, first pass | 614 → **103 ms** | 652 → 549 ms | 8.4 → 7.8 s |
+| Real flight, second pass | 416 → **153 ms** | 805 → 717 ms | 9.7 → 9.5 s |
+| UAV-VisLoc, 38.5 km | 4.5 → **1.5 s** | 1.9 → 1.8 s | 26.5 → 24.3 s |
+
+The errors stayed the same, also with the camera covered for one second in every eight. This hasn't been timed on the Pi, so the Pi table above is from before it.
+
 ## Against published work
 
 **We can't say ours is better than most papers from 2025 and 2026.** Nobody has run them on our flight, and we couldn't get theirs: the download of the ALTO dataset was switched off. What can be put side by side:

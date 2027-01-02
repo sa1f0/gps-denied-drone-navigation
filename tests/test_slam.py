@@ -110,6 +110,44 @@ class SlamTest(unittest.TestCase):
             t.map.last, t.map.lost_for = Place("lost"), 0
             self.assertFalse(t.map.add(self.look(spot, self.other), plane(CAMERA, 1.2)).known)
 
+    def test_places_out_of_reach_are_not_searched(self):
+        """The camera can't get from one end of the map to the other without passing what lies between."""
+        rotation = np.array([[0., -1., 0.], [1., 0., 0.], [0., 0., 1.]])
+        spots = [(-3. + .1 * i, 0., 1.2, 0.) for i in range(61)]
+        t = self.new(metric=True)
+        for i, s in enumerate(spots):
+            t.update(i / 10, self.look(s), SimpleNamespace(rotation=rotation, height=1.2))
+        m, far_end = t.map, self.look(spots[0])
+        before = m.last, m.seconds
+        level = plane(CAMERA, 1.2, rotation)
+        for waited, known in ((.1, False), (2., True)):        # 6 m in 0.1 s is impossible, in 2 s it isn't.
+            m.last, m.seconds = before
+            place = m.add(far_end, level, None, m.seconds + waited, height=1.2)
+            self.assertEqual(place.known, known)
+        self.assertLess(abs(place.b), .1)
+
+    def test_without_a_height_nothing_is_out_of_reach_once_lost(self):
+        t = self.new()
+        self.walk(t, [(-3. + .1 * i, 0., 1.2, 0.) for i in range(61)])
+        place = t.map.add(self.look((-3., 0., 1.2, 0.)), plane(CAMERA, 1.2), None, t.map.seconds + .1)
+        self.assertTrue(place.known)
+        self.assertLess(abs(place.b), .1)
+
+    def test_only_places_the_drift_allows_are_in_reach(self):
+        t = self.new()
+        self.walk(t, [(-3. + .1 * i, 0., 1.2, 0.) for i in range(61)])
+        m = t.map
+        n = len(m.keyframes) - 1
+        reach = lambda **more: m._in_reach(n, m._seen(n), m.keyframes[n].matrix, **more)
+        self.assertAlmostEqual(m._ways(n)[0], 6., delta=.6)
+        self.assertEqual((reach()[0], reach()[n], reach(leeway=6.)[0]), (False, True, True))
+        # If the path had bent back unnoticed, the first photo could be anywhere within a large drift.
+        m.config = replace(m.config, drift=1.)
+        self.assertTrue(reach()[0])
+        m.config = replace(m.config, drift=.2)
+        m.links = [l for l in m.links if 0 not in (l.a, l.b)]      # Nobody knows where an unlinked piece lies.
+        self.assertTrue(reach()[0])
+
     def test_a_missing_height_is_carried_on(self):
         rotation = np.array([[0., -1., 0.], [1., 0., 0.], [0., 0., 1.]])
         t, spots = self.new(metric=True), [(.05 * i, 0., 1.2 + .015 * min(i, 30), 0.) for i in range(50)]
