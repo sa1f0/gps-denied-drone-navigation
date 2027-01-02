@@ -35,7 +35,11 @@ On 2 January 2027 we made SLAM faster and ran it against [ORB-SLAM3](https://git
 | Real flight, second pass | 416 → **153 ms** | 805 → 717 ms | 9.7 → 9.5 s |
 | UAV-VisLoc, 38.5 km | 4.5 → **1.5 s** | 1.9 → 1.8 s | 26.5 → 24.3 s |
 
-The errors stayed the same, also with the camera covered for one second in every eight. This hasn't been timed on the Pi, so the Pi table above is from before it.
+On the Pi 5, two runs each, the average map step fell from 39 to 37 ms in the first pass and from 43 to 41 ms in the second. The slowest 5% start at 161 instead of 172 ms, and at 142 instead of 159 ms. A typical step stayed at 14 ms. The Pi table above is from before this change.
+
+**The errors stayed the same.** We replayed both passes, pictures only, with the photos reaching the map at eight slightly different sets of moments. Old and new agreed within 3 mm in all 16 pairs. The moments themselves matter far more: they alone change the typical error between 0.08 and 0.25 m. Covering the camera for one second in every eight changed nothing either.
+
+The versions before are kept as the tags `slam-original` and `slam-before-search-limit`.
 
 ## Against published work
 
@@ -145,7 +149,9 @@ Optical flow steers. SLAM runs beside it and slowly pulls the position back when
 | None | 0.15 m | 0.10 m |
 | Camera 3° crooked, which the program doesn't know | 0.25 m | 0.16 m |
 
-That is better than the 0.19 and 0.46 m above, but these are single flights, and the earlier ones differ from each other by about as much. An earlier try of the crooked flight ended early because the Pixhawk's messages stopped arriving while the PC was busy with other tests.
+With impossible places skipped, flown once more each: 0.17 and 0.35 m at the worst corner, typically 0.10 and 0.20 m. Both passed.
+
+The first two are better than the 0.19 and 0.46 m above, but these are single flights, and the earlier ones differ from each other by about as much. An earlier try of the crooked flight ended early because the Pixhawk's messages stopped arriving while the PC was busy with other tests.
 
 **When SLAM goes wrong, the drone keeps flying.** Two flights with the map code from just before the fix below:
 
