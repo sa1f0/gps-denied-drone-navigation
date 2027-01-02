@@ -104,8 +104,7 @@ This is **SLAM**. No map, markers or GPS are needed beforehand. When the drone r
 | Check the whole drone with one button | Simulation | 4 s, all 1,410 Pixhawk settings read. [More](docs/hardware/x500_station.md#6-check-the-drone) |
 | Show what stops a takeoff, turn one motor, arm in Guided for 4 seconds | Simulation | Every way of stopping it disarmed the drone. [More](docs/hardware/x500_station.md#find-out-what-stops-a-takeoff) |
 | Match drone frames to phone photos of the ground | Recorded real flight | 16 of 29 checked frames matched, none to the wrong place |
-| Pick the right satellite photo out of 951, new buildings | University-1652 test photos | **86.7%** right first time with the newest network (first version: 8.9%). The best published ones reach 97.6% |
-| Find a real drone photo from 466 m on a satellite map of 2,880 pieces | One flight of a public dataset, on a PC | In the top 5 for 67%, guessing 0.7%. [More](docs/guides/neural_network.md#on-a-real-flight-we-had-nothing-to-do-with) |
+| Pick the right satellite photo out of 951, new buildings | University-1652 test photos | **84.5%** right first time (first version: 8.9%) |
 | Same, out of four places in Hong Kong | 24 photos | 17 of 24 (first version: 15) |
 | Track the ground | Real Pi 5, live camera and recorded flight | 20 photos a second, 13 to 16 with map matching |
 | Navigate by camera | **Real flight** | **Not tested yet** |
