@@ -45,6 +45,15 @@ class PipelineConfig:
         return math.inf if self.use_pressure else self.max_range_m
 
 
+def recorded_mounting(session):
+    """How the camera was mounted, as the app knew it when it recorded this. Empty for older recordings."""
+    try:
+        vision = json.loads((Path(session) / "session.json").read_text(encoding="utf-8-sig"))["settings"]["vision"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+    return {k: vision[k] for k in ("camera_yaw_deg", "stabilised", "camera_frd", "range_frd") if (vision or {}).get(k) is not None}
+
+
 @dataclass(frozen=True)
 class Pose:
     angles: np.ndarray | None = None

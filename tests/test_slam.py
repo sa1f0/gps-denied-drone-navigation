@@ -5,18 +5,41 @@ from pathlib import Path
 import sys
 from types import SimpleNamespace
 import unittest
+from unittest import mock
 
 import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools/mapping"))
-from localnav.slam_map import Place, plane
+from localnav import slam_map
+from localnav.slam_map import Keyframe, Link, Place, SlamMap, plane
 from localnav.slam_tracker import SlamTracker
 from slam_bench import CAMERA, make_floor, view
 
 
 def ring(count=90, radius=1.3):
     return [(radius * math.sin(a), radius * math.cos(a), 1.2, 0.) for a in np.linspace(0, 2 * math.pi, count)]
+
+
+TRUE = np.concatenate([[0], np.cumsum(.3 + .2j * np.sin(np.arange(79)))])
+
+
+def long_map(metric, steady):
+    """A made-up map of 80 photos with noisy links and places, without any pictures."""
+    noise, m, count = np.random.default_rng(4), SlamMap(metric=metric, steady=steady), len(TRUE)
+    wobble = lambda size, n: noise.normal(0, size, n) + 1j * noise.normal(0, size, n)
+    m.size, m.area, m.piece = (480, 270), 480 * 270, np.zeros(count, int)
+    m.a, m.b = np.exp(wobble(.01, count)), TRUE + wobble(.03, count)
+    m.a[0], m.b[0] = 1, 0
+    m.lean, m.height = np.zeros(count, complex), np.ones(count)
+    m.keyframes = [Keyframe(b"", np.eye(3), np.zeros(0), np.zeros(0), 0., .002, bool(i % 7)) for i in range(count)]
+    for i in range(1, count):
+        for j in {i - 1, max(0, i - 9)}:
+            q = noise.uniform(-.4, .4, 30) + 1j * noise.uniform(-.3, .3, 30)
+            m.links.append(Link(j, i, q + TRUE[i] - TRUE[j] + wobble(.002, 30), q))
+        if i % 5 == 0:
+            m.links.append(Link(i - 1, i, step=(1 + 0j, TRUE[i] - TRUE[i - 1]), sigma=(.02, .03)))
+    return m
 
 
 class SlamTest(unittest.TestCase):
@@ -104,6 +127,20 @@ class SlamTest(unittest.TestCase):
         self.assertLess(self.errors(places, spots).max(), .15)
         self.assertLess(max(abs(np.angle(p.a)) for p in places), math.radians(4))
 
+    def test_a_wobbling_camera_is_worked_out(self):
+        """The Pixhawk says level, the camera really leans up to 5 degrees either way."""
+        spots = [(*s, math.radians(5) * math.sin(i / 2)) for i, s in enumerate(ring())]
+        level, rms = np.array([[0, -1, 0], [1, 0, 0], [0, 0, 1.]]), {}
+        images = [self.look(s) for s in spots]
+        for sigma in (1e-6, .05):        # Believing the Pixhawk, and not quite believing it.
+            t = self.new(metric=True)
+            t.map.config = replace(t.map.config, lean_sigma=sigma)
+            places = [t.update(i / 10, image, SimpleNamespace(rotation=level, height=1.2)) for i, image in enumerate(images)]
+            self.assertTrue(all(p.known for p in places))
+            found, true = np.array([p.b for p in places]), np.array([complex(s[0], s[1]) for s in spots])
+            rms[sigma] = np.sqrt((abs(found - found.mean() - true + true.mean()) ** 2).mean())
+        self.assertLess(rms[.05], .5 * rms[1e-6])
+
     def test_map_jobs_may_run_beside_flow(self):
         spots = ring()
         with ThreadPoolExecutor(1) as pool:
@@ -127,6 +164,43 @@ class SlamTest(unittest.TestCase):
         straight = self.new(steady=True)
         self.walk(straight, ring()[:50])
         self.assertFalse(straight.map.tilted())
+
+    def test_most_photos_are_followed_without_sift(self):
+        """Following a saved photo is the quick way. It must be used, and be as exact as SIFT on every photo."""
+        images, worst = [self.look(s) for s in ring()], {}
+        for points in (0, 160):
+            t = self.new()
+            t.map.config = replace(t.map.config, follow_points=points)
+            places = self.walk(t, ring(), images=images)
+            self.assertTrue(all(p.known for p in places))
+            worst[points] = self.errors(places, ring()).max()
+            self.assertEqual(t.map.counts["followed"] > 60, points > 0)
+        self.assertLess(worst[160], worst[0] + .03)
+
+    def test_following_puts_a_wrong_guess_right_and_refuses_other_ground(self):
+        t, matrix = self.new(), plane(CAMERA, 1.2)
+        t.map.add(self.look((0., 0., 1.2, 0.)), matrix)
+        gray = lambda image: cv2.resize(image, t.map.size, interpolation=cv2.INTER_AREA)
+        small = t.map.keyframes[0].matrix
+        guess = 1 + 0j, .13 + .04j       # The camera is really at 0.10 m north, 0.06 m east.
+        found = t.map._follow(0, guess, gray(self.look((.10, .06, 1.2, 0.))), small)
+        self.assertLess(abs(found.b - (.10 + .06j)), .006)
+        self.assertIsNone(t.map._follow(0, guess, gray(self.look((.10, .06, 1.2, 0.), self.other)), small))
+        self.assertIsNone(t.map._follow(0, (1 + 0j, 50 + 0j), gray(self.look((.10, .06, 1.2, 0.))), small))
+
+    @unittest.skipIf(slam_map.sparse is None, "SciPy isn't installed")
+    def test_maps_are_solved_the_same_with_and_without_scipy(self):
+        solved = []
+        for metric, steady in ((True, False), (False, True), (False, False)):
+            for sparse in (slam_map.sparse, None):
+                with mock.patch.object(slam_map, "sparse", sparse):
+                    m = long_map(metric, steady)
+                    m._solve()
+                    solved.append((m.a, m.b, m.sigma(len(m.a) - 1)))
+            (a, b, sigma), (a2, b2, sigma2) = solved[-2:]
+            self.assertLess(abs(a - a2).max() + abs(b - b2).max(), 1e-8)
+            self.assertAlmostEqual(sigma, sigma2, 8)
+            self.assertLess(abs(b - TRUE).max(), .5)
 
 
 if __name__ == "__main__":

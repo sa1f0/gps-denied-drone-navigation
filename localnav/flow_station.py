@@ -22,7 +22,7 @@ import time
 import cv2
 import numpy as np
 
-from . import flight_modes, pixhawk_setup, takeoff_debug
+from . import flight_modes, gimbal, pixhawk_setup, takeoff_debug
 from .crosshair_search import SearchRuntime, draw_result
 from .flight_report import make_report
 from .flow_mission import ON_VISION, FlowMission, Plan
@@ -47,12 +47,12 @@ LEAST_FREE = 1.5e9                   # A recording by hand stops here, before th
 BOARD_EVERY_S, BOARD_THREADS = .25, 2     # Looking without a pause on all four cores took the Pi from 2.6 to 7.1 W.
 SLAM_EVERY_S = .4                    # More often slows the flow on the Pi and corrects no better.
 channels = lambda link: [(link.fresh("RC_CHANNELS", 1.2) or {}).get(f"chan{i}_raw") or 0 for i in range(1, 9)]
-CONFIG_KEYS = ("hfov_deg", "camera_yaw_deg", "max_range_m", "use_pressure", "camera_frd", "range_frd")
+CONFIG_KEYS = ("hfov_deg", "camera_yaw_deg", "stabilised", "max_range_m", "use_pressure", "camera_frd", "range_frd")
 
 
 def streams():
     rates = {}
-    for number, hz in (*FLIGHT_STREAMS, *FLOW_STREAMS, (32, 20), (74, 4), (242, 1)):
+    for number, hz in (*FLIGHT_STREAMS, *FLOW_STREAMS, (32, 20), (74, 4), (242, 1), (36, 10)):      # 36: what the gimbal's servos were told.
         rates[number] = max(hz, rates.get(number, 0))
     return tuple(rates.items())
 
@@ -127,6 +127,7 @@ class Station:
         self.hands_task, self.all_values, self.picture_at, self.quality = None, None, deque(maxlen=60), None
         self.usb, self.address, self.setup, self.setup_task = usb or pixhawk_setup.Usb(), None, None, None
         self.script_folder = pixhawk_setup.SCRIPT_FOLDER
+        self.gimbal_values = None
         self.debug_task = self.motor_task = self.motor_answer = self.motor_token = None
         self.motor_stopping = False
         self.board_busy, self.jobs, self.calibration_file = False, set(), Path("calibration/camera.json")
@@ -425,14 +426,7 @@ class Station:
                 if written or script:
                     self.require_disarmed()
                     note("Restarting the Pixhawk")
-                    try:
-                        await self.link.command(246, [1, 0, 0, 0, 0, 0, 0], timeout=3)
-                    except asyncio.TimeoutError:
-                        pass
-                    address = self.address
-                    await self.do_fc(None)
-                    await asyncio.sleep(3)
-                    await self._find_again(plan["socket"], address)
+                    await self.restart_pixhawk(plan["socket"])
                     await asyncio.sleep(3)       # Scripts begin a moment after everything else.
                     now = await self._all_settings(note)
                     missing = [n for n, v in written.items() if now.get(n) is None or not flight_modes.same(now[n], v)]
@@ -456,6 +450,18 @@ class Station:
             if values := await self.parameters.read_all():
                 return values
         raise SetupError("Not every setting arrived from the Pixhawk.")
+
+    async def restart_pixhawk(self, socket=None):
+        if socket is None and self.usb and str(self.address).startswith("serial:///dev/"):
+            socket = self.usb.socket(self.address.removeprefix("serial://").rsplit(":", 1)[0])
+        try:
+            await self.link.command(246, [1, 0, 0, 0, 0, 0, 0], timeout=3)
+        except asyncio.TimeoutError:
+            pass                                 # It restarts at once, so the answer may be lost.
+        address = self.address
+        await self.do_fc(None)
+        await asyncio.sleep(3)
+        await self._find_again(socket, address)
 
     async def _find_again(self, socket, address=None, wait_s=90.):
         """Connect to the Pixhawk after it restarted. Its port may have a new name."""
@@ -640,6 +646,14 @@ class Station:
         self.mode_values = values
         self.emit("mode_settings", values=values)
 
+    def keep_before(self, now, changes):
+        """Keep the values that are about to change. Returns the file's name."""
+        folder = self.output / "pixhawk_settings"
+        folder.mkdir(parents=True, exist_ok=True)
+        backup = folder / f"{datetime.now():%Y%m%d_%H%M%S_%f}.json"
+        backup.write_text(json.dumps(dict(before={n: now[n] for n in changes}, wanted=changes), indent=2), encoding="utf-8")
+        return backup.name
+
     async def do_save_mode_settings(self, changes, expected):
         """Write listed settings. `expected` is what the pilot saw, so nothing is overwritten unseen."""
         self.require_disarmed()
@@ -660,10 +674,7 @@ class Station:
             if wrong:
                 raise ValueError(wrong)
         changes = {n: v for n, v in changes.items() if not flight_modes.same(v, now[n])}
-        folder = self.output / "pixhawk_settings"
-        folder.mkdir(parents=True, exist_ok=True)
-        backup = folder / f"{datetime.now():%Y%m%d_%H%M%S_%f}.json"
-        backup.write_text(json.dumps(dict(before={n: now[n] for n in changes}, wanted=changes), indent=2), encoding="utf-8")
+        backup = self.keep_before(now, changes)
         saved, failure = {}, None
         for name, value in changes.items():
             try:
@@ -676,9 +687,47 @@ class Station:
             self.mode_values = await self.parameters.read(flight_modes.READ)
             self.emit("mode_settings", values=self.mode_values)
         finally:
-            self.emit("mode_saved", saved=saved, before={n: now[n] for n in saved}, failure=failure, backup=backup.name)
+            self.emit("mode_saved", saved=saved, before={n: now[n] for n in saved}, failure=failure, backup=backup)
         if failure:
             raise RuntimeError(f"{len(saved)} of {len(changes)} settings were saved, then it stopped: {failure}")
+
+    # Gimbal ------------------------------------------------------------------------------
+
+    async def do_gimbal(self):
+        """Read how the gimbal's two servos are set. This changes nothing."""
+        self.idle()
+        if not self.link:
+            raise RuntimeError("Connect the Pixhawk first.")
+        self.gimbal_values = values = await self.parameters.read(gimbal.READ)
+        found = gimbal.look(values)
+        if not found["supported"]:
+            raise RuntimeError("The Pixhawk didn't send its gimbal settings. Try again.")
+        self.emit("gimbal", **found)
+
+    async def do_gimbal_setup(self, roll, pitch):
+        """Give two outputs to the gimbal and restart the Pixhawk, which it needs for this."""
+        self.require_disarmed()
+        now = await self.parameters.read(gimbal.READ)
+        wanted = {n: v for n, v in gimbal.first_settings(now, roll, pitch).items() if now[n] is None or not flight_modes.same(now[n], v)}
+        if wanted:
+            self.emit("log", text=f"The old gimbal settings are on the Pi in output/pixhawk_settings/{self.keep_before(now, wanted)}")
+            for name, value in wanted.items():
+                self.require_disarmed()
+                await self.parameters.write(name, value)
+            self.emit("log", text="Gimbal settings saved. Restarting the Pixhawk…")
+            await self.restart_pixhawk()
+        await self.do_gimbal()
+
+    async def do_gimbal_turn(self, axis, middle, per_degree, reverse):
+        """Move one servo's middle. The Pixhawk follows at once and remembers it."""
+        self.require_disarmed()
+        if not self.gimbal_values or not gimbal.look(self.gimbal_values)["ready"]:
+            raise RuntimeError("Set up the gimbal first.")
+        for name, value in gimbal.turn(self.gimbal_values, axis, middle, per_degree, reverse).items():
+            if not flight_modes.same(self.gimbal_values[name], value):
+                self.require_disarmed()
+                self.gimbal_values[name] = await self.parameters.write(name, value)
+        self.emit("gimbal", **gimbal.look(self.gimbal_values))
 
     async def do_vision(self, on, config=None, record=False, assume_level_height_m=None):
         self.idle()

@@ -27,10 +27,13 @@ from torch.nn import functional as F
 SIZE = 256
 IMAGES = {".jpg", ".jpeg", ".png"}
 MODELS = dict(teacher="vit_base_patch14_dinov2.lvd142m",
+              teacher_reg="vit_base_patch14_reg4_dinov2.lvd142m",
               medium="mobilenetv4_conv_medium.e250_r384_in12k_ft_in1k",
               small="mobilenetv4_conv_small.e2400_r224_in1k",
               hgnet_b0="hgnetv2_b0.ssld_stage2_ft_in1k",
               hgnet_b1="hgnetv2_b1.ssld_stage2_ft_in1k",
+              hgnet_b2="hgnetv2_b2.ssld_stage2_ft_in1k",
+              hgnet_b3="hgnetv2_b3.ssld_stage2_ft_in1k",
               repvit="repvit_m0_9.dist_300e_in1k")
 MEAN, STD = (.485, .456, .406), (.229, .224, .225)
 
@@ -38,12 +41,13 @@ MEAN, STD = (.485, .456, .406), (.229, .224, .225)
 class Matcher(nn.Module):
     """Any backbone, then 512 numbers of length one. Input is normalised as in localnav.retrieval."""
 
-    def __init__(self, model, pretrained=False, teacher_width=0):
+    def __init__(self, model, pretrained=False, teacher_width=0, size=224):
+        """`size`: width of the pictures the teacher sees, a multiple of 14. The other networks take any."""
         super().__init__()
         import timm
-        self.name = model
-        self.patches = model == "teacher"
-        extra = dict(img_size=224) if self.patches else {}
+        self.name, self.size = model, size
+        self.patches = model.startswith("teacher")
+        extra = dict(img_size=size) if self.patches else {}
         self.backbone = timm.create_model(MODELS[model], pretrained=pretrained, num_classes=0, **extra)
         width = self.backbone.num_features
         self.head = nn.Linear(width * (2 if self.patches else 1), 512)
@@ -52,7 +56,7 @@ class Matcher(nn.Module):
 
     def forward(self, x):
         if self.patches:
-            x = F.interpolate(x, 224, mode="bilinear", antialias=True, align_corners=False)
+            x = F.interpolate(x, self.size, mode="bilinear", antialias=True, align_corners=False)
             tokens = self.backbone.forward_features(x)
             y = torch.cat([tokens[:, 0], tokens[:, self.backbone.num_prefix_tokens:].mean(1)], 1)
         else:
@@ -147,12 +151,47 @@ def copy_teacher(q, r, tq, tr, extra=None, heat=.05):
     return loss
 
 
-def recall(model, queries, places, gallery, device):
-    """Held-back drone photos against every satellite photo, trained buildings included."""
+def mixed(device):
+    """Half the numbers' length, for speed. bfloat16 because RepViT's numbers grow too large for float16."""
+    return torch.autocast(device, torch.bfloat16, enabled=device == "cuda")
+
+
+def fingerprints(model, photos, device):
     model.eval()
-    run = lambda x: torch.cat([model(normal(tensor(x[i:i + 256], device))).float() for i in range(0, len(x), 256)])
-    with torch.inference_mode(), torch.autocast(device, enabled=device == "cuda"):
-        scores = run(queries) @ run(gallery).T
+    with torch.inference_mode(), mixed(device):
+        return torch.cat([model(normal(tensor(photos[i:i + 256], device))).float() for i in range(0, len(photos), 256)])
+
+
+def look_alikes(gallery, learn, count=24):
+    """For every building, the training buildings whose satellite photos look most like it to the network."""
+    alike = gallery @ gallery.T
+    alike.fill_diagonal_(-9)
+    others = torch.ones(len(gallery), dtype=torch.bool, device=gallery.device)
+    others[torch.as_tensor(learn, device=gallery.device)] = False
+    alike[:, others] = -9
+    return alike.topk(min(count, len(learn) - 1), 1).indices.tolist()
+
+
+def choose(learn, near, places, alike):
+    """Buildings for one batch. With `near`, they come in groups that are hard to tell apart."""
+    if near is None:
+        return random.sample(learn, places)
+    chosen = {}                          # Keeps the order and allows no building twice.
+    while len(chosen) < places:
+        start = random.choice(learn)
+        if start in chosen:
+            continue
+        group = [start] + [i for i in random.sample(near[start], len(near[start])) if i not in chosen][:alike - 1]
+        chosen.update(dict.fromkeys(group[:places - len(chosen)]))
+    return list(chosen)
+
+
+def recall(queries, gallery, places):
+    """Held-back drone photos against every satellite photo, trained buildings included."""
+    scores = queries @ gallery.T
+    if not torch.isfinite(scores).all():
+        raise RuntimeError("The network gave numbers that aren't finite, so its score would be wrong")
+    device = scores.device
     right = scores.gather(1, torch.as_tensor(places, device=device)[:, None])
     rank = (scores >= right).sum(1).float()
     return {k: v.item() for k, v in dict(first=(rank <= 1).float().mean(), top5=(rank <= 5).float().mean(),
@@ -185,22 +224,21 @@ def train(a):
     guide = None
     if a.teacher:
         saved = torch.load(a.teacher, map_location="cpu", weights_only=True)
-        guide = Matcher(saved["model"]).to(device).eval().requires_grad_(False)
+        guide = Matcher(saved["model"], size=saved.get("size", 224)).to(device).eval().requires_grad_(False)
         guide.load_state_dict(saved["state"], strict=False)
-    model = Matcher(a.model, pretrained=True, teacher_width=512 if guide else 0).to(device)
+    model = Matcher(a.model, pretrained=True, teacher_width=512 if guide else 0, size=a.teacher_size).to(device)
     if a.save_memory:
         model.backbone.set_grad_checkpointing()
-    if a.model == "teacher":  # keep the general knowledge in the early layers
+    if model.patches:  # keep the general knowledge in the early layers
         model.backbone.requires_grad_(False)
         for block in model.backbone.blocks[-a.open_blocks:]:
             block.requires_grad_(True)
         model.backbone.norm.requires_grad_(True)
     optimiser = torch.optim.AdamW(groups(model, a.rate), weight_decay=.05)
-    scaler = torch.amp.GradScaler(device, enabled=device == "cuda")
     average = torch.optim.swa_utils.AveragedModel(model, multi_avg_fn=torch.optim.swa_utils.get_ema_multi_avg_fn(.998),
                                                   use_buffers=True)
     steps = len(learn) * 54 // (a.places * a.views)
-    total, step, best, history = steps * a.epochs, 0, -1., []
+    total, step, best, history, near = steps * a.epochs, 0, -1., [], None
     settings = {k: str(v) if isinstance(v, Path) else v for k, v in vars(a).items() if k != "run"}
     (a.output / "settings.json").write_text(json.dumps(settings | dict(
         steps_per_epoch=steps, held_back=[names[i] for i in held]), indent=1))
@@ -208,7 +246,7 @@ def train(a):
         model.train()
         started, losses = time.time(), []
         for _ in range(steps):
-            chosen = np.repeat(random.sample(learn, a.places), a.views)
+            chosen = np.repeat(choose(learn, near, a.places, a.alike), a.views)
             picks = np.array([random.choice(views[i]) for i in chosen])
             d, s = tensor(drone[picks], device), tensor(satellite[chosen], device)
             if a.nadir_turn:
@@ -219,7 +257,7 @@ def train(a):
             ramp = min(1, (step + 1) / (steps * .5)) * .5 * (1 + math.cos(math.pi * step / total))
             for g in optimiser.param_groups:
                 g["lr"] = g["top"] * ramp
-            with torch.autocast(device, enabled=device == "cuda"):
+            with mixed(device):
                 y = model(x)
                 t = guide(x) if guide else None
             q, r = y.float().chunk(2)
@@ -227,16 +265,18 @@ def train(a):
             if guide:
                 loss = loss + a.copy * copy_teacher(q, r, *t.float().chunk(2), model.to_teacher)
             optimiser.zero_grad(set_to_none=True)
-            scaler.scale(loss).backward()
-            scaler.unscale_(optimiser)
+            loss.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 5)
-            scaler.step(optimiser), scaler.update()
+            optimiser.step()
             average.update_parameters(model)
             losses.append(loss.detach())
             step += 1
             if step % 100 == 0:
                 print(f"step {step}/{total}, loss {loss.item():.3f}, {time.time() - started:.0f} s", flush=True)
-        score = recall(average.module, check_photos, check_places, satellite, device)
+        gallery = fingerprints(average.module, satellite, device)
+        score = recall(fingerprints(average.module, check_photos, device), gallery, check_places)
+        if a.alike:
+            near = look_alikes(gallery, learn)
         row = dict(epoch=epoch, loss=torch.stack(losses).mean().item(), **score, seconds=round(time.time() - started, 1))
         history.append(row)
         print(json.dumps(row), flush=True)
@@ -246,7 +286,7 @@ def train(a):
         if score["mean_inverse_rank"] > best:
             best = score["mean_inverse_rank"]
             state = {k: v.cpu() for k, v in average.module.state_dict().items() if not k.startswith("to_teacher")}
-            torch.save(dict(model=a.model, state=state, epoch=epoch, held_back_score=score), a.output / "best.pt")
+            torch.save(dict(model=a.model, size=a.teacher_size, state=state, epoch=epoch, held_back_score=score), a.output / "best.pt")
 
 
 def main():
@@ -268,6 +308,8 @@ def main():
     t.add_argument("--rate", type=float, default=5e-4)
     t.add_argument("--copy", type=float, default=1., help="weight on copying the teacher")
     t.add_argument("--open-blocks", type=int, default=4, help="teacher layers that may change")
+    t.add_argument("--teacher-size", type=int, default=224, help="picture width when training the teacher, a multiple of 14")
+    t.add_argument("--alike", type=int, default=0, help="from the second pass on, fill batches with groups of this many buildings that look alike")
     t.add_argument("--nadir-turn", type=float, default=15., help="largest random turn of drone photos, degrees")
     t.add_argument("--save-memory", action="store_true",
                    help="work some layers out twice instead of storing them; use it when the graphics card is full")

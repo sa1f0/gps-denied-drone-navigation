@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from localnav.dataset import camera_arm_timestamp
 from localnav.field_replay import armed_frame, read_rows
 from localnav.flow_odometry import LOST, WAITING
-from localnav.flow_pipeline import FlowPipeline, PipelineConfig
+from localnav.flow_pipeline import FlowPipeline, PipelineConfig, recorded_mounting
 from localnav.ground_targets import camera_pose, load_layout, target_mask
 
 LIMIT_M, MIN_PATH_M, MIN_TRACKED, ALIGN_S = .5, 7.5, .95, 1.
@@ -192,8 +192,8 @@ def main():
     parser.add_argument("--calibration", type=Path)
     parser.add_argument("--layout", type=Path, help="layout.json with the measured target positions")
     parser.add_argument("--hfov-deg", type=float, default=66.)
-    parser.add_argument("--camera-yaw-deg", type=float, default=0.)
-    parser.add_argument("--stabilised", action="store_true", help="The gimbal keeps the camera level")
+    parser.add_argument("--camera-yaw-deg", type=float, help="This and the next ones are taken from the recording if the app stored them")
+    parser.add_argument("--stabilised", action=argparse.BooleanOptionalAction, help="The gimbal keeps the camera level")
     parser.add_argument("--constant-height-m", type=float)
     parser.add_argument("--max-range-m", type=float, default=2.)
     parser.add_argument("--use-pressure", action="store_true", help="height from air pressure and the rangefinder together")
@@ -202,13 +202,14 @@ def main():
     parser.add_argument("--start-s", type=float, default=0.)
     parser.add_argument("--end-s", type=float, default=math.inf)
     parser.add_argument("--include-disarmed", action="store_true")
-    parser.add_argument("--camera-frd", type=float, nargs=3, default=(0., 0., 0.), metavar=("F", "R", "D"),
+    parser.add_argument("--camera-frd", type=float, nargs=3, metavar=("F", "R", "D"),
                         help="Camera position from the Pixhawk in metres: forward, right, down")
-    parser.add_argument("--range-frd", type=float, nargs=3, default=(0., 0., 0.), metavar=("F", "R", "D"))
+    parser.add_argument("--range-frd", type=float, nargs=3, metavar=("F", "R", "D"))
     parser.add_argument("--show-targets", action="store_true", help="Let the estimator see the targets")
     args = vars(parser.parse_args())
     session, output = args.pop("session"), args.pop("output")
     output = output or Path("output") / f"flow_bench_{datetime.now():%Y%m%d_%H%M%S}"
+    args = recorded_mounting(session) | {k: v for k, v in args.items() if v is not None}
     summary = run(session, Options(**args), output)
     print(json.dumps(dict(coverage=summary["coverage"], score=summary["score"]), indent=2))
     print("Saved", output.resolve())

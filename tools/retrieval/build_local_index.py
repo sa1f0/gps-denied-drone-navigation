@@ -7,7 +7,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 import cv2
 import faiss
 import numpy as np
-from localnav.retrieval import Encoder, digest
+from localnav.retrieval import BALANCE_FROM, Encoder, balance, balanced, digest
 from localnav.tiling import axis_starts,metric_tile_size
 from localnav.geometry import MapGeometry
 
@@ -22,6 +22,7 @@ def main():
     p.add_argument("--tile-width-m",type=float)
     p.add_argument("--tile-height-m",type=float)
     p.add_argument("--overlap",type=float,default=.5)
+    p.add_argument("--balance", action="store_true", help=f"for maps of {BALANCE_FROM} pieces or more: adapt the search to this map")
     args = p.parse_args()
     if not .3 <= args.tile_fraction <= 1 or args.tile_pixels < 256:
         p.error("tile fraction must be .3..1 and tile pixels >=256")
@@ -59,10 +60,17 @@ def main():
                           "north_east_bounds_m":[*geometry.pixel_to_ne(x-.5,y-.5),
                                                  *geometry.pixel_to_ne(x+tw-.5,y+th-.5)]})
             embeddings.append(encoder(tile)[0])
+    embeddings = np.ascontiguousarray(embeddings, dtype=np.float32)
+    if args.balance:
+        if len(embeddings) < BALANCE_FROM:
+            raise SystemExit(f"--balance needs at least {BALANCE_FROM} map pieces, this map has {len(embeddings)}")
+        centre, matrix = balance(embeddings)
+        np.savez(args.output / "balance.npz", centre=centre, matrix=matrix)
+        embeddings = balanced(embeddings, centre, matrix)
     index = faiss.IndexFlatIP(512)
-    index.add(np.ascontiguousarray(embeddings, dtype=np.float32))
+    index.add(embeddings)
     faiss.write_index(index, str(args.output / "satellite.faiss"))
-    metadata = {"tiles": tiles, "map_sha256": digest(spec["image"]),
+    metadata = {"tiles": tiles, "balanced": args.balance, "map_sha256": digest(spec["image"]),
                 "drone_sha256": digest(args.encoders / "drone.onnx"),
                 "sat_sha256": digest(args.encoders / "sat.onnx"),
                 "export": json.loads((args.encoders / "export.json").read_text()),

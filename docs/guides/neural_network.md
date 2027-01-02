@@ -4,7 +4,7 @@ The network answers one question: **which of these map photos shows the place un
 
 ![Drone and satellite photos go through the same small network](../images/network.svg)
 
-There are two versions. **Version 1** (ResNet-50) is still what the flight program uses by default. **Version 2** (December 2026) is far better and faster in tests. Its MobileNetV4-Small has flown in simulation as part of [the filter](sensor_fusion.md), but not on the real drone. Its HGNetV2-B0 is the best at buildings we would use, and has flown two simulated routes on [a map the drone made itself](mapping.md).
+There are two versions. **Version 1** (ResNet-50) is still what the flight program uses by default. **Version 2** (December 2026) is far better and faster in tests. Its MobileNetV4-Small has flown in simulation as part of [the filter](sensor_fusion.md), but not on the real drone. The newest network, HGNetV2-B2 (January 2027), is the most accurate at buildings and hasn't flown at all. HGNetV2-B0 is the faster choice for buildings, and has flown two simulated routes on [a map the drone made itself](mapping.md).
 
 ## Why a network at all?
 
@@ -39,8 +39,10 @@ Each drone photo is compared with every satellite photo in the set. "First" mean
 | **Version 2, HGNetV2-B0** | **84.5%** | **94.7%** | about 5 ms |
 | Version 2, HGNetV2-B1 | 85.6% | 95.0% | about 7 ms |
 | Version 2, RepViT-M0.9 | 85.2% | 95.2% | 12.8 ms |
+| **HGNetV2-B2, January 2027** | **86.7%** | **95.9%** | 17.6 ms |
+| *The teacher, far too slow for the Pi* | *91.5%* | | |
 
-These are all 37,855 drone photos of the University-1652 test set. Times use two processor threads and no graphics card. On our Pi 5, version 1 takes 226 ms, Small 26 ms and HGNetV2-B0 37 ms ([all timings](../results/pi_and_real_flight.md)).
+These are all 37,855 drone photos of the University-1652 test set. Times use two processor threads and no graphics card. On our Pi 5, version 1 takes 226 ms, Small 26 ms, HGNetV2-B0 38 ms and HGNetV2-B2 90 ms ([all timings](../results/pi_and_real_flight.md)).
 
 HGNetV2-B1 and RepViT-M0.9 are about as accurate as B0. We chose B0 because it is the fastest of the three and did best on the buildings held back during training (97.1%, against 95.8% for B1 and 96.8% for RepViT), which is what we choose by, not this test. On our own paving, RepViT put the right photo first least often of the version 2 networks: 6 of 29, and 26 of 29 in the top 5.
 
@@ -52,7 +54,54 @@ Two smaller tests:
 | Our own paving: in top 5 | 28 of 29 | 29 of 29 | 29 of 29 |
 | Four places in Hong Kong: first | 15 of 24 | 17 of 24 | 17 of 24 |
 
-For comparison, large published networks reach about 92 to 94% on the same test, for example [Sample4Geo](https://openaccess.thecvf.com/content/ICCV2023/papers/Deuser_Sample4Geo_Hard_Negative_Sampling_For_Cross-View_Geo-Localisation_ICCV_2023_paper.pdf) and [MobileGeo](https://arxiv.org/html/2510.22582v3). We expect them to be too slow for our Pi.
+**How HGNetV2-B2 was made:** a better teacher that sees 280 pixels instead of 224 (98.3% of the held-back buildings first time, against 97.5%), and batches filled with buildings that look alike. We changed the network, the teacher and the batches together, so we can't say what each one gave.
+
+## Against published networks
+
+The same test, drone photo to satellite photo, one photo at a time, right first time:
+
+| Network | Right first time | Size |
+|---|---|---|
+| [(MGS)²-Net](https://arxiv.org/abs/2602.10704), 2026 | **97.6%** | 115.6 million numbers |
+| [CDM-Net](https://www.mdpi.com/2220-9964/16/1/13) | 95.1% | |
+| [DAC](https://arxiv.org/html/2510.22582v3) | 94.7% | 96.5 million |
+| [GeoLIFT](https://arxiv.org/abs/2611.40191) | 94.6% | |
+| [MobileGeo](https://arxiv.org/html/2510.22582v3) | 93.9% | 28.6 million |
+| [Sample4Geo](https://openaccess.thecvf.com/content/ICCV2023/papers/Deuser_Sample4Geo_Hard_Negative_Sampling_For_Cross-View_Geo-Localisation_ICCV_2023_paper.pdf), 2023 | 92.7% | 87.6 million |
+| [SDPL](https://arxiv.org/html/2510.22582v3) | 90.2% | |
+| **Our HGNetV2-B2** | **86.7%** | 10.0 million |
+| [FSRA](https://arxiv.org/html/2510.22582v3), 2022 | 85.5% | |
+| **Our HGNetV2-B0** | **84.5%** | 4.5 million |
+| [LPN](https://arxiv.org/html/2510.22582v3), 2021 | 77.7% | |
+
+**On this test we are behind the best papers by 7 to 11 points.** They use much larger networks, usually bigger pictures, and an NVIDIA card. Some papers report 97 to 98% by putting up to 54 photos of a place together, which isn't the same test. Most of these numbers come from the tables in other papers, not from the original ones.
+
+## On a real flight we had nothing to do with
+
+University-1652 is drawn from Google Earth, so a good score there may not carry over. We took 768 real photos from [UAV-VisLoc](https://zenodo.org/records/19603534) flight 03, looking straight down from 466 m over China, and searched a real satellite map cut into 2,880 pieces of 290 m. Right means the photo's middle lies inside the piece. Pieces overlap by half, so up to four are right. The photos were turned north up, as a compass would allow.
+
+| | First | In top 5 | In top 20 |
+|---|---|---|---|
+| Guessing | 0.1% | 0.7% | 2.8% |
+| MobileNetV4-Small | 24% | 42% | 59% |
+| HGNetV2-B0 | 34% | 52% | 70% |
+| HGNetV2-B2 | 31% | 53% | 72% |
+| RepViT-M0.9 | 39% | 57% | 75% |
+| *Teacher, 280 pixels* | *52%* | *72%* | *84%* |
+| MobileNetV4-Small, balanced | 28% | 48% | 69% |
+| HGNetV2-B0, balanced | **41%** | 65% | 80% |
+| HGNetV2-B2, balanced | 41% | 63% | 80% |
+| RepViT-M0.9, balanced | **45%** | **67%** | **82%** |
+| **HGNetV2-B2, used to this map** | 38% | 63% | 79% |
+| **HGNetV2-B2, used to this map and balanced** | **44%** | **67%** | **83%** |
+| *Teacher, 280 pixels, balanced* | *62%* | *81%* | *91%* |
+
+- **The order changes on real photos.** B2 is best on University-1652 but no better than B0 here. RepViT is the best small one.
+- **Balancing helps every network, for free.** All pieces of one map share things, such as fields and haze, that say nothing about the place. `build_local_index.py --balance` measures that from the map and plays it down. It needs no drone photos and no training.
+- **Getting the network used to the map helps about as much.** [`train_on_map.py`](../../tools/retrieval/train_on_map.py) trains for two more minutes, without a graphics card, on pieces of the satellite map it will fly over. It saw no drone photos of the place. It forgot little: University-1652 went from 86.7% to 86.0%. We tried it with B2 only. RepViT might gain as much.
+- **Balance large maps only.** On our courtyard, cut into 66 pieces, it helped two networks and hurt two in the top 5. The tool refuses it below 512 pieces.
+- This is one flight, and we chose the strength of the balancing on it. None of this has run on our own drone.
+
 
 ## What went wrong with version 1
 
@@ -146,6 +195,8 @@ python tools/retrieval/train_matcher.py train --cache output/run/photos --output
 python tools/retrieval/evaluate_matcher.py output/run/small/best.pt --output output/run/small/export
 ```
 
+For HGNetV2-B2 we used `--model teacher_reg --teacher-size 280 --places 48 --alike 8 --epochs 5 --rate 5e-5 --save-memory` for the teacher, and `--model hgnet_b2 --places 64 --alike 8 --epochs 8 --rate 5e-4 --save-memory` for the network. It was trained with a test version of this program, which kept the last pass instead of the best one.
+
 If training is very slow, the graphics card may be full. Add `--save-memory`: RepViT went from 33 minutes a pass to 3, with the same loss.
 
 We stopped the teacher after 3 of its 8 passes, because it had levelled off.
@@ -156,6 +207,7 @@ We stopped the teacher after 3 of its 8 passes, because it had levelled off.
 |---|---|
 | Version 2: training and testing | [`train_matcher.py`](../../tools/retrieval/train_matcher.py), [`evaluate_matcher.py`](../../tools/retrieval/evaluate_matcher.py) |
 | Training on our own ground | [`train_on_ground.py`](../../tools/retrieval/train_on_ground.py) |
+| Getting used to a satellite map before flying over it | [`train_on_map.py`](../../tools/retrieval/train_on_map.py) |
 | Version 1: training and testing | [`train_classifier.py`](../../research/training/train_classifier.py), [`evaluate_university1652.py`](../../tools/retrieval/evaluate_university1652.py) |
 | Saving version 1 for the Pi (ONNX) | [`tools/retrieval/export_encoders.py`](../../tools/retrieval/export_encoders.py) |
 | Building the map index | [`tools/retrieval/build_local_index.py`](../../tools/retrieval/build_local_index.py) |

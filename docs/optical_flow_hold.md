@@ -26,7 +26,7 @@ The ground between sheets needs visible texture such as asphalt, worn concrete o
 
 ## Record a pass
 
-- Camera locked straight down. Keep the gimbal locked until it reports its angles.
+- Camera locked straight down, or on a [levelled gimbal](hardware/x500_station.md#level-the-gimbal). Tell the app which one it is. A gimbal has never flown with vision, so record a flight by hand first.
 - Fixed focus, daylight, exposure about 2 ms.
 - Height 1.3 to 1.8 m, so a whole sheet stays in view and the rangefinder stays in range.
 - Hold still over sheet 0 for 3 s, travel at about 0.5 m/s to sheet 16, then hold for 3 s.

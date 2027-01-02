@@ -97,7 +97,7 @@ When the camera loses its place, it looks through every photo it kept:
 
 ## Why not ORB-SLAM3?
 
-[ORB-SLAM3](https://github.com/UZ-SLAMLab/ORB_SLAM3) is the best-known ready-made SLAM. We wrote our own instead ([`slam_map.py`](../../localnav/slam_map.py), [`slam_tracker.py`](../../localnav/slam_tracker.py)). **We have not run both on the same flight, so we can't say ours is more accurate.** The choice is about what each one expects.
+[ORB-SLAM3](https://github.com/UZ-SLAMLab/ORB_SLAM3) is the best-known ready-made SLAM. We wrote our own instead ([`slam_map.py`](../../localnav/slam_map.py), [`slam_tracker.py`](../../localnav/slam_tracker.py)). **On our real flight, on the same Pi, ORB-SLAM3 knew its place in 0 to 51% of the photos and ours in 99.8%.** [The full comparison](../results/slam.md#faster-and-against-orb-slam3). The reason is what each one expects.
 
 | | ORB-SLAM3 | Ours |
 |---|---|---|
@@ -107,8 +107,8 @@ When the camera loses its place, it looks through every photo it kept:
 | Recognising a place | ORB points and a "vocabulary" of typical ones, then a geometry check | RootSIFT points and RANSAC |
 | Repairing the map | Bundle adjustment: camera places and 3D points | A pose graph: the position, direction and size of each photo |
 | Real size with one camera | Only with an IMU | From the drone's height |
-| Tilt, height and heading from the Pixhawk | No input for them | Used for every photo |
-| Memory | 490 to 790 MB, [measured on a Pi 5](https://arxiv.org/abs/2611.16472) with a depth camera | 12 to 16 MB for the map of [our real flight](../results/slam.md#mapping-a-new-place) |
+| Tilt, height and heading from the Pixhawk | No input for them | Used for every photo, and small tilt errors are worked out |
+| Memory of the whole program, on our flight | 790 to 900 MB | 520 to 530 MB, of which 12 to 16 MB is the map |
 | Used and tested by others | Very widely | No |
 | Licence | GPLv3 | MIT |
 
@@ -120,11 +120,11 @@ The other reasons:
 - **The result fits the next step.** We need a ground picture to fly on and to compare with a satellite photo, not a cloud of points.
 - **Safety.** In ours, optical flow steers and SLAM only corrects it slowly. We could kill SLAM in simulated flights, and [the drone flew on](../results/slam.md#correcting-the-drone-in-flight-in-simulation).
 
-Speed is *not* a reason. ORB-SLAM3 took [26 to 62 ms per photo](https://arxiv.org/abs/2611.16472) on a Pi 5, which is fast enough for 15 or more a second.
+Speed is *not* a reason. On our flight ORB-SLAM3 took 11 to 19 ms for a typical photo on the Pi 5 with its normal settings, and ours 25 ms.
 
 **Where ORB-SLAM3 is the better choice:** walls, stairs, trees or buildings in view, a camera that looks forward, or a depth camera such as the Gemini 335L. Ours bends the map when the ground isn't flat.
 
-**What a fair comparison needs:** the same real flight through both, with the true positions. ORB-SLAM3's path from pictures alone must first be stretched to the right size, and then ours must be too. This is still to do.
+**How we compared them:** the same photos at real speed through both. Each path was turned, moved and stretched to fit the true positions, and for ORB-SLAM3 each of its separate maps was.
 
 ## Other ready-made systems
 

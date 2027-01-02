@@ -209,7 +209,7 @@ class Video(QWidget):
     def __init__(self, compact=False):
         super().__init__()
         self.image, self.empty, self.notes, self.stale = None, "Camera is off", [], False
-        self.crosshair = True
+        self.crosshair, self.rings = True, None      # Rings: the lens's horizontal angle of view, to draw 1, 2 and 5 degrees.
         self.setMinimumSize(320, 180)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
 
@@ -246,6 +246,14 @@ class Video(QWidget):
                 p.setPen(pen(shade, width, 170))
                 for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                     p.drawLine(QPointF(c.x() + 9 * dx, c.y() + 9 * dy), QPointF(c.x() + 26 * dx, c.y() + 26 * dy))
+        if self.rings:
+            p.setFont(font(11))
+            for degrees in (1, 2, 5):
+                size = target.width() / 2 * math.tan(math.radians(degrees)) / math.tan(math.radians(self.rings / 2))
+                for shade, width in (("#000000", 3), ("#ffffff", 1.2)):
+                    p.setPen(pen(shade, width, 150))
+                    p.drawEllipse(target.center(), size, size)
+                p.drawText(QPointF(target.center().x() + size * .72 + 3, target.center().y() - size * .72), f"{degrees}°")
         if self.stale:
             p.fillRect(target, color("#000000", 150))
             p.setPen(color(WARN))

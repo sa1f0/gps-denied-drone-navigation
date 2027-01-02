@@ -95,8 +95,8 @@ This is **SLAM**. No map, markers or GPS are needed beforehand. When the drone r
 | Find an earlier flight on that map | Same video | 51 of 90 photos found, the right mark all 19 times one was in view |
 | Pick the right 3 m piece of that map for a photo, on ground the network never saw | Recorded real flights, PC | In the top 5 for 62 to 65% after training on our own ground, 37 to 41% before |
 | Find the X500's position on the 12-day-old map, given a rough position | Recorded real flight, PC | 43 of 80 found with 4 s of photos (34 of 40 west, 9 of 40 east), typically within 10 cm, none wrong |
-| Draw a map live from pictures alone (SLAM) | Recorded real flight, accuracy on a PC, speed on the Pi 5 | Never lost, typically 7 to 13 cm off, 20 photos a second. [More](docs/results/slam.md) |
-| Correct optical flow with SLAM on an 80 m route, four cases | Simulation | Safe, but no better than flow alone: corner error 0.19 to 0.66 m, against 0.13 to 0.77 m. A 5° heading error failed the 0.5 m limit both ways. [More](docs/results/slam.md#correcting-the-drone-in-flight-in-simulation) |
+| Draw a map live from pictures alone (SLAM) | Recorded real flight, on the Pi 5 | Place known in 99.8% of photos, typically 10 to 18 cm off, 20 photos a second. ORB-SLAM3 knew its place in 0 to 51% of the same photos. [More](docs/results/slam.md) |
+| Correct optical flow with SLAM on an 80 m route, four cases | Simulation | Safe, but no better than flow alone: corner error 0.19 to 0.66 m, against 0.13 to 0.77 m. The faster SLAM of 2 January: 0.15 and 0.25 m in two flights. A 5° heading error failed the 0.5 m limit both ways. [More](docs/results/slam.md#correcting-the-drone-in-flight-in-simulation) |
 | **Fly a 5 m line or square on the camera, without GPS in between** | Simulation, rough air | All 22 flights passed: at most 0.11 m off at the end of the line and 0.19 m at a corner of the square, measured from straight ahead of the nose. Two more were refused before takeoff. [More](docs/optical_flow_hold.md#routes-on-the-camera) |
 | Hold for 60 s with SLAM on, flown by the app's Pi program | Simulation | 6 cm at most, twice. Also held when SLAM was killed or frozen in the air. [More](docs/optical_flow_hold.md#the-x500-station-pi-program-flown-in-gazebo) |
 | Search an unknown 8 × 8 m area for a crosshair, on vision with SLAM | Simulation, nine flights | Found all 7 and hovered within 11 cm. Nothing found in an empty area or among decoys. [More](docs/simulation/crosshair_search.md) |
@@ -104,7 +104,8 @@ This is **SLAM**. No map, markers or GPS are needed beforehand. When the drone r
 | Check the whole drone with one button | Simulation | 4 s, all 1,410 Pixhawk settings read. [More](docs/hardware/x500_station.md#6-check-the-drone) |
 | Show what stops a takeoff, turn one motor, arm in Guided for 4 seconds | Simulation | Every way of stopping it disarmed the drone. [More](docs/hardware/x500_station.md#find-out-what-stops-a-takeoff) |
 | Match drone frames to phone photos of the ground | Recorded real flight | 16 of 29 checked frames matched, none to the wrong place |
-| Pick the right satellite photo out of 951, new buildings | University-1652 test photos | **84.5%** right first time (first version: 8.9%) |
+| Pick the right satellite photo out of 951, new buildings | University-1652 test photos | **86.7%** right first time with the newest network (first version: 8.9%). The best published ones reach 97.6% |
+| Find a real drone photo from 466 m on a satellite map of 2,880 pieces | One flight of a public dataset, on a PC | In the top 5 for 67%, guessing 0.7%. [More](docs/guides/neural_network.md#on-a-real-flight-we-had-nothing-to-do-with) |
 | Same, out of four places in Hong Kong | 24 photos | 17 of 24 (first version: 15) |
 | Track the ground | Real Pi 5, live camera and recorded flight | 20 photos a second, 13 to 16 with map matching |
 | Navigate by camera | **Real flight** | **Not tested yet** |

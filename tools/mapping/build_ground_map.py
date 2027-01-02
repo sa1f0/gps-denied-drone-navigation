@@ -34,7 +34,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from localnav.dataset import camera_arm_timestamp
 from localnav.field_replay import armed_frame, read_rows
-from localnav.flow_pipeline import FlowPipeline, PipelineConfig
+from localnav.flow_pipeline import FlowPipeline, PipelineConfig, recorded_mounting
 from localnav.ground_mapper import MapperConfig, View, build, mosaic, nadir, straighten
 
 
@@ -210,13 +210,14 @@ def main():
     p.add_argument("--output", type=Path, required=True, help="new folder")
     p.add_argument("--calibration", type=Path)
     p.add_argument("--hfov-deg", type=float, default=66.)
-    p.add_argument("--camera-yaw-deg", type=float, default=0.)
-    p.add_argument("--stabilised", action="store_true", help="the gimbal keeps the camera level")
+    p.add_argument("--camera-yaw-deg", type=float, help="how far the camera is turned clockwise; 180 if it was mounted backwards. "
+                   "This and the next ones are taken from the recording if the app stored them")
+    p.add_argument("--stabilised", action=argparse.BooleanOptionalAction, help="the gimbal keeps the camera level")
     p.add_argument("--max-range-m", type=float, default=2.)
-    p.add_argument("--camera-frd", type=float, nargs=3, default=(0., 0., 0.), metavar=("F", "R", "D"),
+    p.add_argument("--camera-frd", type=float, nargs=3, metavar=("F", "R", "D"),
                    help="camera position from the Pixhawk in metres: forward, right, down. An error in the height "
                         "difference between camera and range sensor gives the map the wrong size")
-    p.add_argument("--range-frd", type=float, nargs=3, default=(0., 0., 0.), metavar=("F", "R", "D"))
+    p.add_argument("--range-frd", type=float, nargs=3, metavar=("F", "R", "D"))
     p.add_argument("--start-s", type=float, default=0.)
     p.add_argument("--end-s", type=float, default=math.inf)
     p.add_argument("--spacing", type=float, default=.2, help="distance between photos, as a share of the height")
@@ -250,8 +251,11 @@ def main():
         else:
             report["warning_size"] = "No marks were given: the shape is right, but lengths are not in metres."
     else:
-        options = PipelineConfig(a.calibration, a.hfov_deg, a.camera_yaw_deg, a.stabilised, a.max_range_m,
-                                 camera_frd=tuple(a.camera_frd), range_frd=tuple(a.range_frd))
+        mounting = recorded_mounting(a.session) | {k: v for k in ("camera_yaw_deg", "stabilised", "camera_frd", "range_frd")
+                                                   if (v := getattr(a, k)) is not None}
+        print("Camera mounting:", mounting or "not recorded, so taken as facing forward and fixed", flush=True)
+        options = PipelineConfig(a.calibration, a.hfov_deg, max_range_m=a.max_range_m,
+                                 **{k: tuple(v) if isinstance(v, list) else v for k, v in mounting.items()})
         views, camera, replayed = keyframes(a.session, options, a.start_s, a.end_s, a.spacing,
                                             include_disarmed=a.include_disarmed)
         solution, _, report = build(views, camera, MapperConfig(solve_lens=a.solve_lens), say=say)

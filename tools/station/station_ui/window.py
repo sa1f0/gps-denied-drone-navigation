@@ -19,6 +19,7 @@ from . import logic
 from .check_page import CheckPage
 from .debug_page import DebugPage
 from .pixhawk_setup_card import PixhawkSetup
+from .gimbal_window import GimbalWindow
 from .lens_window import LensWindow
 from .map_page import MapPage
 from .modes import ModesPage
@@ -33,7 +34,7 @@ LENSES = {"Standard (66°)": 66., "Wide (102°)": 102.}
 SESSION_WORDS = dict(datasets="Camera and flight data", guided="GPS mission", preflight="Preflight check", lab_focus="Focus test",
                      lab_camera="Photo or clip", hardware="Hardware check", maps="Map")
 DEFAULTS = dict(host="raspberrypi.local", user="pi", project="geolocalization-dev", key="", device="", baud=115200, lens_position=None,
-                exposure_us=None, gain=1., fps=20, size="1280 × 720", lens="Standard (66°)", camera_yaw_deg=0., max_range_m=2., use_pressure=True,
+                exposure_us=None, gain=1., fps=20, size="1280 × 720", lens="Standard (66°)", camera_yaw_deg=0., stabilised=False, max_range_m=2., use_pressure=True,
                 camera_frd=[0., 0., 0.], range_frd=[0., 0., 0.], calibration=False, height_m=1.5, distance_m=2., hold_s=60., desk_height_m=1., slam=False, side_m=5., over_s=10., map_all=False)
 
 
@@ -114,7 +115,7 @@ class Window(QMainWindow):
 
     def vision_config(self):
         s = self.settings
-        return dict(hfov_deg=LENSES[s["lens"]], camera_yaw_deg=s["camera_yaw_deg"], max_range_m=s["max_range_m"], use_pressure=s["use_pressure"],
+        return dict(hfov_deg=LENSES[s["lens"]], camera_yaw_deg=s["camera_yaw_deg"], stabilised=s["stabilised"], max_range_m=s["max_range_m"], use_pressure=s["use_pressure"],
                     camera_frd=s["camera_frd"], range_frd=s["range_frd"], calibration="calibration/camera.json" if s["calibration"] else None, slam=s["slam"])
 
     # Layout ----------------------------------------------------------------------------
@@ -408,6 +409,12 @@ class Window(QMainWindow):
         inner.addWidget(self.lens_button)
         self.lens_window = LensWindow(self.backend.send, lambda: LENSES[self.settings["lens"]], lambda: self.calibration.setChecked(True))
         tools.addWidget(panel)
+
+        panel, inner = card("Gimbal")
+        self.gimbal_button = button("Level the gimbal…", self.level_gimbal, tip="For a gimbal of two servos that the Pixhawk moves.")
+        inner.addWidget(self.gimbal_button)
+        self.gimbal_window = GimbalWindow(self.backend.send, lambda: LENSES[self.settings["lens"]], lambda: self.stabilised.setChecked(True))
+        tools.addWidget(panel)
         tools.addStretch()
         holder = QWidget()
         holder.setLayout(tools)
@@ -508,6 +515,11 @@ class Window(QMainWindow):
         pressure.setToolTip("The rangefinder finds the ground on takeoff. Air pressure carries the height from there, above what the rangefinder can see.")
         pressure.toggled.connect(lambda v: self.change("use_pressure", v))
         inner.addWidget(pressure)
+        self.stabilised = QCheckBox("A gimbal keeps the camera pointing straight down")
+        self.stabilised.setChecked(s["stabilised"])
+        self.stabilised.setToolTip("Vision then no longer corrects for the drone's own lean. Leave this off for a fixed camera.")
+        self.stabilised.toggled.connect(lambda v: self.change("stabilised", v))
+        inner.addWidget(self.stabilised)
         inner.addWidget(self.calibration)
         inner.addWidget(label("Without a calibration file the app assumes a perfect lens. That is fine for a first look, not for flying.", "small", wrap=True))
         inner.addStretch()
@@ -600,6 +612,10 @@ class Window(QMainWindow):
         self.lens_window.showFullScreen()
         self.lens_window.start()
 
+    def level_gimbal(self):
+        self.gimbal_window.showMaximized()
+        self.gimbal_window.start()
+
     def autofocus(self):
         self.auto_button.setEnabled(False)
         self.auto_button.setText("Focusing…")
@@ -689,6 +705,7 @@ class Window(QMainWindow):
         self.debug.forget()
         self.pixhawk_setup.forget()
         self.lens_window.close()
+        self.gimbal_window.close()
         self.device_box.clear()
         for video in (self.video, self.tune_video):
             video.clear()
@@ -740,6 +757,8 @@ class Window(QMainWindow):
                 self.log(f"Check: {logic.check_summary(event)[0]}")
             elif kind == "good_saved":
                 self.notify(f"Saved {event['settings']} settings as good, on the Pi.")
+        elif kind == "gimbal":
+            self.gimbal_window.on_event(event)
         elif kind in ("debug", "motor"):
             self.debug.on_event(event)
             if kind == "motor" and event["stage"] == "done":
@@ -818,8 +837,9 @@ class Window(QMainWindow):
             self.pixhawk_setup.failed(event.get("action"), event["text"])
             if event.get("action") == "report":
                 self.report.failed(event["text"])
-            if self.lens_window.isVisible():
-                self.lens_window.on_event(event)
+            for window in (self.lens_window, self.gimbal_window):
+                if window.isVisible():
+                    window.on_event(event)
             if event.get("action") == "autofocus":
                 self.auto_button.setEnabled(True)
                 self.auto_button.setText("Focus once and lock")
@@ -847,7 +867,7 @@ class Window(QMainWindow):
     def show_frame(self, event):
         self.frame_at = time.monotonic()
         data = base64.b64decode(event["jpeg"])
-        for video in (self.video, self.tune_video, self.lens_window.video):
+        for video in (self.video, self.tune_video, self.lens_window.video, self.gimbal_window.video):
             if video.isVisible():
                 video.set_jpeg(data)
         self.sharpness.set(event["sharpness"])
@@ -942,6 +962,8 @@ class Window(QMainWindow):
         if self.auto_button.text() != "Focusing…":
             self.auto_button.setEnabled(idle and camera)
         self.lens_button.setEnabled(idle and camera and self.settings["lens_position"] is not None)
+        self.gimbal_button.setEnabled(idle and bool(self.state.get("fc")) and not flying)
+        self.gimbal_window.refresh(idle and bool(self.state.get("fc")) and not flying, camera)
         self.track_button.setEnabled(idle and camera)
         self.track_button.setText("Stop tracking" if self.state.get("vision") else "Start tracking")
         self.desk_height.setEnabled(not self.state.get("fc"))
@@ -964,5 +986,6 @@ class Window(QMainWindow):
         self.save()
         self.clock.stop()
         self.lens_window.close()
+        self.gimbal_window.close()
         self.backend.close()
         event.accept()

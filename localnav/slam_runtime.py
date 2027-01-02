@@ -123,7 +123,7 @@ class FlightMapper:
         if moved is not None:
             far = math.hypot(*moved)
             step = Moved((1 + 0j, complex(*moved)), (.01, .005 + .04 * far))
-        place = self.map.add(self.lens(image), plane(self.lens.full, height, rotation), step, seconds)
+        place = self.map.add(self.lens(image), plane(self.lens.full, height, rotation), step, seconds, height=height)
         recognised = place.known and place.inliers > 0
         # The FC wants one error for the position. The map knows it from how its links hang together.
         sigma = self.map.sigma(place.keyframe) if recognised else 0.

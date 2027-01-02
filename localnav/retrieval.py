@@ -52,6 +52,21 @@ class Encoder:
         return np.ascontiguousarray(value / norm, dtype=np.float32)
 
 
+BALANCE_FROM = 512       # Map pieces needed to balance 512 numbers. On a map of 66 pieces it helped some networks and hurt others.
+
+
+def balance(fingerprints, strength=.2):
+    """Centre and matrix that stop a few directions, shared by nearly every piece of one map, from ruling the search."""
+    centre = fingerprints.mean(0)
+    size, way = np.linalg.eigh(np.cov(fingerprints.T.astype(np.float64), bias=True))
+    return centre.astype(np.float32), (way * (size.clip(0) + 1e-8) ** -strength).astype(np.float32)
+
+
+def balanced(fingerprints, centre, matrix):
+    out = (fingerprints - centre) @ matrix
+    return np.ascontiguousarray(out / np.linalg.norm(out, axis=1, keepdims=True), dtype=np.float32)
+
+
 class Retriever:
     def __init__(self, directory, drone_encoder):
         import faiss
@@ -63,7 +78,14 @@ class Retriever:
         if self.index.d != 512 or self.index.ntotal != len(self.metadata["tiles"]) or not self.index.ntotal:
             raise ValueError("Empty or inconsistent FAISS index")
         self.encoder = Encoder(drone_encoder)
+        self.balance = None
+        if self.metadata.get("balanced"):
+            with np.load(directory / "balance.npz") as saved:
+                self.balance = saved["centre"], saved["matrix"]
 
     def search(self, frame, k=5):
-        scores, ids = self.index.search(self.encoder(frame), min(k, self.index.ntotal))
+        fingerprint = self.encoder(frame)
+        if self.balance:
+            fingerprint = balanced(fingerprint, *self.balance)
+        scores, ids = self.index.search(fingerprint, min(k, self.index.ntotal))
         return [(self.metadata["tiles"][i], float(score)) for i, score in zip(ids[0], scores[0])]

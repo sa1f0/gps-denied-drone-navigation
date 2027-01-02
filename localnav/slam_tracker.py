@@ -22,6 +22,8 @@ from .slam_map import ONE, Moved, Place, SlamConfig, SlamMap, between, compose, 
 class PictureFlowConfig:
     width: int = 480
     features: int = 300
+    window: int = 17                  # Pixels around a point that are compared.
+    levels: int = 3                   # Halvings of the picture, for large movements.
     min_points: int = 20
     min_ratio: float = .5
     crowd: int = 40                   # With this many agreeing points, a smaller share is enough.
@@ -110,7 +112,7 @@ class PictureFlow:
             if points is None or len(points) < c.min_points:
                 return None
             guess = np.float32(points + start)
-            settings = dict(winSize=(21, 21), maxLevel=3, flags=cv2.OPTFLOW_USE_INITIAL_FLOW)
+            settings = dict(winSize=(c.window, c.window), maxLevel=c.levels, flags=cv2.OPTFLOW_USE_INITIAL_FLOW)
             new, ok, _ = cv2.calcOpticalFlowPyrLK(old, gray, points, guess, **settings)
             back, back_ok, _ = cv2.calcOpticalFlowPyrLK(gray, old, new, np.float32(new - start), **settings)
             good = (ok.ravel() == 1) & (back_ok.ravel() == 1) & (np.linalg.norm(back - points, axis=2).ravel() < 1.)
@@ -159,7 +161,8 @@ class SlamTracker:
                 return self.place()   # Without the camera's direction there is nothing to measure.
             known = pose.height is not None
             self.height_m = pose.height if known else self.height_m
-        matrix = plane(self.camera, self.height_m, pose.rotation if self.map.metric else None)
+        height = self.height_m
+        matrix = plane(self.camera, height, pose.rotation if self.map.metric else None)
         measured = self.flow.update(seconds, gray, matrix)
         self.odometry = Odometry(self.flow.total, self.flow.sigma, self.flow.segment)
         self.collect()
@@ -167,7 +170,7 @@ class SlamTracker:
             self.last_job, now = seconds, replace(self.odometry)
             moved = self._moved(self.at_map, now) if self.at_map else None
             self.at_map, self.jobs = now, self.jobs + 1
-            work = lambda: self.map.add(image, matrix, moved, seconds, known)
+            work = lambda: self.map.add(image, matrix, moved, seconds, known, height)
             if self.run:
                 self.job = now, self.run(work)
             else:

@@ -79,6 +79,23 @@ This installs the ArduCopter version our simulated flights used (4.7.3), and the
 
 **Record without flying:** use [Record by hand](#record-by-hand) on the **Debug** page.
 
+### Level the gimbal
+
+For a gimbal of two servos that the Pixhawk moves. **Level the gimbal…** on the **Camera** page sets it up and levels it. It has run on the real ArduCopter 4.7.3 program in simulation, never with real servos.
+
+![The gimbal window](../images/station_gimbal.png)
+
+1. Take the propellers off. Power the servos from their own 5 V supply that shares the Pixhawk's ground. The Pixhawk's outputs give no power.
+2. Choose the output of each servo and press **Save and restart the Pixhawk…**. The old settings are kept on the Pi.
+3. Put a phone on the floor under the camera, screen off. Its level app should say the floor is flat there.
+4. Find the camera's own lens in the black glass, and press **−** and **+** until it is in the middle of the cross. The camera then looks straight down, at any height. The rings are 1°, 2° and 5°.
+5. Lean the drone by hand, about 15° each way. The lens must stay near the cross. If not, the window says what to change.
+6. Press **It stays level: use it for vision**. This ticks **A gimbal keeps the camera pointing straight down** in **Setup**, so vision stops correcting for the drone's own lean. **Untick it for a fixed camera.**
+
+**Why the app sets the angles too:** ArduPilot's lowest pitch is −90° at first, which is straight down. The servo would stop there, and the camera could only lean back one way. The app allows 30° to each side.
+
+**What to expect:** servos follow with a small delay and have some play. Recordings now also keep what each servo was told, so the next flight can show how much that is.
+
 ### Calibrate the lens
 
 ![Calibrating the lens](../images/station_lens.png)
@@ -365,6 +382,7 @@ To run from source instead, make the Pi files once, then start the app:
 | Check page and bench test | `localnav/quick_check.py`, `tools/station/station_ui/check_page.py`, `bench_report.py` |
 | Debug page | `localnav/takeoff_debug.py`, `localnav/guided_bench.py`, `tools/station/station_ui/debug_page.py`, `video.py` |
 | Updating and setting up the Pixhawk | `localnav/pixhawk_setup.py`, `tools/station/station_ui/pixhawk_setup_card.py` |
+| Gimbal | `localnav/gimbal.py`, `tools/station/station_ui/gimbal_window.py`, tested by `scripts/run_gimbal_sitl.py` |
 | SLAM in flight | `localnav/slam_runtime.py` |
 | Map | `localnav/station_map.py`, `localnav/slam_tracker.py`, `localnav/slam_map.py` |
 | Lens calibration, flight report | `localnav/lens_calibration.py`, `localnav/flight_report.py` |

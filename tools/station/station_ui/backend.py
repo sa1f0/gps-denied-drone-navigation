@@ -13,7 +13,7 @@ import cv2
 import numpy as np
 from PySide6.QtCore import QObject, QTimer, Signal
 
-from localnav import flight_modes, quick_check
+from localnav import flight_modes, gimbal, quick_check
 from localnav.crosshair_search import CrosshairSearch, lanes
 from localnav.flow_hold import route_path
 from localnav.flow_pipeline import PipelineConfig
@@ -184,6 +184,7 @@ class DemoBackend(QObject):
         self.ground = np.clip(ground, 0, 255).astype(np.uint8)
         self.settings, self.camera, self.fc, self.vision, self.mode = dict(lens_position=.67), False, False, False, "ALTHOLD"
         self.plan = self.token = None
+        self.gimbal = dict.fromkeys(gimbal.READ, 0.) | {f"SERVO{i}_FUNCTION": 32. + i for i in range(1, 5)}
         self.values = {n: DEMO_SETTINGS.get(n, 0.) for n in flight_modes.READ}
         self.phase, self.since, self.height, self.north, self.east, self.wander = None, 0., .2, 0., 0., (0., 0.)
         self.recording, self.sequence, self.timer = None, 0, QTimer(self)
@@ -227,6 +228,12 @@ class DemoBackend(QObject):
             self.values.update(f["changes"])
             self.event.emit(dict(kind="mode_settings", values=dict(self.values)))
             self.event.emit(dict(kind="mode_saved", saved=f["changes"], before=before, failure=None, backup="demo.json"))
+        elif action in ("gimbal", "gimbal_setup", "gimbal_turn"):
+            if action == "gimbal_setup":
+                self.gimbal |= gimbal.first_settings(self.gimbal, f["roll"], f["pitch"])
+            elif action == "gimbal_turn":
+                self.gimbal |= gimbal.turn(self.gimbal, f["axis"], f["middle"], f["per_degree"], f["reverse"])
+            self.event.emit(dict(kind="gimbal", **gimbal.look(self.gimbal)))
         elif action == "vision":
             self.slam = bool((f.get("config") or {}).get("slam"))
             if self.recording and not f["on"]:

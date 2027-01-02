@@ -128,6 +128,8 @@ The drone can be carried instead. Take the **propellers off**. The Pixhawk still
 python tools/mapping/build_ground_map.py SESSION --include-disarmed --camera-frd F R D --range-frd F R D --output output/my_map
 ```
 
+**How the camera was mounted matters.** Recordings made with the app store it, and the tool uses it and prints it. For older ones, add `--camera-yaw-deg 180` if the camera faced backwards, as in our November flight, and `--stabilised` if a gimbal kept it level. Leaving it out turns every tilt correction the wrong way round.
+
 **Check the height reading at the height you walk.** On our real flight the sensor was right only below about 0.6 m, and answered less than half the time above 1.2 m ([measurements](../results/pi_and_real_flight.md#the-height-sensor)). We have tested this route with a simulated recording, not yet with a carried drone.
 
 **For a good map:** lock the focus, fly slowly at one height, let neighbouring passes overlap by half, cross your own path several times, and end where you began.
